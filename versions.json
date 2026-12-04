@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.184",
+  "date": "2026-12-04",
+  "title": "Face ID sign-in, Home updates by urgency, Clear all on Prospects",
+  "notes": [
+   "Agent Login on phones and tablets: sign in with Face ID after setting it up once (keep \"Use Face ID next time\" checked when signing in with your password).",
+   "Home › Updates now lists what needs attention first (pricing sheet not uploaded, overdue turns, notices due), then today's work, then information, with only the newest app update at the bottom.",
+   "Prospects has a Clear all button at the top to empty every field and pick.",
+   "The Return Home button is larger on full-width pages."
+  ]
+ },
+ {
   "v": "1.183",
   "date": "2026-12-04",
   "title": "Agent Login and activity log; Prospects reads \"Label: value\" leads",
