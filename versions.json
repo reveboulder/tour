@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.183",
+  "date": "2026-12-04",
+  "title": "Agent Login and activity log; Prospects reads \"Label: value\" leads",
+  "notes": [
+   "Agent Login: when the app opens, each agent picks their name and enters their password (set up and confirmed the first time; only a scrambled fingerprint is saved). Sign-ins last 12 hours per device; your initials at the top right let you change your password or sign out.",
+   "Every page view, button press, field edit (field name only) and save is logged under the signed-in agent.",
+   "Owner (Admin › Admin Settings › Agents & Activity Log): search and filter the log by agent and date, reset another agent's password, and add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns).",
+   "Prospects also reads leads written as \"Label: value; Label: value\" in any case, such as \"Bedroom preference: 2; Move-in date: 2026-11-23\"."
+  ]
+ },
+ {
   "v": "1.182",
   "date": "2026-12-04",
   "title": "Prospects understands plain wording",

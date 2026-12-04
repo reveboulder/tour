@@ -49,6 +49,12 @@ function serve() {
         const page = await ctx.newPage();
         // Start from an empty list: mark the ideas an update adds (SUGG_SEEDS) as already added.
         await page.addInitScript(() => { if (!localStorage.getItem('reve-suggestions-seeded')) localStorage.setItem('reve-suggestions-seeded', JSON.stringify(['sfuture-compare'])); });
+        // Signed in as an agent so the Agent Login screen doesn't cover the page.
+        await page.addInitScript(() => {
+            if (localStorage.getItem('reve-agent-session')) return;
+            localStorage.setItem('reve-agent-auth', JSON.stringify({ 'Justin Fox': { v: 1, salt: '00', iter: 1, hash: 'test', t: 1 } }));
+            localStorage.setItem('reve-agent-session', JSON.stringify({ name: 'Justin Fox', until: Date.now() + 3600000, stamp: 1 }));
+        });
         page.on('pageerror', e => errors.push(e.message));
         // Help › Suggest Improvements
         const openSection = async () => {
