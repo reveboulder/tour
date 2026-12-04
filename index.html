@@ -136,6 +136,8 @@
     .ag-log-bar input[type="search"]:focus { border-color: var(--reve-orange); box-shadow: 0 0 0 3px rgba(222,84,38,0.12); }
     body.dark-mode .ag-log-bar input[type="search"] { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
     .ag-agent .btn { width: auto; flex: none; }
+    .ag-title { width: auto; flex: 0 1 220px; font-size: 12.5px; padding: 6px 8px; }
+    @media (max-width: 640px) { .ag-agent { flex-wrap: wrap; } .ag-title { flex: 1 1 100%; order: 3; } }
     .ag-add { display: flex; gap: 8px; margin-top: 8px; }
     .ag-add input { flex: 1; width: auto; }
     .ag-add .btn { width: auto; flex: none; }
@@ -6300,7 +6302,7 @@
             <label class="docs-edit-field">Use for<select id="etSlot"></select></label>
             <label class="docs-edit-field">Subject<input type="text" id="etSubject" autocomplete="off"></label>
             <label class="docs-edit-field">Message<textarea id="etBody" rows="22" spellcheck="true"></textarea></label>
-            <div class="empty-note" style="margin:2px 0 0;">Plain text &mdash; in drafts with attachments, web links and email addresses become clickable and <b style="background:yellow;color:#000;">DO TODAY:</b> / <b style="background:yellow;color:#000;">DUE BEFORE MOVE-IN:</b> / <b style="background:yellow;color:#000;">OTHER SETUP INFORMATION:</b> are bold and highlighted. <b>{name}</b>, <b>{unit}</b> and <b>{date}</b> are filled in with the resident&rsquo;s name, apartment and move-in date when a draft is created. In the Check In email, <b>{officeHours}</b> becomes the office hours on the move-in day (Admin &rsaquo; Settings &rsaquo; Office Hours) and <b>{requirements}</b> the move-in requirements still open.</div>
+            <div class="empty-note" style="margin:2px 0 0;">Plain text &mdash; in drafts with attachments, web links and email addresses become clickable and <b style="background:yellow;color:#000;">DO TODAY:</b> / <b style="background:yellow;color:#000;">DUE BEFORE MOVE-IN:</b> / <b style="background:yellow;color:#000;">OTHER SETUP INFORMATION:</b> are bold and highlighted. <b>{name}</b>, <b>{unit}</b> and <b>{date}</b> are filled in with the resident&rsquo;s name, apartment and move-in date when a draft is created. In the Check In email, <b>{officeHours}</b> becomes the office hours on the move-in day (Admin &rsaquo; Settings &rsaquo; Office Hours) and <b>{requirements}</b> the move-in requirements still open. <b>{agentName}</b>, <b>{agentFirst}</b> and <b>{agentTitle}</b> become the signed-in agent&rsquo;s name, first name and title (set by the Owner in Admin &rsaquo; Admin Settings).</div>
             <div class="docs-edit-field et-attach">
                 <span>Attachments</span>
                 <div class="et-attach-list" id="etAttachList"></div>
@@ -9295,6 +9297,16 @@ function navSync(name) {
     document.querySelectorAll('.nav-group').forEach(b => b.classList.toggle('active', b.getAttribute('data-group') === group));
     document.getElementById('navRow2').setAttribute('data-group', group);
 }
+// The signed-in agent, safe to call before the Agent Login section has run.
+function agentSignedIn() { try { return AGENT || ''; } catch (e) { return ''; } }
+function agentIsOwner() { try { return !!AGENT && AGENT === AGENT_OWNER; } catch (e) { return false; } }
+// Fill-ins for email templates: {agentName}, {agentFirst}, {agentTitle}.
+function agentEmailVars() {
+    const n = agentSignedIn();
+    let title = '';
+    try { title = n ? agentTitle(n) : ''; } catch (e) {}
+    return { agentName: n, agentFirst: n.split(/\s+/)[0] || '', agentTitle: title };
+}
 function switchTab(name) {
     const lit = NAV_PARENT_TAB[name] || name;
     document.querySelectorAll('.top-tab').forEach(btn => {
@@ -9313,7 +9325,8 @@ function switchTab(name) {
     if (name === 'wl') wlEnsureFormVisible();
     if (name === 'lease' && typeof lsOnShow === 'function') lsOnShow();
     if (name === 'renewals') requestAnimationFrame(renewalNotesFitAll);
-    if (name === 'admin' && !adminUnlocked) adminAuthLoad();
+    // Any signed-in agent opens Admin without the Admin password.
+    if (name === 'admin' && !adminUnlocked) { if (agentSignedIn()) adminShowContent(); else adminAuthLoad(); }
     if (name === 'media' && typeof renderSitemap === 'function') renderSitemap();
     if (name === 'howto' && typeof renderHowTo === 'function') renderHowTo();
     if (name === 'info' && typeof renderUnitInfoTable === 'function') { renderUnitStats(); renderUnitInfoTable(); }
@@ -13824,6 +13837,7 @@ function makeSectionLock(cfg) {
     });
     function setView() { lockEl.style.display = L.unlocked ? 'none' : ''; content.style.display = L.unlocked ? '' : 'none'; }
     L.show = () => {
+        if (!L.unlocked && cfg.id === 'reports' && typeof agentCanReports === 'function' && agentCanReports(agentSignedIn())) L.unlocked = true;
         setView();
         if (L.unlocked) { if (cfg.onUnlock) cfg.onUnlock(); return; }
         $('.sec-err').style.display = 'none'; renderLock();
@@ -19331,6 +19345,7 @@ async function residentReplaceAll(rows) {
 }
 
 function promptAdminPassword(actionLabel, message) {
+    if (agentIsOwner()) return true;   // the Owner, signed in, needs no other password
     if (!ADMIN_AUTH) {
         alert(adminAuthState === 'loading' ? 'Still checking the Admin password settings \u2014 try again in a moment.'
             : adminAuthState === 'connect' ? 'This device isn\u2019t connected to the shared backend yet. Open the Admin tab to connect it, then try again.'
@@ -21242,7 +21257,7 @@ const ET_BUILTIN = [{
     body: [
         'Hello {name},',
         '',
-        'Thank you for your interest in REVE Boulder! My name is Justin Fox and I am the Leasing Manager here at Reve. Our team is happy to assist you in your search for a future apartment home. Our property features spacious apartment floorplans in buildings with secure underground parking, a 24-hour gym, year-round hot tub and heated pool on the outdoor deck, and plenty of pet-friendly spaces!',
+        'Thank you for your interest in REVE Boulder! My name is {agentName} and I am the {agentTitle} here at Reve. Our team is happy to assist you in your search for a future apartment home. Our property features spacious apartment floorplans in buildings with secure underground parking, a 24-hour gym, year-round hot tub and heated pool on the outdoor deck, and plenty of pet-friendly spaces!',
         '',
         'I saw you had inquired about our apartments. We have units available now (and within the next 60 days). Generally, it is within that two-month period that we start to hear about the upcoming availabilities, all of which are automatically updated on the website at',
         'https://www.reveboulder.com/. For your reference, I have included information about the pricing for current or future availabilities as well as video tours in each of the attached unit pamphlets. Let me know if you have any questions in the meantime, I am happy to help!',
@@ -21291,6 +21306,14 @@ etMigrateWelcomeSubject();
         try { localStorage.setItem(ET_KEY, JSON.stringify(ET_STORE)); } catch (e) {}
     }
 })();
+// One-time: a saved copy of the inquiry template with the old fixed name uses the signed-in agent.
+(() => {
+    const q = ET_STORE.inquiry;
+    if (q && !q.deleted && typeof q.body === 'string' && q.body.includes('My name is Justin Fox and I am the Leasing Manager')) {
+        q.body = q.body.replace('My name is Justin Fox and I am the Leasing Manager', 'My name is {agentName} and I am the {agentTitle}'); q.ts = Date.now();
+        try { localStorage.setItem(ET_KEY, JSON.stringify(ET_STORE)); } catch (e) {}
+    }
+})();
 function etTemplates() {
     const out = ET_BUILTIN.map(b => { const o = ET_STORE[b.id]; return o && !o.deleted ? Object.assign({}, b, o, { builtIn: true }) : Object.assign({}, b); });
     Object.keys(ET_STORE).forEach(id => { const o = ET_STORE[id]; if (!o.deleted && !ET_BUILTIN.some(b => b.id === id)) out.push(o); });
@@ -21298,7 +21321,8 @@ function etTemplates() {
 }
 function etFor(slot) { return etTemplates().find(t => t.slot === slot) || null; }
 function etFill(text, vars) {
-    return String(text || '').replace(/\{(name|unit|date|officeHours|requirements|apartments|videoTours|notesLine)\}/g, (m, k) => vars[k] || '').replace(/^(Hi|Hello|Dear) +([,!])/m, '$1$2')
+    vars = Object.assign(agentEmailVars(), vars || {});
+    return String(text || '').replace(/\{(name|unit|date|officeHours|requirements|apartments|videoTours|notesLine|agentName|agentFirst|agentTitle)\}/g, (m, k) => vars[k] || '').replace(/^(Hi|Hello|Dear) +([,!])/m, '$1$2')
         .replace(/\n[ \t]*\n([ \t]*\n)+/g, '\n\n');   // an empty {var} on its own line leaves no gap
 }
 function etSaveLocal() { try { localStorage.setItem(ET_KEY, JSON.stringify(ET_STORE)); } catch (e) {} }
@@ -26458,7 +26482,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.184';
+const APP_VERSION = '1.185';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -26919,7 +26943,8 @@ async function pullAllFromBackend() {
 // Poll periodically so agents see each other's updates without a manual
 // refresh. 25s balances staying current against Apps Script's request
 // overhead; adjust here if that ever feels too slow or too chatty.
-setInterval(() => {
+// One round of checking the shared backend for teammates' changes.
+function syncTick() {
     if (!BACKEND_URL) return;
     outboxFlush();
     pullAllFromBackend();
@@ -26949,7 +26974,32 @@ setInterval(() => {
     pullWlFromBackend();
     pullLeaseFromBackend();
     pullHowToFromBackend();
-}, 25000);
+}
+/* Sync pacing (saves are not affected: they go out right away, and the
+   outbox retries any that fail):
+   - every 25 s while the app is open and in use;
+   - every 2 min after 5 min with no taps, typing or scrolling — and an
+     immediate check the moment someone uses it again;
+   - paused while the app is in the background (another tab or app), with
+     an immediate check when it comes back. */
+const SYNC_ACTIVE_MS = 25000, SYNC_IDLE_MS = 120000, SYNC_IDLE_AFTER = 300000;
+let syncLastRun = 0, syncLastUse = Date.now();
+function syncRun() { syncLastRun = Date.now(); try { syncTick(); } catch (e) { console.error(e); } }
+['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(t => document.addEventListener(t, () => {
+    const wasIdle = Date.now() - syncLastUse > SYNC_IDLE_AFTER;
+    syncLastUse = Date.now();
+    if (wasIdle && Date.now() - syncLastRun > 5000) syncRun();
+}, { capture: true, passive: true }));
+setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
+    const gap = Date.now() - syncLastUse > SYNC_IDLE_AFTER ? SYNC_IDLE_MS : SYNC_ACTIVE_MS;
+    if (Date.now() - syncLastRun >= gap - 1000) syncRun();
+}, 5000);
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { if (BACKEND_URL) outboxFlush(); return; }   // send anything waiting before backgrounding
+    if (Date.now() - syncLastRun > 5000) syncRun();
+});
+window.addEventListener('online', () => setTimeout(syncRun, 500));
 
 [...document.querySelectorAll('.mark-logo-img')].forEach(img => { img.src = WATERMARK_IMG_SRC; });
 
@@ -27182,7 +27232,7 @@ function seedHowToGuides() {
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 7},
-    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Forgot your password? Ask the Owner to reset it."], "rev": 2},
+    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Admin opens without the Admin password for any signed-in agent. Reports opens without its password for the Owner and anyone titled Assistant Business Manager, Business Manager or Senior Business Manager. The Owner needs no other passwords (the Passwords and DOOR Accounts tables still use their passphrase, since it unlocks their encryption).", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "Forgot your password? Ask the Owner to reset it."], "rev": 3},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 2},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 5},
@@ -34155,13 +34205,15 @@ async function prPamphlet(unit, term) {
    ============================================================ */
 const AGENT_OWNER = 'Justin Fox';
 const AGENT_LIST_KEY = 'agent-list', AGENT_LIST_LOCAL = 'reve-agent-list';
+const AGENT_TITLES = ['Leasing Manager', 'Leasing Consultant', 'Assistant Business Manager', 'Business Manager', 'Senior Business Manager'];
+const AGENT_REPORTS_TITLES = ['Assistant Business Manager', 'Business Manager', 'Senior Business Manager'];
 let AGENT_LIST = { names: WAITLIST_AGENT_PRESETS.slice(), t: 0 };
 try { const al = JSON.parse(localStorage.getItem(AGENT_LIST_LOCAL) || 'null'); if (al && Array.isArray(al.names) && al.names.length) AGENT_LIST = al; } catch (e) {}
 let AGENTS = AGENT_LIST.names.slice();
 function agentListApply(rec) {
     const names = rec.names.filter(Boolean);
     if (!names.includes(AGENT_OWNER)) names.unshift(AGENT_OWNER);   // the Owner always stays
-    AGENT_LIST = { names, t: rec.t || 0 };
+    AGENT_LIST = { names, roles: Object.assign({}, rec.roles || {}), t: rec.t || 0 };
     AGENTS = names.slice();
     WAITLIST_AGENT_PRESETS.splice(0, WAITLIST_AGENT_PRESETS.length, ...names);
     try { localStorage.setItem(AGENT_LIST_LOCAL, JSON.stringify(AGENT_LIST)); } catch (e) {}
@@ -34174,8 +34226,8 @@ async function agentListPull() {
     else if (AGENT_LIST.t && (!r || (r.t || 0) < AGENT_LIST.t)) backendPushRaw(AGENT_LIST_KEY, AGENT_LIST).catch(() => {});
     return true;
 }
-async function agentListSave(names) {
-    const rec = { names, t: Date.now() };
+async function agentListSave(names, roles) {
+    const rec = { names, roles: Object.assign({}, roles || AGENT_LIST.roles || {}), t: Date.now() };
     if (BACKEND_URL && APP_MODE !== 'test') {
         const r = await backendPushVerified(AGENT_LIST_KEY, rec, b => !!b && b.t === rec.t);
         if (!r.ok) return r;
@@ -34219,6 +34271,9 @@ async function agentAuthPut(name, rec) {
     AGENT_AUTH = next; agentSaveLocal();
     return { ok: true };
 }
+// Title set by the Owner (used in emails and for Reports access).
+function agentTitle(n) { const r = (AGENT_LIST.roles || {})[n]; return AGENT_TITLES.includes(r) ? r : (n === AGENT_OWNER ? 'Leasing Manager' : 'Leasing Consultant'); }
+function agentCanReports(n) { return !!n && (n === AGENT_OWNER || AGENT_REPORTS_TITLES.includes(agentTitle(n))); }
 function agentHasPassword(name) { const r = AGENT_AUTH[name]; return !!(r && r.hash && !r.reset); }
 function agentCheck(name, pw) { const r = AGENT_AUTH[name]; return !!(r && r.hash && !r.reset) && adminHash(pw, r.salt, r.iter) === r.hash; }
 function agentSession() { try { return JSON.parse(localStorage.getItem(AGENT_SESSION_KEY) || 'null'); } catch (e) { return null; } }
@@ -34233,14 +34288,12 @@ function agentStartSession(name) {
     agentLog('login', 'Signed in');
     agentShowChip();
 }
-function agentSignOut() {
+async function agentSignOut() {
     agentLog('logout', 'Signed out');
-    agentFlush();
     try { localStorage.removeItem(AGENT_SESSION_KEY); } catch (e) {}
-    AGENT = '';
-    agentShowChip();
-    document.getElementById('agentPanel').hidden = true;
-    agentGateOpen();
+    try { await Promise.race([agentFlush(), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+    // Reload so Admin, Reports and anything else that was open locks again.
+    location.reload();
 }
 function agentShowChip() {
     const chip = document.getElementById('agentChip');
@@ -34368,6 +34421,7 @@ async function agentGateSubmit() {
         if (!panel.hidden) { panel.hidden = true; return; }
         const sx = agentSession();
         panel.innerHTML = `<h3>${escapeHtml(AGENT)}${AGENT === AGENT_OWNER ? ' <span class="vh-cur">Owner</span>' : ''}</h3>
+            <div class="hp-row"><span>Title</span><b>${escapeHtml(agentTitle(AGENT))}</b></div>
             <div class="hp-row"><span>Signed in until</span><b>${sx ? new Date(sx.until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '—'}</b></div>
             <p class="empty-note" style="margin:8px 0 0;">Actions in the app are logged under your name.</p>
             <div class="hp-actions"><button type="button" class="btn small" id="agentChangePw">Change my password</button><button type="button" class="btn small primary" id="agentSignOutBtn">Sign out / switch agent</button></div>`;
@@ -34438,6 +34492,28 @@ async function agentFlush() {
     finally { agentFlushing = false; }
 }
 setInterval(agentFlush, 30000);
+// Logs older than 30 days are deleted (once a day, from whichever device is signed in).
+const AGENT_LOG_KEEP_DAYS = 30;
+async function agentLogPrune() {
+    if (!AGENT || !agentShared()) return;
+    let last = '';
+    try { last = localStorage.getItem('reve-agent-log-pruned') || ''; } catch (e) {}
+    const today = agentDay(Date.now());
+    if (last === today) return;
+    const keys = [];
+    const names = [...new Set(AGENTS.concat(Object.keys(AGENT_AUTH)))];
+    for (let d = AGENT_LOG_KEEP_DAYS + 1; d <= AGENT_LOG_KEEP_DAYS + 30; d++) {
+        const day = agentDay(Date.now() - d * 86400000);
+        names.forEach(n => { const k = agentLogKey(n, day); keys.push(k); for (let i = 0; i < 4; i++) keys.push(`${k}__a${i}`, `${k}__b${i}`); });
+    }
+    for (let i = 0; i < keys.length; i += 1500) {
+        const r = await backendAction('deleteKeys', { keys: keys.slice(i, i + 1500) });
+        if (!r || r.ok === false) return;   // try again another time
+    }
+    try { localStorage.setItem('reve-agent-log-pruned', today); } catch (e) {}
+}
+setTimeout(() => { agentLogPrune(); }, 60000);
+setInterval(() => { agentLogPrune(); }, 6 * 3600000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') agentFlush(); });
 // What gets logged: page views, presses, field edits (names only) and saves.
 (function agentLogHooks() {
@@ -34498,12 +34574,23 @@ async function agentAdminRender(refresh) {
             <input type="search" id="agentLogSearch" placeholder="Search actions, pages&hellip;" aria-label="Search the activity log">
             <select id="agentLogAgent" aria-label="Filter by agent"><option value="">All agents</option>${AGENTS.map(n => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('')}</select>
             <select id="agentLogDays" aria-label="Date range"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select>
+            <span class="muted-line" style="font-size:11.5px;">Kept for 30 days</span>
             <button type="button" class="btn small" id="agentLogLoad">Refresh</button>
         </div>
         <div class="empty-note" id="agentLogStatus"></div>
         <div class="ag-log-wrap"><table class="ag-log"><thead><tr><th>When</th><th>Agent</th><th>Page</th><th>Action</th></tr></thead><tbody id="agentLogRows"></tbody></table></div>`;
     agentAdminAgents();
     agentAuthPull().then(agentAdminAgents);
+    box.querySelector('#agentAdminAgents').addEventListener('change', async e => {
+        const sel = e.target.closest('[data-ag-title]');
+        if (!sel) return;
+        const n = sel.getAttribute('data-ag-title');
+        const roles = Object.assign({}, AGENT_LIST.roles || {}, { [n]: sel.value });
+        const r = await agentListSave(AGENTS, roles);
+        if (!r.ok) { alert(`Couldn\u2019t save the title (${r.detail}).`); agentAdminAgents(); return; }
+        agentLog('account', `Set ${n}'s title to ${sel.value}`);
+        agentAdminAgents();
+    });
     box.querySelector('#agentAdminAgents').addEventListener('keydown', e => { if (e.target.id === 'agentAddName' && e.key === 'Enter') document.getElementById('agentAddBtn').click(); });
     box.querySelector('#agentAdminAgents').addEventListener('click', async e => {
         if (e.target.closest('#agentAddBtn')) {
@@ -34550,7 +34637,8 @@ function agentAdminAgents() {
     box.innerHTML = AGENTS.map(n => {
         const r = AGENT_AUTH[n];
         const st = r && r.reset ? 'Reset — sets a new password at next sign-in' : r && r.hash ? 'Password set ' + new Date(r.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No password yet';
-        return `<div class="ag-agent"><span class="agent-chip ag-static">${escapeHtml(agentInitials(n))}</span><span class="ag-agent-main"><b>${escapeHtml(n)}</b>${n === AGENT_OWNER ? ' <span class="vh-cur">Owner</span>' : ''}<span class="muted-line">${escapeHtml(st)}</span></span>${n !== AGENT_OWNER && r && r.hash && !r.reset ? `<button type="button" class="btn small" data-ag-reset="${escapeAttr(n)}">Reset password</button>` : ''}${n !== AGENT_OWNER ? `<button type="button" class="btn small" data-ag-remove="${escapeAttr(n)}" title="Remove from the agent list">Remove</button>` : ''}</div>`;
+        return `<div class="ag-agent"><span class="agent-chip ag-static">${escapeHtml(agentInitials(n))}</span><span class="ag-agent-main"><b>${escapeHtml(n)}</b>${n === AGENT_OWNER ? ' <span class="vh-cur">Owner</span>' : ''}<span class="muted-line">${escapeHtml(st)}${agentCanReports(n) ? ' \u00b7 Reports without a password' : ''}</span></span>
+            <select class="ag-title" data-ag-title="${escapeAttr(n)}" aria-label="${escapeAttr(n)}'s title">${AGENT_TITLES.map(t => `<option${t === agentTitle(n) ? ' selected' : ''}>${t}</option>`).join('')}</select>${n !== AGENT_OWNER && r && r.hash && !r.reset ? `<button type="button" class="btn small" data-ag-reset="${escapeAttr(n)}">Reset password</button>` : ''}${n !== AGENT_OWNER ? `<button type="button" class="btn small" data-ag-remove="${escapeAttr(n)}" title="Remove from the agent list">Remove</button>` : ''}</div>`;
     }).join('') + `<div class="ag-add"><input type="text" id="agentAddName" placeholder="New agent's full name" autocomplete="off" aria-label="New agent's full name"><button type="button" class="btn small primary" id="agentAddBtn">+ Add agent</button></div>
         <p class="empty-note" style="font-size:11.5px;margin:4px 0 0;">The list is shared with every device and also fills the Agent dropdowns on Waitlist and Residents. A new agent sets their own password the first time they sign in.</p>`;
 }
@@ -34607,7 +34695,7 @@ function agentLogRender() {
     setInterval(async () => {
         if (!AGENT) return;
         await agentAuthPull();
-        if (!agentSessionValid(agentSession())) { AGENT = ''; agentShowChip(); agentGateOpen(); }
+        if (!agentSessionValid(agentSession())) location.reload();
     }, 5 * 60000);
 })();
 
