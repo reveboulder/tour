@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.189",
+  "date": "2026-12-04",
+  "title": "Faster updates behind the scenes",
+  "notes": [
+   "The app's code and styling now load as their own files (app.js, app.css), so they can be cached and updated cleanly. Nothing changes on screen.",
+   "A full set of automatic browser checks for the main flows was added for future updates."
+  ]
+ },
+ {
   "v": "1.188",
   "date": "2026-12-04",
   "title": "Residents on phones, Tour menu sections",

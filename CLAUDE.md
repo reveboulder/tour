@@ -1,20 +1,26 @@
 # REVE Office (reveboulder/tour)
 
-Single-page leasing office app for REVE Boulder: everything is in `index.html`
-(served by GitHub Pages from `main`), plus `suggestions.js` and the static
-`documents/`, `floorplans/`, `MEDIA_Floorplans/` and `stickers/` folders.
+Single-page leasing office app for REVE Boulder (served by GitHub Pages from
+`main`): `index.html` (the page markup), `app.js` (all app code, one classic
+script loaded at the end of the page) and `app.css` (all styles), plus
+`suggestions.js`, `sw.js` (offline support) and the static `documents/`,
+`floorplans/`, `MEDIA_Floorplans/` and `stickers/` folders.
 
 - Never commit confidential files, resident or prospect data, or uploaded reports.
   User files stay out of the repo.
 - Deploy: work on a branch, open a PR to `main`, merge; Pages redeploys.
-- Every deploy is a new version: bump `APP_VERSION` in `index.html` (1.N, one
-  higher than the last) and add a matching entry at the top of `versions.json`
+- Every deploy is a new version: bump `APP_VERSION` in `app.js` (1.N, one
+  higher than the last), and the `?v=1.N` on the `app.js` and `app.css` links
+  in `index.html`, and add a matching entry at the top of `versions.json`
   (`v`, `date`, `title`, `notes` — short, plain summaries; no resident,
   prospect or report details). The app's top banner shows this history.
   Also set `CACHE` in `sw.js` to `reve-office-<version>` so devices pick up
   the new files (the offline copies of the old version are cleared).
-- Tests: `node --test tests/suggestions.test.js` (unit) and
-  `node tests/e2e/suggestions.e2e.js` (Playwright; see the header of that file).
+- Tests: `node --test tests/suggestions.test.js` (unit),
+  `node tests/e2e/suggestions.e2e.js` and `node tests/e2e/app.e2e.js`
+  (Playwright: Agent Login, Home, navigation, Tour unit setup, Prospects,
+  search, access, phone views; see the header of each file). Run all three
+  before every deploy.
 
 ## Suggested improvements (do this at the start of every session)
 
@@ -30,7 +36,7 @@ future updates to Google Drive as a plain-text file:
    code for any of them, and before changing that file. Never act on them
    without the user's go-ahead in that session.
 4. Once a suggestion is built and deployed, add its id (the `(s...)` in the
-   file) to `SUGG_BUILT` in `index.html`: the app then removes it from the
+   file) to `SUGG_BUILT` in `app.js`: the app then removes it from the
    Help › Suggest Improvements list and rewrites the Drive copy without it.
    Ideas the user wants saved for later go in `SUGG_SEEDS` (added once per
    device). Don't edit the Drive file directly; the app overwrites it.
