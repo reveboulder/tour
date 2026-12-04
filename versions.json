@@ -1,5 +1,17 @@
 [
  {
+  "v": "1.185",
+  "date": "2026-12-04",
+  "title": "Agent titles, role-based access, lighter syncing",
+  "notes": [
+   "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager, Senior Business Manager). Emails use the signed-in agent's name and title — the Prospects reply no longer has a fixed name.",
+   "Signed-in agents open Admin without the Admin password; the Owner and business-manager titles open Reports without its password. The Owner isn't asked for other passwords.",
+   "Syncing is lighter: every 25 seconds while in use, every 2 minutes after 5 idle minutes (catching up as soon as someone uses the app), and paused in the background. Saves still go out right away.",
+   "Agent activity older than 30 days is deleted automatically.",
+   "Signing out reloads the app so every unlocked area locks again."
+  ]
+ },
+ {
   "v": "1.184",
   "date": "2026-12-04",
   "title": "Face ID sign-in, Home updates by urgency, Clear all on Prospects",
