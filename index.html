@@ -150,6 +150,62 @@
     .ac-ok { background: #2e7d32; border-color: #2e7d32; color: #fff; font-weight: 800; }
     .ac-edit:hover { border-color: var(--reve-orange); color: var(--reve-orange-dark); }
     body.dark-mode .ac-edit { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
+    /* Residents on phones */
+    .res-m-search, .res-cards { display: none; }
+    @media (max-width: 700px) {
+        .res-m-search { display: block; position: sticky; top: 0; z-index: 30; padding: 10px 12px; background: var(--paper, #f6f4ef); border-bottom: 1px solid var(--line); }
+        .res-m-search input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+        #tab-residents .res-checkin-card, #tab-residents .res-trackers, #tab-residents .res-search-row, #tab-residents #residentsSortNote, #tab-residents .res-table { display: none !important; }
+        .res-cards { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+        .res-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid #c9c4bb; border-radius: 12px; overflow: hidden; }
+        .res-card.rc-in { border-left-color: #2e7d32; }
+        .res-card.rc-pending { border-left-color: var(--reve-orange); }
+        .res-card.rc-notice { border-left-color: #c98a2b; }
+        .rc-head { width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left; background: none; border: 0; padding: 11px 13px; cursor: pointer; font-family: var(--sans); color: var(--ink); }
+        .rc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .rc-unit { font-weight: 800; font-size: 15px; }
+        .rc-st { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #f1efea; color: var(--ink-soft); }
+        .rc-in .rc-st { background: #e7f3e8; color: #2e7d32; }
+        .rc-pending .rc-st { background: #fbeee8; color: var(--reve-orange-dark); }
+        .rc-notice .rc-st { background: #fff1d6; color: #8a5a00; }
+        .rc-name { font-size: 14px; font-weight: 600; }
+        .rc-meta { font-size: 12px; color: var(--ink-soft); }
+        .rc-dots { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+        .rc-dot { width: 10px; height: 10px; border-radius: 50%; background: #e2ddd5; }
+        .rc-dot.on { background: #2e7d32; }
+        .rc-dot.due { background: #f2b8a6; }
+        .rc-count { font-size: 11px; color: var(--ink-soft); margin-left: 4px; }
+        .rc-form { border-top: 1px solid var(--line); padding: 12px 13px; background: #faf8f4; }
+        .rc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .rcf { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: var(--ink-soft); min-width: 0; }
+        .rcf input, .rcf select { font-size: 16px; padding: 8px 9px; width: 100%; box-sizing: border-box; }
+        .rcf b { font-size: 14px; color: var(--ink); font-weight: 600; padding: 8px 0; }
+        .rc-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+        .rcf-check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+        .rcf-check input { width: 20px; height: 20px; margin: 0; flex: none; }
+        .rc-foot { display: flex; justify-content: space-between; margin-top: 12px; }
+        .rc-foot .btn { width: auto; }
+        .rc-remove { color: #b3261e; }
+        body.dark-mode .res-m-search { background: var(--dm-bg, #111); }
+        body.dark-mode .res-card, body.dark-mode .res-m-search input, body.dark-mode .rcf-check { background: var(--dm-card, #1f1e1c); color: inherit; }
+        body.dark-mode .rc-head, body.dark-mode .rcf b, body.dark-mode .rcf-check { color: inherit; }
+        body.dark-mode .rc-form { background: var(--dm-card-alt, #2b2b2b); }
+    }
+    /* Tour left-menu sections */
+    .tour-sec { border: 1px solid var(--line); border-radius: 12px; background: #fff; margin: 0 0 12px; overflow: hidden; }
+    .tour-sec > summary { list-style: none; cursor: pointer; padding: 11px 14px 10px 36px; position: relative; display: flex; flex-direction: column; gap: 2px; background: #faf8f4; border-bottom: 1px solid transparent; }
+    .tour-sec[open] > summary { border-bottom-color: var(--line); }
+    .tour-sec > summary::-webkit-details-marker { display: none; }
+    .tour-sec > summary::before { content: ''; position: absolute; left: 15px; top: 16px; width: 7px; height: 7px; border-right: 2px solid var(--reve-orange); border-bottom: 2px solid var(--reve-orange); transform: rotate(-45deg); transition: transform .15s; }
+    .tour-sec[open] > summary::before { transform: rotate(45deg); top: 14px; }
+    .ts2-title { font-family: 'Oswald', var(--sans); font-size: 16px; font-weight: 600; letter-spacing: .03em; color: var(--ink); }
+    .ts2-info { font-size: 11.5px; line-height: 1.4; color: var(--ink-soft); }
+    .tour-sec-body { padding: 12px 14px 4px; }
+    .tour-sec-body > .concession-banner { margin-top: 0; }
+    .ts2-empty { font-size: 12.5px; color: var(--ink-soft); margin: 0 0 10px; }
+    body.dark-mode .tour-sec { background: var(--dm-card, #1f1e1c); }
+    body.dark-mode .tour-sec > summary { background: var(--dm-card-alt, #2b2b2b); }
+    body.dark-mode .ts2-title { color: inherit; }
     .ag-add { display: flex; gap: 8px; margin-top: 8px; }
     .ag-add input { flex: 1; width: auto; }
     .ag-add .btn { width: auto; flex: none; }
@@ -4917,6 +4973,7 @@
 </div>
 
 <div class="tab-panel" id="tab-residents">
+<div class="res-m-search"><input type="search" id="resMobileSearch" placeholder="Search unit or resident name&hellip;" aria-label="Search residents"></div>
 <div class="admin-wrap">
     <div class="brand-strip" style="border-bottom:1px solid var(--line); margin-bottom: 24px;">
         <img class="mark mark-logo-img" alt="RÊVE">
@@ -4987,6 +5044,7 @@
     </div>
     </div>
     <div class="mmr-table-wrap res-table-wrap">
+        <div class="res-cards" id="residentsCards" aria-label="Residents"></div>
         <table class="mmr-table mmr-lease-table res-table" id="residentsTable">
             <thead>
                 <tr id="residentsHeaderRow"></tr>
@@ -7563,6 +7621,44 @@ searchInput.addEventListener('keydown', (e) => {
 // jump to it after picking a unit from "Find a Unit" (desktop shows both
 // side by side). Scroll back up to edit.
 function tourIsPhone() { return window.matchMedia('(max-width: 980px)').matches; }
+/* Tour's left menu in four collapsible sections with a plain description of
+   what each holds. Open/closed is remembered on this device. */
+(function tourSections() {
+    const scroll = document.querySelector('#tab-tour .editor-scroll');
+    if (!scroll) return;
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem('reve-tour-sections') || '{}') || {}; } catch (e) {}
+    const make = (id, title, info, nodes) => {
+        const d = document.createElement('details');
+        d.className = 'tour-sec'; d.dataset.sec = id;
+        d.open = saved[id] !== false;
+        d.innerHTML = `<summary><span class="ts2-title">${title}</span><span class="ts2-info">${info}</span></summary><div class="tour-sec-body"></div>`;
+        const body = d.querySelector('.tour-sec-body');
+        nodes.filter(Boolean)[0].before(d);
+        nodes.filter(Boolean).forEach(n => body.appendChild(n));
+        d.addEventListener('toggle', () => { saved[id] = d.open; try { localStorage.setItem('reve-tour-sections', JSON.stringify(saved)); } catch (e) {} });
+        return d;
+    };
+    const kids = [...scroll.children];
+    const label = txt => kids.find(k => k.classList.contains('section-label') && k.textContent.trim().startsWith(txt));
+    const pricingLabel = label('Daily pricing sheet'), filtersLabel = label('Unit filters');
+    make('pricing', 'Pricing &amp; concession', 'Today\u2019s pricing sheet (Get Pricing, Upload CSV) and the current concession. Both feed every pamphlet.',
+        [scroll.querySelector('.concession-banner'), pricingLabel, scroll.querySelector('.pricing-block')]);
+    make('tours', 'Today\u2019s Tours', 'Who you\u2019re touring today. Open a tour to add its units; Complete Tour builds the follow-up email.',
+        [document.getElementById('ttBar'), document.getElementById('ttActive')]);
+    make('filters', 'Find units', 'Narrow the unit search above the pamphlet: move-in date, beds, floorplan, price, size, floor, building, amenity.',
+        [filtersLabel, scroll.querySelector('.filter-icon-bar'), document.getElementById('tourClearFiltersBtn')]);
+    const pd = make('pamphlet', 'Pamphlet details', 'Units in this pamphlet and everything printed on it: headline, availability and lease terms, concession, location, video, floorplan and links.',
+        [document.getElementById('editorBody')]);
+    const empty = document.createElement('p');
+    empty.className = 'ts2-empty'; empty.textContent = 'Pick a unit in the search above the pamphlet to edit its details here.';
+    pd.querySelector('.tour-sec-body').prepend(empty);
+    // The old in-section labels repeat the new headers.
+    [pricingLabel, filtersLabel].forEach(l => { if (l) l.remove(); });
+    const eb = document.getElementById('editorBody');
+    const sync = () => { empty.hidden = eb.style.display !== 'none'; };
+    new MutationObserver(sync).observe(eb, { attributes: true, attributeFilter: ['style'] }); sync();
+})();
 // Phones/tablets: show the Pamphlet pane (search on top) or the Edit pane.
 function tourMView(view) {
     const tab = document.getElementById('tab-tour');
@@ -18779,11 +18875,96 @@ function renderResidentsBody() {
 
     if (!list.length) {
         tbody.innerHTML = `<tr><td colspan="${RESIDENT_FIELDS.length + 1}" class="no-unit" style="border:none;">No residents match these filters.</td></tr>`;
+        resCardsRender(list);
         return;
     }
     tbody.innerHTML = list.map(({ id, row, derived }) => renderResidentRow(id, row, derived)).join('');
     list.forEach(({ id }) => wireResidentRow(id));
+    resCardsRender(list);
 }
+/* ---- Residents on phones: one card per resident (the table is hidden).
+   Tap a card to open its fields; edits save the same way as the table. ---- */
+const resIsPhone = () => window.matchMedia('(max-width: 700px)').matches;
+let resCardOpen = '';
+function resCardStatus(row, d) {
+    if (d.movedOut) return ['Moved out', 'out'];
+    if (row.specialStatus) return [row.specialStatus, 'notice'];
+    if (row.movedIn) return ['Moved in', 'in'];
+    return [{ '': 'Applied', Screening: 'Screening', Approved: 'Approved', '\u2191': 'Uploaded' }[row.screen || ''] || 'Pending', 'pending'];
+}
+function resCardHtml(id, row, d) {
+    const [st, cls] = resCardStatus(row, d);
+    const fmt = v => v ? fmtResidentDate(new Date(v + 'T00:00:00')) : '';
+    const meta = [row.moveInDate ? 'Move-in ' + fmt(row.moveInDate) : 'No move-in date', row.leaseTerm ? row.leaseTerm + ' mo' : '', row.rate ? formatResidentCurrency(row.rate) : '', row.agent ? row.agent : ''].filter(Boolean).join(' \u00b7 ');
+    const done = RESIDENT_CHECKLIST_KEYS.filter(k => row[k]).length;
+    const dots = RESIDENT_CHECKLIST_KEYS.map(k => { const f = RESIDENT_FIELDS.find(x => x.key === k); return `<span class="rc-dot${row[k] ? ' on' : ''}${!row[k] && residentStepIncomplete(row, k) ? ' due' : ''}" title="${escapeAttr(f ? f.label : k)}"></span>`; }).join('');
+    return `<div class="res-card rc-${cls}${resCardOpen === id ? ' open' : ''}" data-res-card="${escapeAttr(id)}">
+        <button type="button" class="rc-head" aria-expanded="${resCardOpen === id}">
+            <span class="rc-top"><span class="rc-unit">${row.unit ? 'Apt ' + escapeHtml(String(row.unit)) : 'No unit'}</span><span class="rc-st">${escapeHtml(st)}</span></span>
+            <span class="rc-name">${escapeHtml([row.first, row.last].filter(Boolean).join(' ') || '(no name)')}</span>
+            <span class="rc-meta">${escapeHtml(meta)}</span>
+            <span class="rc-dots" title="${done} of ${RESIDENT_CHECKLIST_KEYS.length} checklist steps done">${dots}<span class="rc-count">${done}/${RESIDENT_CHECKLIST_KEYS.length}</span></span>
+        </button>
+        ${resCardOpen === id ? resCardForm(id, row, d) : ''}
+    </div>`;
+}
+function resCardForm(id, row, d) {
+    const field = f => {
+        const v = row[f.key];
+        if (f.type === 'computed-date') return `<label class="rcf"><span>${f.label}</span><b>${fmtResidentDate(f.key === 'moveOutDate' ? d.moveOut : d.noticeNeeded) || '\u2014'}</b></label>`;
+        if (f.type === 'computed-bool') return `<label class="rcf"><span>${f.label}</span><b>${d.movedOut ? 'Yes' : 'No'}</b></label>`;
+        if (f.type === 'checkbox') return `<label class="rcf rcf-check"><input type="checkbox" data-rcf="${f.key}"${v ? ' checked' : ''}><span>${f.label}</span></label>`;
+        if (f.type === 'agent') { const opts = ['', ...WAITLIST_AGENT_PRESETS, 'TRANSFER']; if (v && !opts.includes(v)) opts.push(v); return `<label class="rcf"><span>${f.label}</span><select data-rcf="${f.key}">${opts.map(o => `<option value="${escapeAttr(o)}"${(v || '') === o ? ' selected' : ''}>${o ? escapeHtml(o) : '\u2014'}</option>`).join('')}</select></label>`; }
+        if (f.type === 'select') return `<label class="rcf"><span>${f.label}</span><select data-rcf="${f.key}">${f.options.map(o => `<option value="${escapeAttr(o)}"${(v || '') === o ? ' selected' : ''}>${(f.optionLabels && f.optionLabels[o]) || o || '\u2014'}</option>`).join('')}</select></label>`;
+        if (f.type === 'date') return `<label class="rcf"><span>${f.label}</span><input type="date" data-rcf="${f.key}" value="${escapeAttr(String(v || ''))}"></label>`;
+        if (f.type === 'number') return `<label class="rcf"><span>${f.label}</span><input type="number" inputmode="numeric" data-rcf="${f.key}" value="${escapeAttr(v === undefined || v === '' ? '' : String(v))}"></label>`;
+        const disp = f.currency ? formatResidentCurrency(v === undefined ? '' : String(v)) : (v === undefined ? '' : String(v));
+        return `<label class="rcf"><span>${f.label}</span><input type="text" data-rcf="${f.key}"${f.currency ? ' inputmode="decimal"' : ''} value="${escapeAttr(disp)}"></label>`;
+    };
+    const checks = RESIDENT_FIELDS.filter(f => f.type === 'checkbox');
+    const rest = RESIDENT_FIELDS.filter(f => f.type !== 'checkbox');
+    return `<div class="rc-form">
+        <div class="rc-grid">${rest.map(field).join('')}</div>
+        <div class="rc-checks">${checks.map(field).join('')}</div>
+        <div class="rc-foot"><button type="button" class="btn small" data-rc-close>Done</button><button type="button" class="btn small rc-remove" data-rc-remove>Remove</button></div>
+    </div>`;
+}
+function resCardsRender(list) {
+    const box = document.getElementById('residentsCards');
+    if (!box || !resIsPhone()) { if (box) box.innerHTML = ''; return; }
+    if (box.contains(document.activeElement) && document.activeElement.matches('input, select')) return;   // don't redraw mid-edit
+    box.innerHTML = list.length ? list.map(({ id, row, derived }) => resCardHtml(id, row, derived)).join('') : '<div class="no-unit">No residents match these filters.</div>';
+}
+(function resCardsWire() {
+    const box = document.getElementById('residentsCards');
+    box.addEventListener('click', e => {
+        const card = e.target.closest('[data-res-card]');
+        if (!card) return;
+        const id = card.getAttribute('data-res-card');
+        if (e.target.closest('.rc-head')) { resCardOpen = resCardOpen === id ? '' : id; renderResidentsBody(); if (resCardOpen) setTimeout(() => { const c = box.querySelector(`[data-res-card="${id}"]`); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); return; }
+        if (e.target.closest('[data-rc-close]')) { resCardOpen = ''; document.activeElement && document.activeElement.blur && document.activeElement.blur(); renderResidentsBody(); return; }
+        if (e.target.closest('[data-rc-remove]')) {
+            if (!confirm('Remove this resident?')) return;
+            RESIDENT_ROWS[id].deleted = true; residentTouch(RESIDENT_ROWS[id], 'deleted'); RESIDENT_DIRTY.add(id); residentPersistLocal(); residentPushDebounced();
+            resCardOpen = ''; renderResidentsBody();
+        }
+    });
+    const commit = e => {
+        const el = e.target.closest('[data-rcf]');
+        if (!el) return;
+        const id = el.closest('[data-res-card]').getAttribute('data-res-card'), k = el.getAttribute('data-rcf');
+        if (!RESIDENT_ROWS[id]) return;
+        RESIDENT_ROWS[id][k] = el.type === 'checkbox' ? el.checked : el.value;
+        residentTouch(RESIDENT_ROWS[id], k); RESIDENT_DIRTY.add(id); residentPersistLocal(); residentPushDebounced();
+        if (el.type === 'checkbox' || el.tagName === 'SELECT') { const c = el.closest('[data-res-card]'); const tmp = document.createElement('div'); tmp.innerHTML = resCardHtml(id, RESIDENT_ROWS[id], computeResidentDerived(RESIDENT_ROWS[id])); c.querySelector('.rc-head').replaceWith(tmp.querySelector('.rc-head')); }
+    };
+    box.addEventListener('input', e => { if (!e.target.matches('[type="checkbox"], select')) commit(e); });
+    box.addEventListener('change', commit);
+    // The phone search box drives the same search as the table's.
+    const ms = document.getElementById('resMobileSearch'), ds = document.getElementById('residentSearchBar');
+    ms.addEventListener('input', () => { ds.value = ms.value; ds.dispatchEvent(new Event('input', { bubbles: true })); renderResidentsBody(); });
+    window.matchMedia('(max-width: 700px)').addEventListener('change', () => { if (document.getElementById('tab-residents').classList.contains('active')) renderResidentsBody(); });
+})();
 
 /* ---------- Office hours (Settings › Office Hours) ----------
    Weekly hours (index 0 = Sunday) plus special dates that override a day.
@@ -26502,7 +26683,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.187';
+const APP_VERSION = '1.188';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -27275,7 +27456,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both need the Admin password.", "Uploads, order and replacements are shared with the whole team."]},
     "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open the Residents tab and click \"+ New Resident\".", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Applied → Screening → Approved → ↑ Uploaded.", "Work through the checklist (ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In, Latch).", "Once Screen is Approved or Uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when all 8 checklist boxes are checked. Use Status for Notice, Renewed, Transfer, Early Term or Eviction.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 2},
     "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Carpet Measurements Needed lists unit types still to measure.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 3},
-    "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "steps": ["Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents.", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
+    "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 2, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents.", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
     "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" and enter the Admin password — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and also needs the Admin password. Export a backup first."]},
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."]},
     "builtin-lease-questions": {"title": "Ask Questions About the Sample Lease", "icon": "\u2753", "category": "Lease", "steps": ["Open the Lease tab and click \"Upload sample lease\" to load the current lease PDF (only needed when a new version comes out).", "The lease text is shared with the team, so everyone can ask questions after one upload; the PDF itself stays in the browser that uploaded it.", "Type a question in the bar (e.g. \"What is the late fee?\", \"How long can guests stay?\") and press Enter, or click an example.", "The answer quotes the matching sentences with the section and page. \"Read the whole section\" shows the full paragraph, and \"Open page\" opens the PDF there.", "\"Also see\" lists other sections that mention the same thing \u2014 click one to see its answer."]},
