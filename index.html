@@ -122,6 +122,8 @@
     .ag-btn { width: 100%; margin-top: 4px; }
     .ag-link { background: none; border: 0; color: var(--ink-soft); font-size: 12.5px; cursor: pointer; padding: 4px 0; align-self: flex-start; font-family: var(--sans); }
     .ag-err { color: #b3261e; font-size: 12.5px; font-weight: 600; }
+    #agentGatePk .pk-unlock { margin-top: 2px; }
+    #agentGatePk .pk-opt { margin-top: 2px; }
     .agent-chip { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.35); background: rgba(222,84,38,0.9); color: #fff; font-family: var(--sans); font-size: 11px; font-weight: 800; letter-spacing: .02em; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
     .agent-chip[hidden] { display: none; }
     .agent-chip.ag-static { cursor: default; border-color: transparent; }
@@ -163,6 +165,9 @@
     .home-return { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 8px 20px 8px 10px; font-family: var(--sans); font-size: 12.5px; font-weight: 700; letter-spacing: .02em; cursor: pointer; box-shadow: 0 2px 8px rgba(20,15,5,0.06); }
     .home-return:hover { border-color: var(--reve-orange); color: var(--reve-orange-dark); }
     .home-return-img { width: 22px; height: 22px; object-fit: contain; }
+    .tab-panel > .home-return-wrap { padding: 34px 16px 44px; }
+    .tab-panel > .home-return-wrap .home-return { font-size: 15px; padding: 12px 30px 12px 14px; gap: 12px; }
+    .tab-panel > .home-return-wrap .home-return-img { width: 30px; height: 30px; }
     body.dark-mode .home-return { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
     /* Home page */
     .home-wrap { min-height: calc(100vh - 90px); padding: 28px 28px 10px; box-sizing: border-box; background:
@@ -201,6 +206,7 @@
     .hu-time { font-family: 'Oswald', var(--sans); font-size: 34px; font-weight: 600; letter-spacing: .02em; line-height: 1; }
     .hu-date { font-size: 12.5px; color: rgba(255,255,255,0.7); margin-top: 6px; }
     .hu-title { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--reve-orange); margin: 14px 0 6px; }
+    .hu-sub { font-weight: 600; letter-spacing: .02em; text-transform: none; color: rgba(255,255,255,0.45); margin-left: 6px; }
     .hu-list { display: flex; flex-direction: column; gap: 4px; }
     .hu-item { display: flex; gap: 10px; align-items: flex-start; background: none; border: 0; border-radius: 10px; padding: 8px 6px; color: inherit; text-align: left; cursor: pointer; font-family: var(--sans); }
     .hu-item:hover { background: rgba(255,255,255,0.07); }
@@ -4061,6 +4067,7 @@
             <label class="ag-label" for="agentGatePass2" id="agentGatePass2Label" hidden>Confirm password</label>
             <input type="password" id="agentGatePass2" autocomplete="new-password" hidden>
             <button type="button" class="btn primary ag-btn" id="agentGateSignIn">Sign in</button>
+            <div id="agentGatePk"></div>
             <button type="button" class="ag-link" id="agentGateBack">&lsaquo; Choose another agent</button>
         </div>
         <div class="ag-err" id="agentGateErr" role="alert" hidden></div>
@@ -4147,7 +4154,7 @@
         <div class="home-grid" id="homeGrid"></div>
         <aside class="home-updates" aria-label="Updates">
             <div class="hu-clock"><div class="hu-time" id="huTime"></div><div class="hu-date" id="huDate"></div></div>
-            <div class="hu-title">Updates</div>
+            <div class="hu-title">Updates <span class="hu-sub">most urgent first</span></div>
             <div class="hu-list" id="huList"></div>
         </aside>
     </div>
@@ -4163,6 +4170,7 @@
             <h1>Prospects</h1>
             <div class="tag">Paste a lead email or type what they want: matching pamphlets and a reply draft are picked for you</div>
         </div>
+        <button type="button" class="btn" id="prClearAll" style="margin-left:auto;width:auto;flex:none;padding:8px 16px;" title="Empty the name, email, lead text and picks">&#10005; Clear all</button>
     </div>
     <div class="pr-grid">
         <div class="settings-card">
@@ -4174,7 +4182,7 @@
             <div class="field"><label for="prText">Lead email or details</label>
                 <textarea class="wl-field" id="prText" rows="11" placeholder="Paste the lead email or type what they asked for &mdash; e.g. &ldquo;one bedroom and one bath January&rdquo; or &ldquo;2 bed under $3k, 6 months, has a dog&rdquo;. Lead-email fields like MOVE-IN, BUDGET and BEDS are read too." style="width:100%;box-sizing:border-box;"></textarea></div>
             <div class="pr-fields" id="prFields"></div>
-            <button type="button" class="btn small" id="prClear" style="width:auto;margin-top:10px;">Clear</button>
+            <button type="button" class="btn small" id="prClear" style="width:auto;margin-top:10px;">&#10005; Clear all</button>
             <p class="empty-note" style="font-size:11.5px;margin-top:8px;">Nothing here is saved: the lead stays on this screen until you clear it or leave the app.</p>
         </div>
         <div class="settings-card">
@@ -6523,7 +6531,7 @@
 
     <div class="settings-card">
         <div class="section-label" style="margin-top:0;"><span class="dot"></span>Face ID Unlock</div>
-        <p class="empty-note" style="font-size:12.5px;">On phones and tablets, open Admin, Reports, Passwords and DOOR Accounts with Face ID (or the device&rsquo;s passkey) instead of typing the password. Set up per device; it stops working when the team changes that password, until the new one is entered once.</p>
+        <p class="empty-note" style="font-size:12.5px;">On phones and tablets, sign in (Agent Login) and open Admin, Reports, Passwords and DOOR Accounts with Face ID (or the device&rsquo;s passkey) instead of typing the password. Set up per device; it stops working when the team changes that password, until the new one is entered once.</p>
         <div class="empty-note" id="pkSettingsState" style="font-size:12px;"></div>
         <div id="pkSettingsList" style="margin-top:6px;"></div>
     </div>
@@ -13864,7 +13872,7 @@ function pkRenderSettings() {
     if (!box) return;
     const all = pkAll(), areas = Object.keys(all);
     const st = document.getElementById('pkSettingsState');
-    if (st) st.textContent = PK_AVAILABLE ? `This device supports ${PK_WORD}. Admin and Reports: unlock with the password, keeping \u201cUse ${PK_WORD} next time\u201d checked. Passwords and DOOR Accounts: unlock with the passphrase, then tap \u201cSet up ${PK_WORD}\u201d.`
+    if (st) st.textContent = PK_AVAILABLE ? `This device supports ${PK_WORD}. Agent Login, Admin and Reports: sign in or unlock with the password, keeping \u201cUse ${PK_WORD} next time\u201d checked. Passwords and DOOR Accounts: unlock with the passphrase, then tap \u201cSet up ${PK_WORD}\u201d.`
         : !PK_MOBILE ? 'Face ID unlock is for phones and tablets; on a computer the passwords are used.'
         : 'This device or browser doesn\u2019t offer Face ID / passkeys for web apps, so the passwords are used.';
     box.innerHTML = areas.length ? areas.map(a => `<div class="pk-row"><span><b>${escapeHtml(all[a].label || a)}</b> <span class="muted-line">set up ${escapeHtml(new Date(all[a].created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</span></span><button type="button" class="btn small" data-pk-remove="${escapeAttr(a)}">Remove</button></div>`).join('')
@@ -26450,7 +26458,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.183';
+const APP_VERSION = '1.184';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -27174,8 +27182,8 @@ function seedHowToGuides() {
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 7},
-    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Forgot your password? Ask the Owner to reset it."]},
-    "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then what needs attention: today's pricing sheet, units available now, today's tours, move-ins this week, notices due, units in turn, the current concession and the latest app updates. Tap any item to open it."]},
+    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Forgot your password? Ask the Owner to reset it."], "rev": 2},
+    "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 2},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 5},
     "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on select units or $1500 free on all else\"). Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units: unit numbers separated by commas (e.g. 1204, 1338, 1239), floorplan types or codes (LW, 2-Bed, A9), \"All Immediate\" for units available now, or \"All else\" for every unit not covered by an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 3},
@@ -33807,13 +33815,13 @@ function homeUpdates() {
         const list = (TOURS && TOURS.date === tourToday() && TOURS.list) || [];
         if (!list.length) return { icon: 'calendar', title: 'No tours yet today', text: 'Tap to add one.', go: () => { switchTab('tour'); setTimeout(() => document.getElementById('ttAdd').click(), 50); } };
         const done = list.filter(t => t.completed).length;
-        return { icon: 'calendar', title: `${list.length} tour${list.length === 1 ? '' : 's'} today`, text: `${done} completed`, go: () => switchTab('tour') };
+        return { icon: 'calendar', action: done < list.length, title: `${list.length} tour${list.length === 1 ? '' : 's'} today`, text: `${done} completed`, go: () => switchTab('tour') };
     });
     add(() => {
         const end = today.getTime() + 7 * 86400000;
         const rows = Object.values(RESIDENT_ROWS || {}).filter(r => r && !r.deleted && !r.movedIn && r.moveInDate).filter(r => { const t = new Date(r.moveInDate + 'T00:00:00').getTime(); return t >= today.getTime() && t <= end; });
         if (!rows.length) return { icon: 'userplus', title: 'No move-ins in the next 7 days', text: '', go: () => switchTab('residents') };
-        return { icon: 'userplus', title: `${rows.length} move-in${rows.length === 1 ? '' : 's'} in the next 7 days`, text: rows.map(r => r.unit).filter(Boolean).slice(0, 8).join(', '), go: () => switchTab('residents') };
+        return { icon: 'userplus', action: true, title: `${rows.length} move-in${rows.length === 1 ? '' : 's'} in the next 7 days`, text: rows.map(r => r.unit).filter(Boolean).slice(0, 8).join(', '), go: () => switchTab('residents') };
     });
     add(() => {
         const end = today.getTime() + 30 * 86400000;
@@ -33829,15 +33837,19 @@ function homeUpdates() {
         if (!rows.length) return null;
         const units = [...new Set(rows.map(r => r.unit))];
         const st = units.map(u => turnStatusFor(u));
-        const ready = st.filter(x => x.state === 'ready').length;
-        return { icon: 'refresh', title: `${units.length - ready} unit${units.length - ready === 1 ? '' : 's'} in turn`, text: `${ready} ready`, go: () => switchTab('turns') };
+        const ready = st.filter(x => x.state === 'ready').length, late = st.filter(x => x.state === 'late').length;
+        if (late) return { icon: 'alert', tone: 'warn', title: `${late} turn${late === 1 ? ' is' : 's are'} overdue`, text: `${units.length - ready} in turn \u00b7 ${ready} ready`, go: () => switchTab('turns') };
+        return { icon: 'refresh', action: units.length - ready > 0, title: `${units.length - ready} unit${units.length - ready === 1 ? '' : 's'} in turn`, text: `${ready} ready`, go: () => switchTab('turns') };
     });
     add(() => {
         const c = CONCESSION_SETTINGS && (CONCESSION_SETTINGS.terms || '').trim();
         return { icon: 'spark', title: 'Current concession', text: c || 'None set', go: () => { renderConcessionPage(); switchTab('concession'); } };
     });
-    (HOME_VERSIONS || []).slice(0, 2).forEach(v => out.push({ icon: 'info', tone: 'app', title: `App update ${v.v}`, text: v.title, go: () => document.getElementById('appVersionBtn').click() }));
-    return out;
+    // Only the newest app update.
+    (HOME_VERSIONS || []).slice(0, 1).forEach(v => out.push({ icon: 'info', tone: 'app', title: `App update ${v.v}`, text: v.title, go: () => document.getElementById('appVersionBtn').click() }));
+    // Needs attention first, then things to act on today, then information; the app update last.
+    const rank = x => x.tone === 'warn' ? 0 : x.action ? 1 : x.tone === 'app' ? 3 : 2;
+    return out.map((x, i) => ({ x, i })).sort((a, b) => rank(a.x) - rank(b.x) || a.i - b.i).map(o => o.x);
 }
 function homeRenderUpdates() {
     const box = document.getElementById('huList');
@@ -34090,6 +34102,7 @@ async function prPamphlet(unit, term) {
         cb.closest('.pr-unit').classList.toggle('on', cb.checked);
         prDraftInfo();
     });
+    document.getElementById('prClearAll').addEventListener('click', () => { document.getElementById('prClear').click(); document.getElementById('prText').focus(); });
     document.getElementById('prClear').addEventListener('click', () => {
         text.value = ''; ['prName', 'prEmail'].forEach(id => { const el = document.getElementById(id); el.value = ''; delete el.dataset.auto; });
         PR = { f: {}, ranked: [], sel: [], relaxed: false };
@@ -34273,7 +34286,18 @@ function agentGatePassword(name) {
     document.getElementById('agentGatePass2Label').hidden = !setup;
     document.getElementById('agentGateSignIn').textContent = setup ? 'Save password & sign in' : 'Sign in';
     ['agentGatePass', 'agentGatePass2'].forEach(id => { document.getElementById(id).value = ''; });
-    setTimeout(() => document.getElementById('agentGatePass').focus(), 50);
+    agentGatePkRender();
+    // With Face ID set up, the password box isn't focused (no keyboard popping up).
+    if (!agentGatePkReady()) setTimeout(() => document.getElementById('agentGatePass').focus(), 50);
+}
+// Face ID / passkey per agent on this device (phones and tablets only).
+const agentPkArea = n => 'agent-' + agentSlug(n);
+function agentGatePkReady() { return PK_AVAILABLE && agentHasPassword(agentGateName) && !!pkFor(agentPkArea(agentGateName), AGENT_AUTH[agentGateName].hash); }
+function agentGatePkRender() {
+    const box = document.getElementById('agentGatePk');
+    if (!box.firstChild) box.innerHTML = pkLockHtml('agpk');
+    pkLockRender(box, 'agpk', agentPkArea(agentGateName), agentHasPassword(agentGateName) && AGENT_AUTH[agentGateName].hash, agentHasPassword(agentGateName));
+    const note = box.querySelector('.agpk-pknote'); if (note) note.textContent = '';
 }
 function agentGateClose() {
     document.getElementById('agentGate').hidden = true;
@@ -34296,6 +34320,12 @@ async function agentGateSubmit() {
         if (!r.ok) return agentGateErr(`Couldn’t save the password (${r.detail}). Try again.`);
     } else {
         if (!agentCheck(name, p1)) return agentGateErr('Incorrect password — try again.');
+        // Offer Face ID next time (needs this tap, so it runs before any wait).
+        const opt = document.querySelector('#agentGatePk .agpk-pkopt');
+        const wanted = !!(opt && opt.style.display !== 'none' && opt.querySelector('input').checked);
+        if (wanted) pkOfferAfterUnlock(agentPkArea(name), 'Agent login (' + name + ')', AGENT_AUTH[name].hash, true, null).then(() => {
+            if (pkFor(agentPkArea(name), AGENT_AUTH[name].hash) && typeof adminPkToast === 'function') adminPkToast('signing in as ' + name);
+        });
     }
     agentStartSession(name);
     agentGateClose();
@@ -34310,6 +34340,17 @@ async function agentGateSubmit() {
     document.getElementById('agentGateSignIn').addEventListener('click', agentGateSubmit);
     ['agentGatePass', 'agentGatePass2'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') agentGateSubmit(); }));
     document.getElementById('agentGateBack').addEventListener('click', agentGateOpen);
+    document.getElementById('agentGatePk').addEventListener('click', async e => {
+        if (!e.target.closest('.agpk-pk')) return;
+        const name = agentGateName;
+        try {
+            if (await pkVerify(agentPkArea(name), AGENT_AUTH[name] && AGENT_AUTH[name].hash)) { agentStartSession(name); agentLog('login', 'Signed in with ' + PK_WORD); agentGateClose(); return; }
+            agentGateErr(PK_WORD + ' didn\u2019t match \u2014 enter your password instead.');
+        } catch (x) {
+            agentGateErr(x && x.name === 'NotAllowedError' ? PK_WORD + ' was cancelled \u2014 try again or enter your password.' : PK_WORD + ' isn\u2019t available right now \u2014 enter your password.');
+        }
+        setTimeout(() => document.getElementById('agentGatePass').focus(), 50);
+    });
     document.getElementById('agentGateRetry').addEventListener('click', agentGateOpen);
     document.getElementById('agentGateConnect').addEventListener('click', () => {
         const url = document.getElementById('agentGateUrl').value.trim();
