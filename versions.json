@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.182",
+  "date": "2026-12-04",
+  "title": "Prospects understands plain wording",
+  "notes": [
+   "Leasing › Prospects now reads what a lead asked for in everyday words, not only lead-email fields: e.g. \"one bedroom and one bath January\" or \"2 bed under $3k, 6 months, has a dog\". Bedrooms, baths, move-in month or date (ASAP, next month, mid-Feb), budget, lease length, pets and amenities are picked up."
+  ]
+ },
+ {
   "v": "1.181",
   "date": "2026-12-04",
   "title": "Home page, Return Home, and Leasing › Prospects",
