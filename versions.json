@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.181",
+  "date": "2026-12-04",
+  "title": "Home page, Return Home, and Leasing › Prospects",
+  "notes": [
+   "The app now opens on Home: four cards (Turns, Leasing, Residents, Property) with what each holds, page links and quick buttons (Tour a unit, Add to Waitlist, Reply to a lead, New resident…), plus an Updates column with the date, time and what needs attention.",
+   "The R logo at the top left, and a Return Home button at the bottom of every page (or of the left menu), go back to Home.",
+   "Leasing › Prospects: paste a lead email to read its fields (move-in, budget, beds, pets, lease term…), see matching units with the best 2–3 picked, and download a \"REVE Boulder Inquiry\" email draft with those pamphlets and the fee sheet. Nothing pasted is saved."
+  ]
+ },
+ {
   "v": "1.180",
   "date": "2026-11-27",
   "title": "Fix: Residents section showing Turns",
