@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.188",
+  "date": "2026-12-04",
+  "title": "Residents on phones, Tour menu sections",
+  "notes": [
+   "Residents on phones: search bar at the top, the filter buttons and calendar, then one card per resident with status, move-in, term, rate, agent and checklist dots. Tap a card to edit; the counts and Check In list are left off on phones.",
+   "Tour's left menu is in four clear, collapsible sections — Pricing & concession, Today's Tours, Find units, Pamphlet details — each saying what's inside."
+  ]
+ },
+ {
   "v": "1.187",
   "date": "2026-12-04",
   "title": "Confirm the agent, Prospects → Waitlist, search everything",
