@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.186",
+  "date": "2026-12-04",
+  "title": "New devices: sign in first, then connect",
+  "notes": [
+   "On a device that isn't connected yet, agents sign in (or set their password) first, then paste the team's Web App URL to connect, or tap \"Not now\" to use the device on its own with nothing shared.",
+   "A password made before connecting never replaces the team's: if the team already has one for that agent, they're asked to sign in with it."
+  ]
+ },
+ {
   "v": "1.185",
   "date": "2026-12-04",
   "title": "Agent titles, role-based access, lighter syncing",

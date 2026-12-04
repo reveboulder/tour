@@ -4057,6 +4057,7 @@
             <label class="ag-label" for="agentGateUrl">Shared backend (Web App URL)</label>
             <input type="text" id="agentGateUrl" placeholder="https://script.google.com/macros/s/&hellip;/exec" autocomplete="off">
             <button type="button" class="btn primary ag-btn" id="agentGateConnect">Connect</button>
+            <button type="button" class="btn ag-btn" id="agentGateSkip">Not now &mdash; use this device on its own</button>
         </div>
         <div class="ag-step" data-ag-step="pick" hidden>
             <label class="ag-label" for="agentGateSelect">Agent</label>
@@ -26482,7 +26483,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.185';
+const APP_VERSION = '1.186';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -27232,7 +27233,7 @@ function seedHowToGuides() {
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 7},
-    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Admin opens without the Admin password for any signed-in agent. Reports opens without its password for the Owner and anyone titled Assistant Business Manager, Business Manager or Senior Business Manager. The Owner needs no other passwords (the Passwords and DOOR Accounts tables still use their passphrase, since it unlocks their encryption).", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "Forgot your password? Ask the Owner to reset it."], "rev": 3},
+    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Admin opens without the Admin password for any signed-in agent. Reports opens without its password for the Owner and anyone titled Assistant Business Manager, Business Manager or Senior Business Manager. The Owner needs no other passwords (the Passwords and DOOR Accounts tables still use their passphrase, since it unlocks their encryption).", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 4},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 2},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 5},
@@ -34268,6 +34269,7 @@ async function agentAuthPut(name, rec) {
         const r = await backendPushVerified(AGENT_AUTH_KEY, next, b => !!b && !!b[name] && b[name].t === rec.t);
         if (!r.ok) return r;
     }
+    if (!agentShared() && APP_MODE !== 'test') next[name] = Object.assign({}, rec, { localOnly: true });   // set before connecting
     AGENT_AUTH = next; agentSaveLocal();
     return { ok: true };
 }
@@ -34318,13 +34320,13 @@ function agentGateStep(step, note) {
 }
 function agentGateErr(msg) { const e = document.getElementById('agentGateErr'); e.textContent = msg; e.hidden = false; }
 async function agentGateOpen() {
-    if (!BACKEND_URL && APP_MODE !== 'test') { agentGateStep('connect', 'This device isn’t connected to the team’s shared backend yet. Paste the Web App URL (ask your manager).'); return; }
     agentGateStep('loading', 'Checking agent passwords…');
     const ok = await agentAuthPull();
     const sel = document.getElementById('agentGateSelect');
     const last = (agentSession() || {}).name || '';
     sel.innerHTML = '<option value="">Choose your name…</option>' + AGENTS.map(n => `<option value="${escapeAttr(n)}"${n === last ? ' selected' : ''}>${escapeHtml(n)}${n === AGENT_OWNER ? ' (Owner)' : ''}</option>`).join('');
-    agentGateStep('pick', ok ? 'Choose your name to sign in.' : 'Working offline: passwords saved on this device are used.');
+    agentGateStep('pick', !BACKEND_URL && APP_MODE !== 'test' ? 'Choose your name to sign in. (This device isn\u2019t connected to the team yet \u2014 you can connect right after.)'
+        : ok ? 'Choose your name to sign in.' : 'Working offline: passwords saved on this device are used.');
     if (!ok && !Object.keys(AGENT_AUTH).length) { agentGateStep('offline', 'Couldn’t reach the shared backend to check agent passwords. Check the connection, then try again.'); }
     setTimeout(() => sel.focus(), 50);
 }
@@ -34381,6 +34383,47 @@ async function agentGateSubmit() {
         });
     }
     agentStartSession(name);
+    if (!BACKEND_URL && APP_MODE !== 'test') { agentGateConnectPrompt(); return; }
+    agentGateClose();
+}
+// First sign-in on a new device: connect to the team's shared backend, or
+// skip and use this device on its own (nothing is shared until connected).
+function agentGateConnectPrompt() {
+    agentGateStep('connect', `Signed in as ${AGENT}. Connect this device to the team\u2019s shared backend so your work syncs with everyone: paste the Web App URL (ask the Owner). Or skip to use this device on its own \u2014 nothing will be shared.`);
+    setTimeout(() => document.getElementById('agentGateUrl').focus(), 50);
+}
+async function agentGateConnect(url) {
+    BACKEND_URL = url;
+    try { localStorage.setItem(BACKEND_URL_KEY, BACKEND_URL); } catch (e) {}
+    agentGateStep('loading', 'Connecting\u2026');
+    const r = await backendPullChecked(AGENT_AUTH_KEY);
+    if (r === undefined) {
+        BACKEND_URL = ''; try { localStorage.removeItem(BACKEND_URL_KEY); } catch (e) {}
+        agentGateConnectPrompt();
+        return agentGateErr('Couldn\u2019t reach that URL. Check it (and that the deployment allows \u201cAnyone\u201d), then try again.');
+    }
+    // The team's passwords win over ones made on this device before connecting.
+    const remote = r || {};
+    let conflict = false;
+    Object.keys(AGENT_AUTH).forEach(n => {
+        const mine = AGENT_AUTH[n];
+        if (mine && mine.localOnly) {
+            if (remote[n] && (remote[n].hash || remote[n].reset)) { delete AGENT_AUTH[n]; if (n === AGENT) conflict = true; }
+            else { const c = Object.assign({}, mine); delete c.localOnly; AGENT_AUTH[n] = c; }
+        }
+    });
+    agentSaveLocal();
+    await agentAuthPull();   // merges, and shares this device's new passwords
+    if (typeof pullAllFromBackend === 'function') pullAllFromBackend();
+    if (conflict) {
+        const name = AGENT;
+        try { localStorage.removeItem(AGENT_SESSION_KEY); } catch (e) {}
+        AGENT = ''; agentShowChip();
+        agentGatePassword(name);
+        return agentGateErr(`${name} already has a password on the team\u2019s backend \u2014 sign in with that one.`);
+    }
+    const sx = agentSession(); if (sx && AGENT_AUTH[sx.name]) { sx.stamp = AGENT_AUTH[sx.name].t; try { localStorage.setItem(AGENT_SESSION_KEY, JSON.stringify(sx)); } catch (e) {} }
+    agentLog('account', 'Connected this device to the shared backend');
     agentGateClose();
 }
 (function agentGateWire() {
@@ -34408,10 +34451,12 @@ async function agentGateSubmit() {
     document.getElementById('agentGateConnect').addEventListener('click', () => {
         const url = document.getElementById('agentGateUrl').value.trim();
         if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return agentGateErr('Paste the Web App URL from the Apps Script deployment (it starts with https://script.google.com/).');
-        BACKEND_URL = url;
-        try { localStorage.setItem(BACKEND_URL_KEY, BACKEND_URL); } catch (e) {}
-        if (typeof pullAllFromBackend === 'function') pullAllFromBackend();
-        agentGateOpen();
+        agentGateConnect(url);
+    });
+    document.getElementById('agentGateUrl').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('agentGateConnect').click(); });
+    document.getElementById('agentGateSkip').addEventListener('click', () => {
+        agentLog('account', 'Skipped connecting this device (works on its own)');
+        agentGateClose();
     });
     // The signed-in agent's menu.
     const chip = document.getElementById('agentChip'), panel = document.getElementById('agentPanel');
