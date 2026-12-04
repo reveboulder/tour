@@ -7,9 +7,9 @@
      ("warm" message with the list of files), then served from the device.
    - The shared backend (Google Apps Script) is never cached: the app
      handles offline saving itself. */
-const CACHE = 'reve-office-1.188';   // follows APP_VERSION; a new version clears the old copies
+const CACHE = 'reve-office-1.189';   // follows APP_VERSION; a new version clears the old copies
 const CORE = [
-    './', './index.html', './suggestions.js', './versions.json', './manifest.webmanifest',
+    './', './index.html', './app.js', './app.css', './suggestions.js', './versions.json', './manifest.webmanifest',
     './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
     'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
@@ -66,13 +66,15 @@ self.addEventListener('fetch', e => {
     if (r.method !== 'GET' || NEVER.test(r.url)) return;
     const url = new URL(r.url);
     const same = url.origin === self.location.origin;
-    // The page and the version list: network first, device copy offline.
-    if (r.mode === 'navigate' || (same && /\/(index\.html)?$/.test(url.pathname)) || (same && url.pathname.endsWith('/versions.json'))) {
-        const key = r.mode === 'navigate' ? './index.html' : (url.pathname.endsWith('/versions.json') ? './versions.json' : './index.html');
+    // The page, its code (app.js / app.css) and the version list: network
+    // first (never a cached copy, so page and code always match), device copy offline.
+    const pageCode = same && /\/(app\.js|app\.css)$/.test(url.pathname);
+    if (r.mode === 'navigate' || (same && /\/(index\.html)?$/.test(url.pathname)) || (same && url.pathname.endsWith('/versions.json')) || pageCode) {
+        const key = r.mode === 'navigate' ? './index.html' : url.pathname.endsWith('/versions.json') ? './versions.json' : pageCode ? './' + url.pathname.split('/').pop() : './index.html';
         e.respondWith((async () => {
             const c = await caches.open(CACHE);
             try {
-                const net = await fetch(r.mode === 'navigate' ? new Request(url.origin + url.pathname, { cache: 'no-store' }) : r);
+                const net = await fetch(r.mode === 'navigate' || pageCode ? new Request(url.origin + url.pathname + (pageCode ? url.search : ''), { cache: 'no-store' }) : r);
                 if (net.ok) c.put(key, net.clone());
                 return net;
             } catch (err) {

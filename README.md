@@ -7,7 +7,7 @@ Blueprints, INFO). Live at <https://reveboulder.github.io/tour/>.
 
 ## How it's built
 
-- `index.html` — the whole app (HTML, CSS and JavaScript in one file).
+- `index.html` — the page markup; `app.js` — all app code; `app.css` — all styles.
 - `suggestions.js` — storage, file format and copy tracking for
   Help › Suggest Improvements (kept separate so it can be unit tested).
 - `documents/`, `floorplans/`, `MEDIA_Floorplans/`, `stickers/` — static files.
@@ -22,7 +22,7 @@ The top banner shows a sync dot (green saved, amber saving, gray offline or
 not connected, red not saved) and the app version. Clicking the version opens
 the history from `versions.json`, with an "Update to latest version" button;
 a small Update flag appears when a newer version is deployed. Each deploy
-bumps `APP_VERSION` in `index.html` and adds an entry to `versions.json`.
+bumps `APP_VERSION` in `app.js` (and the `?v=` on the `app.js` / `app.css` links in `index.html`) and adds an entry to `versions.json`.
 
 ## Offline use
 

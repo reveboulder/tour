@@ -1,0 +1,201 @@
+// End-to-end checks for the main app flows (Playwright + Chromium).
+// Run from the repo root:  node tests/e2e/app.e2e.js
+// Same setup as suggestions.e2e.js: set PLAYWRIGHT_PATH / CHROMIUM_PATH if
+// Playwright isn't installed locally, and LIB_DIR to a node_modules folder with
+// xlsx / jszip if the CDN is blocked. The app runs in Test mode (sample pricing,
+// nothing real is touched); no backend or credentials are used. Leads, names
+// and emails below are made up.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert/strict');
+const pw = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+const { chromium, devices } = pw;
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.JPG': 'image/jpeg', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.csv': 'text/csv' };
+
+function serve() {
+    const server = http.createServer((req, res) => {
+        const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+        if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+        fs.createReadStream(file).pipe(res);
+    });
+    return new Promise(r => server.listen(0, '127.0.0.1', () => r(server)));
+}
+
+const results = [];
+async function check(name, fn) {
+    try { await fn(); results.push(['ok', name]); }
+    catch (e) { results.push(['FAIL', name, e.message.split('\n')[0]]); }
+}
+
+(async () => {
+    const server = await serve();
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+    const errors = [];
+    async function open(opts, { signedIn = true, authenticator = false } = {}) {
+        const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
+        await ctx.route('**/*', route => {
+            const url = route.request().url();
+            const lib = process.env.LIB_DIR && (/xlsx\.full\.min\.js/.test(url) ? 'xlsx/dist/xlsx.full.min.js' : /jszip\.min\.js/.test(url) ? 'jszip/dist/jszip.min.js' : null);
+            if (lib) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(process.env.LIB_DIR, lib)) });
+            return url.startsWith(origin) ? route.continue() : route.abort();
+        });
+        const page = await ctx.newPage();
+        page.on('pageerror', e => errors.push(e.message));
+        page.on('dialog', d => d.accept());
+        if (authenticator) {
+            const cdp = await ctx.newCDPSession(page);
+            await cdp.send('WebAuthn.enable');
+            await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+        }
+        await page.addInitScript(signed => {
+            if (sessionStorage.getItem('e2e')) return;
+            sessionStorage.setItem('e2e', '1');
+            localStorage.setItem('reve-app-mode', 'test');
+            localStorage.setItem('reve-suggestions-seeded', JSON.stringify(['sfuture-compare']));
+            if (signed) {
+                localStorage.setItem('reve-agent-auth', JSON.stringify({ 'Justin Fox': { v: 1, salt: '00', iter: 1, hash: 'test', t: 1 } }));
+                localStorage.setItem('reve-agent-session', JSON.stringify({ name: 'Justin Fox', until: Date.now() + 3600000, stamp: 1 }));
+            }
+        }, signedIn);
+        await page.goto(origin + '/index.html');
+        await page.waitForTimeout(1500);
+        return page;
+    }
+    const activePanel = p => p.evaluate(() => document.querySelector('.tab-panel.active').id);
+
+    try {
+        // ---- Agent Login ----
+        let p = await open({ viewport: { width: 1300, height: 900 } }, { signedIn: false });
+        await check('Agent Login shows on first load', async () => assert.ok(await p.isVisible('#agentGate')));
+        await check('First sign-in sets a password (confirm must match)', async () => {
+            await p.selectOption('#agentGateSelect', 'Madi Lillie'); await p.click('#agentGateNext');
+            await p.fill('#agentGatePass', 'madi1234'); await p.fill('#agentGatePass2', 'madi9999'); await p.click('#agentGateSignIn');
+            assert.match(await p.textContent('#agentGateErr'), /match/);
+            await p.fill('#agentGatePass2', 'madi1234'); await p.click('#agentGateSignIn'); await p.waitForTimeout(500);
+            assert.ok(!(await p.isVisible('#agentGate')));
+            assert.equal(await p.textContent('#agentChip'), 'ML');
+            const stored = await p.evaluate(() => localStorage.getItem('reve-agent-auth'));
+            assert.ok(!stored.includes('madi1234'), 'password must not be stored');
+        });
+
+        // ---- Home + navigation ----
+        p = await open({ viewport: { width: 1300, height: 900 } });
+        await check('Opens on Home with four section cards', async () => {
+            assert.equal(await activePanel(p), 'tab-home');
+            assert.deepEqual(await p.$$eval('.home-card .hc-title', e => e.map(x => x.textContent)), ['Turns', 'Leasing', 'Residents', 'Property']);
+        });
+        await check('Home Updates: warnings first, one app update last', async () => {
+            await p.waitForTimeout(500);
+            const items = await p.$$eval('.hu-item', e => e.map(x => ({ warn: x.classList.contains('hu-warn'), t: x.textContent })));
+            assert.ok(items.filter(x => /App update/.test(x.t)).length <= 1);
+            const firstInfo = items.findIndex(x => !x.warn);
+            assert.ok(items.slice(firstInfo).every(x => !x.warn), 'warnings come first');
+        });
+        await check('Section rows: Residents shows WL/Lease/Renewals; Turns has no second row', async () => {
+            await p.click('.nav-group[data-group="residents"]');
+            const row = await p.$$eval('#navRow2 .top-tab', e => e.filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent.trim()));
+            assert.deepEqual(row, ['Residents', 'WL', 'Lease', 'Renewals']);
+            await p.click('.nav-group[data-group="turns"]');
+            assert.equal(await activePanel(p), 'tab-turns');
+            assert.ok(!(await p.isVisible('#navRow2')));
+        });
+        await check('Return Home button and R logo go Home', async () => {
+            await p.click('#tab-turns > .home-return-wrap .home-return');
+            assert.equal(await activePanel(p), 'tab-home');
+            await p.click('.nav-group[data-group="property"]'); await p.click('#navHomeBtn');
+            assert.equal(await activePanel(p), 'tab-home');
+        });
+
+        // ---- Tour: unit setup keeps the best price, custom terms fill the slots ----
+        await check('Tour unit setup: best price fixed, up to four picks', async () => {
+            await p.click('.nav-group[data-group="leasing"]'); await p.click('#navRow2 [data-tab="tour"]');
+            await p.click('#unitSearch'); await p.click('#unitResults .unit-result[data-unit]'); await p.waitForTimeout(300);
+            assert.ok(await p.isVisible('.tour-setup'));
+            const best = await p.evaluate(() => PRICING_SUMMARY[TOUR_SETUP.unit].bestTerm);
+            const avail = await p.$$eval('.ts-term[data-ts-term]', e => e.map(x => +x.dataset.tsTerm));
+            for (const n of avail.slice(0, 5)) await p.click(`[data-ts-term="${n}"]`);
+            assert.equal(await p.evaluate(() => TOUR_SETUP.picks.length), 4);
+            await p.click('[data-ts-go]'); await p.waitForTimeout(300);
+            assert.equal(await p.evaluate(() => draft.bestTerm), best);
+            assert.equal(await p.evaluate(() => draft.otherTerms.filter(t => t.term).length), 4);
+            assert.ok(await p.isVisible('.flyer-body'));
+        });
+        await check('Tour left menu has four sections', async () => {
+            assert.deepEqual(await p.$$eval('.tour-sec .ts2-title', e => e.map(x => x.textContent)), ['Pricing & concession', 'Today’s Tours', 'Find units', 'Pamphlet details']);
+        });
+
+        // ---- Prospects ----
+        await check('Prospects reads plain wording and "Label: value" leads', async () => {
+            const a = await p.evaluate(() => { const f = prospectParse('one bedroom and one bath January'); return [f.bedsList, f.bathsNum, f.moveInDate && f.moveInDate.getMonth()]; });
+            assert.deepEqual(a, [[1], 1, 0]);
+            const b = await p.evaluate(() => { const f = prospectParse('Name: Riley Stone; Email: riley@example.com; Move-in date: 2027-01-15; Bedroom preference: 2'); return [f.name, f.email, f.bedsList, f.moveIn]; });
+            assert.deepEqual(b, ['Riley Stone', 'riley@example.com', [2], '1/15/2027']);
+        });
+        await check('Prospects: Save to Waitlist confirms the agent', async () => {
+            await p.click('#navRow2 [data-tab="prospects"]');
+            await p.fill('#prText', 'Name: Riley Stone; Email: riley@example.com; Phone: 303-555-0188; 2 bed, budget $3,000, move-in Feb 1');
+            await p.waitForTimeout(500);
+            assert.ok(await p.locator('.pr-unit.on').count() >= 1, 'units picked');
+            await p.click('#prWaitlistBtn'); await p.waitForTimeout(200);
+            assert.ok(await p.isVisible('.agent-confirm'));
+            await p.click('.agent-confirm .ac-ok'); await p.waitForTimeout(300);
+            const w = await p.evaluate(() => { const ids = Object.keys(WAITLIST_ROWS); return WAITLIST_ROWS[ids[ids.length - 1]]; });
+            assert.equal(w.prospect, 'Riley Stone'); assert.equal(w.agent, 'Justin Fox'); assert.equal(w.beds, '2');
+            await p.click('#prClearAll');
+            assert.equal(await p.inputValue('#prText'), '');
+        });
+        await check('Inquiry email uses the signed-in agent and title', async () => {
+            const line = await p.evaluate(() => etFill(ET_BUILTIN.find(b => b.id === 'inquiry').body, {}));
+            assert.match(line, /My name is Justin Fox and I am the Leasing Manager/);
+        });
+
+        // ---- Search ----
+        await check('App-wide search finds units and waitlist entries', async () => {
+            await p.click('#gsBtn'); await p.fill('#gsInput', 'riley'); await p.waitForTimeout(150);
+            assert.ok((await p.textContent('#gsResults')).includes('Riley Stone'));
+            await p.fill('#gsInput', '1225'); await p.waitForTimeout(150);
+            assert.ok((await p.textContent('#gsResults')).includes('Apt 1225'));
+            await p.keyboard.press('Escape');
+        });
+
+        // ---- Access ----
+        await check('Owner opens Admin and Reports without passwords', async () => {
+            await p.click('.nav-group[data-group="admin"]'); await p.waitForTimeout(300);
+            assert.ok(await p.isVisible('#adminContent'));
+            await p.click('[data-admin-subtab="reports"]'); await p.waitForTimeout(300);
+            assert.ok(await p.isVisible('#reportsSubtabs'));
+        });
+
+        // ---- Phones ----
+        const phone = await open({ ...devices['iPhone 13'] }, { authenticator: true });
+        await check('Phone: top row fits, Residents shows cards', async () => {
+            const right = await phone.evaluate(() => document.querySelector('.nav-group[data-group="admin"]').getBoundingClientRect().right);
+            assert.ok(right <= 390 + 1, 'Admin within the screen');
+            await phone.evaluate(() => { RESIDENT_ROWS.e2e1 = { unit: '1225', first: 'Ana', last: 'Cruz', moveInDate: '2026-12-20', leaseTerm: 12 }; switchTab('residents'); });
+            await phone.waitForTimeout(300);
+            assert.ok(await phone.locator('.res-card').count() >= 1);
+            assert.ok(!(await phone.isVisible('#residentsTable')));
+        });
+        await check('Phone: Face ID option offered after a password sign-in', async () => {
+            await phone.evaluate(() => { localStorage.removeItem('reve-agent-session'); });
+            await phone.reload(); await phone.waitForTimeout(1500);
+            await phone.selectOption('#agentGateSelect', 'Justin Fox'); await phone.click('#agentGateNext');
+            assert.ok(await phone.isVisible('#agentGatePk .agpk-pkopt'));
+        });
+    } catch (e) {
+        results.push(['FAIL', 'run', e.message]);
+    } finally {
+        await browser.close();
+        server.close();
+    }
+    if (errors.length) results.push(['FAIL', 'page errors', errors.slice(0, 3).join(' | ')]);
+    results.forEach(r => console.log(r[0] === 'ok' ? '  ok  ' : '  FAIL', r[1], r[2] ? '— ' + r[2] : ''));
+    const failed = results.filter(r => r[0] !== 'ok').length;
+    console.log(failed ? `app e2e: ${failed} failed` : `app e2e: all ${results.length} checks passed`);
+    process.exit(failed ? 1 : 0);
+})();
