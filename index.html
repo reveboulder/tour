@@ -102,6 +102,9 @@
     .gs-title { font-weight: 700; font-size: 13px; }
     .gs-sub { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .gs-acts { display: flex; gap: 4px; flex: none; }
+    .gs-dim { font-weight: 500; color: var(--ink-soft); }
+    .gs-panel { width: min(560px, calc(100vw - 24px)); }
+    .gs-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .gs-act { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: var(--sans); color: var(--ink); }
     .gs-act:hover { border-color: var(--reve-orange); color: var(--reve-orange-dark); }
     body.dark-mode .gs-item:hover, body.dark-mode .gs-item.active { background: rgba(222,84,38,0.18); }
@@ -138,6 +141,15 @@
     .ag-agent .btn { width: auto; flex: none; }
     .ag-title { width: auto; flex: 0 1 220px; font-size: 12.5px; padding: 6px 8px; }
     @media (max-width: 640px) { .ag-agent { flex-wrap: wrap; } .ag-title { flex: 1 1 100%; order: 3; } }
+    .agent-confirm .vault-modal-card { max-width: 380px; }
+    .ac-row { display: flex; align-items: center; gap: 10px; padding: 6px 0 2px; }
+    .ac-chip { width: 34px; height: 34px; font-size: 12px; }
+    .ac-name { flex: 1; font-size: 15px; font-weight: 700; }
+    .ac-select { flex: 1; width: auto; }
+    .ac-edit, .ac-ok { width: 40px; height: 40px; flex: none; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: 17px; cursor: pointer; }
+    .ac-ok { background: #2e7d32; border-color: #2e7d32; color: #fff; font-weight: 800; }
+    .ac-edit:hover { border-color: var(--reve-orange); color: var(--reve-orange-dark); }
+    body.dark-mode .ac-edit { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
     .ag-add { display: flex; gap: 8px; margin-top: 8px; }
     .ag-add input { flex: 1; width: auto; }
     .ag-add .btn { width: auto; flex: none; }
@@ -4089,7 +4101,7 @@
         <button type="button" class="nav-group" data-group="property" aria-label="Property" title="Property"><svg class="ng-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10l5-2.5V21"/><path d="M10 21V4.5l9 3.5v13"/><path d="M13 10h1.5M13 13.5h1.5M16 11h1M16 14.5h1M7 13h1M7 16.5h1"/></svg><span class="ng-text">Property</span></button>
         <div class="top-tabs-right">
             <span class="test-mode-badge" id="testModeBadge">Test Mode</span>
-            <button type="button" class="gs-btn" id="gsBtn" aria-haspopup="dialog" aria-controls="gsPanel" title="Search units and residents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg><span class="gs-btn-text">Search</span></button>
+            <button type="button" class="gs-btn" id="gsBtn" aria-haspopup="dialog" aria-controls="gsPanel" title="Search the app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg><span class="gs-btn-text">Search</span></button>
             <button type="button" class="sync-dot-btn" id="syncDotBtn" aria-haspopup="dialog" aria-controls="syncPanel" title="Sync status"><span class="sync-dot" id="syncDot"></span><span class="sync-dot-text" id="syncDotText">Saved</span></button>
             <button type="button" class="app-version-btn" id="appVersionBtn" aria-haspopup="dialog" aria-controls="versionPanel" title="Version history"><span id="appVersionText"></span><span class="app-update-flag" id="appUpdateFlag" hidden>Update</span></button>
             <button type="button" class="agent-chip" id="agentChip" aria-haspopup="dialog" aria-controls="agentPanel" title="Signed-in agent" hidden></button>
@@ -4126,8 +4138,8 @@
     <button type="button" class="pf-x" id="pricingFreshDismiss" title="Hide for today" aria-label="Hide for today">&times;</button>
 </div>
 <div class="hdr-panel gs-panel" id="gsPanel" role="dialog" aria-label="Search units and residents" hidden>
-    <input type="text" id="gsInput" placeholder="Unit #, floorplan or resident name" autocomplete="off" aria-label="Search units and residents">
-    <div class="gs-results" id="gsResults"><div class="empty-note">Type a unit number (e.g. 1204), a floorplan (e.g. B5) or a resident&rsquo;s name.</div></div>
+    <input type="text" id="gsInput" placeholder="Search everything: units, residents, waitlist, documents, guides, pages&hellip;" autocomplete="off" aria-label="Search the app">
+    <div class="gs-results" id="gsResults"><div class="empty-note">Type a unit (1204), floorplan (B5), a name, or a word like &ldquo;concession&rdquo; or &ldquo;fees&rdquo;.</div></div>
 </div>
 <div class="hdr-panel" id="syncPanel" role="dialog" aria-label="Sync status" hidden></div>
 <div class="hdr-panel hdr-panel-wide" id="versionPanel" role="dialog" aria-label="Version history" hidden></div>
@@ -4194,6 +4206,7 @@
             <div class="section-label"><span class="dot"></span>Email draft</div>
             <div class="pr-draft-info" id="prDraftInfo"></div>
             <button type="button" class="btn primary" id="prDraftBtn" style="width:100%;margin-top:10px;">Create email draft</button>
+            <button type="button" class="btn" id="prWaitlistBtn" style="width:100%;margin-top:8px;" title="Add this lead to the Waitlist">&#8987; Save to Waitlist</button>
             <div class="empty-note" id="prStatus" style="margin-top:8px;"></div>
         </div>
     </div>
@@ -12205,10 +12218,12 @@ document.getElementById('wlFilterClearBtn').addEventListener('click', () => {
     renderWaitlist();
 });
 
-document.getElementById('waitlistAddBtn').addEventListener('click', () => {
+document.getElementById('waitlistAddBtn').addEventListener('click', async () => {
+    const agent = await agentConfirm('waitlist entry');
+    if (agent === null) return;
     const id = newWaitlistRowId();
     const asTransfer = waitlistSubTab === 'transfers';
-    WAITLIST_ROWS[id] = { agent: '', prospect: '', beds: '', rent: '', moveIn: '', phone: '', email: '', details: '', followUp: '', cancel: false, leased: false, transfer: asTransfer };
+    WAITLIST_ROWS[id] = { agent: agent || '', prospect: '', beds: '', rent: '', moveIn: '', phone: '', email: '', details: '', followUp: '', cancel: false, leased: false, transfer: asTransfer };
     WAITLIST_DIRTY.add(id);
     persistWaitlistLocal();
     // A new entry is open — show it on Transfers (if added there), All, or Prospects.
@@ -19241,7 +19256,11 @@ function residentFocusRow(id, focusKey) {
     tr.scrollIntoView({ block: 'center' });
     if (el) el.focus({ preventScroll: true });
 }
-document.getElementById('residentAddBtn').addEventListener('click', () => residentAddRow());
+document.getElementById('residentAddBtn').addEventListener('click', async () => {
+    const agent = await agentConfirm('new resident');
+    if (agent === null) return;
+    residentAddRow(agent ? { agent } : null, 'unit');
+});
 
 // Waitlist "Leased" → starts a Residents row for that prospect: name,
 // agent and move-in date from the waitlist card, Date Applied = today;
@@ -26483,7 +26502,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.186';
+const APP_VERSION = '1.187';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -27235,7 +27254,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 7},
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Admin opens without the Admin password for any signed-in agent. Reports opens without its password for the Owner and anyone titled Assistant Business Manager, Business Manager or Senior Business Manager. The Owner needs no other passwords (the Passwords and DOOR Accounts tables still use their passphrase, since it unlocks their encryption).", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 4},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
-    "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 2},
+    "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 3},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 5},
     "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on select units or $1500 free on all else\"). Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units: unit numbers separated by commas (e.g. 1204, 1338, 1239), floorplan types or codes (LW, 2-Bed, A9), \"All Immediate\" for units available now, or \"All else\" for every unit not covered by an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 3},
     "builtin-compare-units": {"title": "Put Several Units on One Flyer", "icon": "🗂️", "category": "Tour", "rev": 3, "steps": ["Open the first unit on the Tour tab as usual.", "Click \"+ Add unit\" next to the search bar (or \"+ Add a unit\" in the left menu): the full unit list opens, narrowed by the filters on the left. Pick the next unit, then Continue on its setup page.", "Each pamphlet has a header bar (on screen only, never printed): click Apt to edit that unit, toggle Concession, Lease terms (reopens the setup page with every 3–15 month rate), or download just that unit's PDF / Printable.", "Drag a pamphlet's bar (☰) onto another to change the order, or use ◀ ▶. The order is used in the downloads.", "Download PDF / Download Printable PDF in the left menu include every unit, in that order. Remove a unit under \"Units in this pamphlet\"."]},
@@ -29408,6 +29427,41 @@ function doorShowTip(id, target) {
 function doorHideTip() { document.getElementById('doorTip').style.display = 'none'; }
 // In-app dialog (used across the app). opts: { title, text, input (default value), select ([{value,label}]), ok }.
 // Resolves to { value, choice } or null when cancelled.
+// "Agent for this entry": the signed-in agent, with ✓ to confirm or ✎ to pick
+// someone else (entries are sometimes added for another agent).
+// Resolves to the chosen name, or null when cancelled.
+function agentConfirm(what) {
+    const me = agentSignedIn();
+    const names = (typeof AGENTS !== 'undefined' ? AGENTS : WAITLIST_AGENT_PRESETS).slice();
+    if (!me) return Promise.resolve('');
+    return new Promise(resolve => {
+        const m = document.createElement('div');
+        m.className = 'vault-modal door-dialog agent-confirm';
+        m.style.display = 'flex';
+        m.innerHTML = `<form class="vault-modal-card" role="dialog" aria-modal="true" aria-label="Confirm the agent">
+            <div class="vault-modal-h">Agent for this ${escapeHtml(what)}</div>
+            <div class="ac-row">
+                <span class="agent-chip ag-static ac-chip">${escapeHtml(agentInitials(me))}</span>
+                <span class="ac-name">${escapeHtml(me)}</span>
+                <select class="wl-field ac-select" hidden aria-label="Agent">${names.map(n => `<option${n === me ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select>
+                <button type="button" class="ac-edit" title="Change the agent" aria-label="Change the agent">&#9998;</button>
+                <button type="submit" class="ac-ok" title="Confirm" aria-label="Confirm">&#10003;</button>
+            </div>
+            <div class="vault-modal-foot"><button type="button" class="btn small door-dialog-cancel">Cancel</button></div>
+        </form>`;
+        const sel = m.querySelector('.ac-select');
+        const done = v => { m.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+        const onKey = e => { if (e.key === 'Escape') done(null); };
+        document.addEventListener('keydown', onKey, true);
+        m.querySelector('.ac-edit').onclick = () => { sel.hidden = false; m.querySelector('.ac-name').hidden = true; m.querySelector('.ac-edit').hidden = true; sel.focus(); };
+        sel.onchange = () => { m.querySelector('.ac-chip').textContent = agentInitials(sel.value); };
+        m.querySelector('form').addEventListener('submit', e => { e.preventDefault(); done(sel.hidden ? me : sel.value); });
+        m.querySelector('.door-dialog-cancel').onclick = () => done(null);
+        m.addEventListener('click', e => { if (e.target === m) done(null); });
+        document.body.appendChild(m);
+        m.querySelector('.ac-ok').focus();
+    });
+}
 function appDialog(opts) {
     return new Promise(resolve => {
         const m = document.createElement('div');
@@ -33693,41 +33747,87 @@ try {
             .sort((a, b) => String(RESIDENT_ROWS[b].moveInDate || '').localeCompare(String(RESIDENT_ROWS[a].moveInDate || '')));
     }
     function turnOf(unit) { return Object.keys(TURN_ROWS).find(id => !TURN_ROWS[id].deleted && TURN_ROWS[id].unit === unit); }
+    // Pages and tools people look for by name.
+    const GS_PAGES = [
+        ['Tour', 'Pamphlets, Today’s Tours, pricing sheet', () => switchTab('tour'), 'tour pamphlet flyer'],
+        ['Availability', 'Calendar and lease-term search', () => switchTab('availability'), 'calendar available'],
+        ['Expiring', 'Upcoming lease ends', () => switchTab('expiring'), 'expiring lease end'],
+        ['Waitlist', 'Prospects waiting for a unit', () => switchTab('waitlist'), 'waitlist wait'],
+        ['Prospects', 'Reply to a new lead with pamphlets', () => switchTab('prospects'), 'prospect lead inquiry reply'],
+        ['Residents', 'Move-in tracking and checklists', () => switchTab('residents'), 'resident move-in'],
+        ['WL', 'Welcome Letter', () => switchTab('wl'), 'welcome letter'],
+        ['Lease', 'New lease data', () => switchTab('lease'), 'lease'],
+        ['Renewals', 'Renewal decisions and offers', () => switchTab('renewals'), 'renewal offer'],
+        ['Turns', 'Unit turn tracker', () => switchTab('turns'), 'turn vendor paint carpet clean'],
+        ['Sitemap', 'Live site map, videos, DOOR devices', () => switchTab('media'), 'sitemap map door video'],
+        ['Documents', 'Printables, floorplans, rent lookup, email templates', () => switchTab('documents'), 'documents files floorplan email template fees'],
+        ['Info', 'Unit info', () => switchTab('info'), 'info unit'],
+        ['Current concession', 'Weeks free or $ off by unit, and its history', () => { renderConcessionPage(); switchTab('concession'); }, 'concession special deal weeks free promo'],
+        ['Help', 'How-To guides, Questions, Suggest Improvements', () => switchTab('howto'), 'help how to guide question suggest'],
+        ['Admin', 'INFO, Reports, Blueprints, Admin Settings', () => switchTab('admin'), 'admin reports mmr commissions pcard deposit blueprints'],
+        ['Settings', 'Appearance, refresh, offline use, Face ID, market rents, carpet', () => switchTab('settings'), 'settings dark mode offline face id market rent carpet']
+    ];
+    const tag = (t, cls) => `<span class="gs-tag gs-tag-${cls}">${t}</span>`;
+    const md = s2 => { if (!s2) return ''; const d = new Date(s2 + 'T00:00:00'); return isNaN(d) ? s2 : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
     function render() {
         const q = norm(input.value);
         actions = []; sel = -1;
-        if (!q) { out.innerHTML = '<div class="empty-note">Type a unit number (e.g. 1204), a floorplan (e.g. B5) or a resident\u2019s name.</div>'; return; }
-        const units = UNITS.filter(u => norm(u.unit).startsWith(q) || norm(u.floorplan) === q || norm(u.yardi) === q).slice(0, 8);
+        if (!q) { out.innerHTML = '<div class="empty-note">Type a unit (1204), floorplan (B5), a name, or a word like “concession” or “fees”.</div>'; return; }
         const words = q.split(/\s+/);
-        const res = Object.keys(RESIDENT_ROWS).filter(id => {
-            const r = RESIDENT_ROWS[id];
-            if (!r || r.deleted) return false;
-            const hay = norm([r.first, r.last, r.unit].join(' '));
-            return words.every(w => hay.includes(w)) && !(units.length && /^\d+$/.test(q));
-        }).sort((a, b) => String(RESIDENT_ROWS[b].moveInDate || '').localeCompare(String(RESIDENT_ROWS[a].moveInDate || ''))).slice(0, 8);
-        let html = '';
-        if (units.length) {
-            html += '<div class="gs-group">Units</div>' + units.map(u => {
-                const p = PRICING_SUMMARY[u.unit], turn = turnOf(u.unit), resId = residentsOf(u.unit)[0];
-                const i = actions.push({ go: () => goTour(u.unit) }) - 1;
-                return `<div class="gs-item" data-gs="${i}"><div class="gs-main"><div class="gs-title">Apt ${escapeHtml(u.unit)} <span style="font-weight:500;color:var(--ink-soft)">${escapeHtml(u.floorplan)}</span></div>
-                    <div class="gs-sub">${escapeHtml(u.bedBath || '')} &middot; ${escapeHtml(String(u.sqft || ''))} sf &middot; ${escapeHtml(u.bldg || '')}${p && p.available ? ' &middot; available ' + escapeHtml(p.available) : ' &middot; not on today\u2019s sheet'}</div></div>
-                    <div class="gs-acts"><button type="button" class="gs-act" data-gs-tour="${escapeAttr(u.unit)}">Tour</button>${turn ? `<button type="button" class="gs-act" data-gs-turn="${escapeAttr(turn)}">Turn</button>` : ''}${resId ? `<button type="button" class="gs-act" data-gs-res="${escapeAttr(resId)}">Resident</button>` : ''}</div></div>`;
-            }).join('');
-        }
-        if (res.length) {
-            html += '<div class="gs-group">Residents</div>' + res.map(id => {
-                const r = RESIDENT_ROWS[id];
-                const i = actions.push({ go: () => goResident(id) }) - 1;
-                const name = [r.first, r.last].filter(Boolean).join(' ') || '(no name)';
-                const mi = r.moveInDate ? new Date(r.moveInDate + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-                return `<div class="gs-item" data-gs="${i}"><div class="gs-main"><div class="gs-title">${escapeHtml(name)}</div>
-                    <div class="gs-sub">${r.unit ? 'Apt ' + escapeHtml(String(r.unit)) : 'No unit'}${mi ? ' &middot; move-in ' + escapeHtml(mi) : ''}${r.specialStatus ? ' &middot; ' + escapeHtml(r.specialStatus) : ''}</div></div>
-                    <div class="gs-acts"><button type="button" class="gs-act" data-gs-res="${escapeAttr(id)}">Open</button></div></div>`;
-            }).join('');
-        }
-        out.innerHTML = html || '<div class="empty-note">No units or residents match.</div>';
+        const hit = hay => words.every(w => hay.includes(w));
+        const groups = [];
+        const item = (go, title, sub, acts, badge) => { const i = actions.push({ go }) - 1; return `<div class="gs-item" data-gs="${i}"><div class="gs-main"><div class="gs-title">${title}${badge || ''}</div>${sub ? `<div class="gs-sub">${sub}</div>` : ''}</div>${acts ? `<div class="gs-acts">${acts}</div>` : ''}</div>`; };
+        // Units: availability, best rate, turn status, resident and lease end.
+        const units = UNITS.filter(u => norm(u.unit).startsWith(q) || norm(u.floorplan) === q || norm(u.yardi) === q).slice(0, 8);
+        if (units.length) groups.push(['Units', units.map(u => {
+            const p = PRICING_SUMMARY[u.unit], turn = turnOf(u.unit), resId = residentsOf(u.unit)[0];
+            const ts = typeof turnStatusFor === 'function' ? turnStatusFor(u.unit) : null;
+            const exp = (typeof EXPIRING_UNITS !== 'undefined' ? EXPIRING_UNITS : []).find(r => r.unit === u.unit);
+            const res = resId ? RESIDENT_ROWS[resId] : null;
+            const bits = [`${escapeHtml(u.bedBath || '')} · ${escapeHtml(String(u.sqft || ''))} sf · ${escapeHtml(u.bldg || '')}`,
+                p && p.available ? `available ${escapeHtml(p.available)}${p.bestPrice ? ' · from ' + escapeHtml(p.bestPrice) : ''}` : 'not on today’s sheet',
+                ts && ts.state !== 'none' ? 'turn: ' + escapeHtml(ts.label) : '',
+                res ? `resident ${escapeHtml([res.first, res.last].filter(Boolean).join(' '))}${res.moveInDate ? ' (move-in ' + md(res.moveInDate) + ')' : ''}` : '',
+                exp && exp.leaseTo ? 'lease ends ' + exp.leaseTo.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''].filter(Boolean);
+            return item(() => goTour(u.unit), `Apt ${escapeHtml(u.unit)} <span class="gs-dim">${escapeHtml(u.floorplan)}</span>`, bits.join(' · '),
+                `<button type="button" class="gs-act" data-gs-tour="${escapeAttr(u.unit)}">Tour</button>${turn ? `<button type="button" class="gs-act" data-gs-turn="${escapeAttr(turn)}">Turn</button>` : ''}${resId ? `<button type="button" class="gs-act" data-gs-res="${escapeAttr(resId)}">Resident</button>` : ''}`);
+        }).join('')]);
+        // Residents
+        const unitQuery = units.length && /^\d+$/.test(q);
+        const res = unitQuery ? [] : Object.keys(RESIDENT_ROWS).filter(id => { const r = RESIDENT_ROWS[id]; return r && !r.deleted && hit(norm([r.first, r.last, r.unit, r.agent, r.specialStatus].join(' '))); })
+            .sort((a, b2) => String(RESIDENT_ROWS[b2].moveInDate || '').localeCompare(String(RESIDENT_ROWS[a].moveInDate || ''))).slice(0, 8);
+        if (res.length) groups.push(['Residents', res.map(id => {
+            const r = RESIDENT_ROWS[id], d = computeResidentDerived(r);
+            const st = d && d.movedOut ? 'moved out' : r.movedIn ? 'moved in' : 'pending move-in';
+            const bits = [r.unit ? 'Apt ' + escapeHtml(String(r.unit)) : 'no unit', r.moveInDate ? 'move-in ' + md(r.moveInDate) : '', r.leaseTerm ? escapeHtml(String(r.leaseTerm)) + ' mo' : '', r.rate ? escapeHtml(formatResidentCurrency(r.rate)) : '', st, r.specialStatus ? escapeHtml(r.specialStatus) : '', r.agent ? 'agent ' + escapeHtml(r.agent) : ''].filter(Boolean);
+            return item(() => goResident(id), escapeHtml([r.first, r.last].filter(Boolean).join(' ') || '(no name)'), bits.join(' · '), `<button type="button" class="gs-act" data-gs-res="${escapeAttr(id)}">Open</button>`);
+        }).join('')]);
+        // Waitlist
+        const wl = Object.keys(typeof WAITLIST_ROWS !== 'undefined' ? WAITLIST_ROWS : {}).filter(id => { const w = WAITLIST_ROWS[id]; return w && !w.deleted && hit(norm([w.prospect, w.email, w.phone, w.agent, w.details].join(' '))); }).slice(0, 6);
+        if (wl.length) groups.push(['Waitlist', wl.map(id => {
+            const w = WAITLIST_ROWS[id];
+            const bits = [w.beds ? escapeHtml(String(w.beds)) + ' bed' : '', w.moveIn ? 'move-in ' + escapeHtml(String(w.moveIn)) : '', w.rent ? escapeHtml(String(w.rent)) : '', w.leased ? 'leased' : w.cancel ? 'cancelled' : w.transfer ? 'transfer' : 'active', w.agent ? 'agent ' + escapeHtml(w.agent) : ''].filter(Boolean);
+            return item(() => goWaitlist(id), escapeHtml(w.prospect || w.email || '(no name)'), bits.join(' · '));
+        }).join('')]);
+        // Documents
+        const docs = [];
+        (typeof DOC_SECTIONS !== 'undefined' ? DOC_SECTIONS : []).forEach(sec => { try { docsForSection(sec.id, false).forEach(d => { if (hit(norm(`${d.title || ''} ${d.filename || ''} ${sec.label || ''}`))) docs.push({ sec, d }); }); } catch (e) {} });
+        if (docs.length) groups.push(['Documents', docs.slice(0, 6).map(x => item(() => goDocs(x.sec.id), escapeHtml(x.d.title || x.d.filename || 'Document'), escapeHtml(x.sec.label || x.sec.id) + (x.d.filename && x.d.title ? ' · ' + escapeHtml(x.d.filename) : ''))).join('')]);
+        // How-To guides
+        const guides = Object.values(typeof HOWTO_GUIDES !== 'undefined' ? HOWTO_GUIDES : {}).filter(g => g && !g.deleted && g.title && hit(norm(g.title + ' ' + (g.category || '') + ' ' + (Array.isArray(g.steps) ? g.steps.join(' ') : ''))))
+            .sort((a, b2) => (hit(norm(b2.title)) ? 1 : 0) - (hit(norm(a.title)) ? 1 : 0)).slice(0, 5);   // title matches first
+        if (guides.length) groups.push(['How-To guides', guides.map(g => item(() => goGuide(g.title), escapeHtml(g.title), escapeHtml(g.category || 'Guide') + (Array.isArray(g.steps) && g.steps[0] ? ' · ' + escapeHtml(String(g.steps[0]).slice(0, 90)) + '…' : ''))).join('')]);
+        // Pages and tools
+        const pages = GS_PAGES.filter(([t, d, , k]) => hit(norm(t + ' ' + d + ' ' + k))).slice(0, 5);
+        if (pages.length) groups.push(['Pages', pages.map(([t, d, go]) => item(() => { close(); go(); window.scrollTo({ top: 0 }); }, escapeHtml(t), escapeHtml(d))).join('')]);
+        // Pages right after people; then documents and guides.
+        const order = ['Units', 'Residents', 'Waitlist', 'Pages', 'Documents', 'How-To guides'];
+        groups.sort((a, b2) => order.indexOf(a[0]) - order.indexOf(b2[0]));
+        out.innerHTML = groups.length ? groups.map(([g, html]) => `<div class="gs-group">${g}</div>${html}`).join('') : '<div class="empty-note">Nothing matches. Try a unit number, a name, or a page like “Renewals”.</div>';
     }
+    function goWaitlist(id) { close(); waitlistSubTab = 'all'; switchTab('waitlist'); renderWaitlist(); setTimeout(() => { const c = document.querySelector(`.waitlist-card[data-row="${id}"]`); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.remove('tn-flash'); void c.offsetWidth; c.classList.add('tn-flash'); } }, 120); }
+    function goDocs(secId) { close(); switchTab('documents'); setTimeout(() => { const bt = document.querySelector(`[data-docs-section="${secId}"]`); if (bt) bt.click(); }, 120); }
+    function goGuide(title) { close(); switchTab('howto'); helpSubTab = 'howto'; renderHelpSubTab(); setTimeout(() => { const i = document.getElementById('howtoSearchBar'); if (i) { i.value = title; i.dispatchEvent(new Event('input', { bubbles: true })); } }, 80); }
     function highlight(n) {
         const items = [...out.querySelectorAll('[data-gs]')];
         if (!items.length) return;
@@ -34159,6 +34259,28 @@ async function prPamphlet(unit, term) {
         PR = { f: {}, ranked: [], sel: [], relaxed: false };
         document.getElementById('prStatus').textContent = '';
         prRender();
+    });
+    // The lead as a Waitlist entry (confirming the agent first).
+    document.getElementById('prWaitlistBtn').addEventListener('click', async () => {
+        const status = document.getElementById('prStatus');
+        const f = PR.f || {};
+        const name = document.getElementById('prName').value.trim(), email = document.getElementById('prEmail').value.trim();
+        if (!name && !email && !document.getElementById('prText').value.trim()) { status.textContent = 'Paste a lead first.'; return; }
+        const dup = Object.keys(WAITLIST_ROWS).find(id => { const w = WAITLIST_ROWS[id]; return w && !w.deleted && ((email && String(w.email || '').toLowerCase() === email.toLowerCase()) || (name && String(w.prospect || '').toLowerCase() === name.toLowerCase())); });
+        if (dup && !(await appDialog({ title: 'Already on the Waitlist', text: `${WAITLIST_ROWS[dup].prospect || email} is already on the Waitlist. Add another entry anyway?`, ok: 'Add anyway' }))) return;
+        const agent = await agentConfirm('waitlist entry');
+        if (agent === null) return;
+        const md = f.moveInDate ? `${f.moveInDate.getMonth() + 1}/${f.moveInDate.getDate()}/${f.moveInDate.getFullYear()}` : '';
+        const beds = f.bedsList ? f.bedsList.map(b => b === 0 ? 'Studio' : String(b)).join(' or ') : '';
+        const details = [f.baths ? f.baths + ' bath' : '', f.termNum ? f.termNum + '-month lease' : '', f.pets ? 'Pets: ' + f.pets : '', f.amenities ? 'Wants: ' + f.amenities : '', f.source ? 'Source: ' + f.source : '', PR.sel.length ? 'Sent: ' + PR.sel.map(u => 'Apt ' + u).join(', ') : '', 'From Prospects ' + new Date().toLocaleDateString('en-US')].filter(Boolean).join(' \u00b7 ');
+        const id = newWaitlistRowId();
+        WAITLIST_ROWS[id] = { agent: agent || '', prospect: name, beds, rent: f.budgetNum ? '$' + Math.round(f.budgetNum).toLocaleString('en-US') : '', moveIn: md, phone: f.phone || '', email, details, followUp: '', cancel: false, leased: false, transfer: false };
+        WAITLIST_DIRTY.add(id);
+        persistWaitlistLocal();
+        if (typeof pushWaitlistDirtyDebounced === 'function') pushWaitlistDirtyDebounced();
+        agentLog('save', `Saved ${name || email || 'a lead'} to the Waitlist`);
+        status.innerHTML = `Saved to the Waitlist. <button type="button" class="ag-link" id="prOpenWl">Open it &rarr;</button>`;
+        document.getElementById('prOpenWl').onclick = () => { waitlistSubTab = 'all'; switchTab('waitlist'); renderWaitlist(); setTimeout(() => { const c = document.querySelector(`.waitlist-card[data-row="${id}"]`); if (c) { c.scrollIntoView({ block: 'center' }); c.classList.add('tn-flash'); } }, 120); };
     });
     document.getElementById('prDraftBtn').addEventListener('click', async () => {
         const btn = document.getElementById('prDraftBtn'), status = document.getElementById('prStatus');

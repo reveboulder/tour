@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.187",
+  "date": "2026-12-04",
+  "title": "Confirm the agent, Prospects → Waitlist, search everything",
+  "notes": [
+   "New residents and waitlist entries start with the signed-in agent: confirm with ✓ or tap ✎ to pick another agent.",
+   "Prospects: \"Save to Waitlist\" adds the lead (name, contact, beds, budget, move-in and a summary) to the Waitlist.",
+   "The top-bar search now covers units (availability, rate, turn, resident, lease end), residents, the waitlist, documents, How-To guides and pages, with more detail on each result."
+  ]
+ },
+ {
   "v": "1.186",
   "date": "2026-12-04",
   "title": "New devices: sign in first, then connect",
