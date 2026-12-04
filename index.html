@@ -106,6 +106,52 @@
     .gs-act:hover { border-color: var(--reve-orange); color: var(--reve-orange-dark); }
     body.dark-mode .gs-item:hover, body.dark-mode .gs-item.active { background: rgba(222,84,38,0.18); }
     body.dark-mode .gs-act { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
+    /* Agent Login */
+    .agent-gate { position: fixed; inset: 0; z-index: 6000; display: flex; align-items: center; justify-content: center; padding: 20px; background: radial-gradient(ellipse at 20% 10%, rgba(222,84,38,0.25), transparent 60%), var(--ink); }
+    .agent-gate[hidden] { display: none; }
+    body.agent-locked { overflow: hidden; }
+    .ag-card { width: min(380px, 100%); background: #fff; color: var(--ink); border-radius: 16px; padding: 28px 26px 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); display: flex; flex-direction: column; gap: 8px; }
+    .ag-mark { width: 44px; height: 44px; object-fit: contain; }
+    .ag-card h1 { margin: 4px 0 0; font-family: 'Oswald', var(--sans); font-size: 26px; font-weight: 600; letter-spacing: .03em; }
+    .ag-note { margin: 0 0 6px; font-size: 13px; color: var(--ink-soft); line-height: 1.45; }
+    .ag-step { display: flex; flex-direction: column; gap: 8px; }
+    .ag-step[hidden] { display: none; }
+    .ag-label { font-size: 12px; font-weight: 700; }
+    .ag-label[hidden], .ag-card input[hidden] { display: none; }
+    .ag-card input, .ag-card select { font-size: 16px; }
+    .ag-btn { width: 100%; margin-top: 4px; }
+    .ag-link { background: none; border: 0; color: var(--ink-soft); font-size: 12.5px; cursor: pointer; padding: 4px 0; align-self: flex-start; font-family: var(--sans); }
+    .ag-err { color: #b3261e; font-size: 12.5px; font-weight: 600; }
+    .agent-chip { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.35); background: rgba(222,84,38,0.9); color: #fff; font-family: var(--sans); font-size: 11px; font-weight: 800; letter-spacing: .02em; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+    .agent-chip[hidden] { display: none; }
+    .agent-chip.ag-static { cursor: default; border-color: transparent; }
+    @media (max-width: 600px) { .top-tabs-groups .agent-chip { width: 24px; height: 24px; font-size: 10px; } }
+    .ag-agents { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .ag-agent { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .ag-agent-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; font-size: 13px; }
+    .ag-agent-main .vh-cur { margin-top: 2px; }
+    .ag-log-bar input[type="search"] { font-family: var(--sans); font-size: 13.5px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); outline: none; }
+    .ag-log-bar input[type="search"]:focus { border-color: var(--reve-orange); box-shadow: 0 0 0 3px rgba(222,84,38,0.12); }
+    body.dark-mode .ag-log-bar input[type="search"] { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
+    .ag-agent .btn { width: auto; flex: none; }
+    .ag-add { display: flex; gap: 8px; margin-top: 8px; }
+    .ag-add input { flex: 1; width: auto; }
+    .ag-add .btn { width: auto; flex: none; }
+    .ag-log-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+    .ag-log-bar input { flex: 1 1 200px; width: auto; }
+    .ag-log-bar select { width: auto; flex: 0 1 auto; }
+    .ag-log-bar .btn { width: auto; }
+    .ag-log-wrap { overflow: auto; max-height: 460px; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
+    .ag-log { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .ag-log th { position: sticky; top: 0; background: var(--panel, #f6f4ef); text-align: left; font-size: 11px; font-weight: 700; color: var(--ink-soft); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    .ag-log td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .ag-when { white-space: nowrap; color: var(--ink-soft); }
+    .ag-type { display: inline-block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; background: #f1efea; color: var(--ink-soft); margin-right: 4px; }
+    .ag-save { background: #e7f3e8; color: #2e7d32; }
+    .ag-change { background: #fff1d6; color: #8a5a00; }
+    .ag-login, .ag-logout, .ag-account { background: #fbeee8; color: var(--reve-orange-dark); }
+    body.dark-mode .ag-card { background: var(--dm-card, #222); color: inherit; }
+    body.dark-mode .ag-log th { background: var(--dm-card, #222); }
     /* Home button (R) in the top bar */
     .nav-home { flex: none; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 8px 10px 8px 2px; cursor: pointer; }
     .nav-home-img { width: 26px; height: 26px; object-fit: contain; display: block; transition: transform .15s; }
@@ -3993,6 +4039,37 @@
 </head>
 <body>
 
+<!-- Agent Login: shown on load until an agent signs in (hidden by the script when a session is active). -->
+<div class="agent-gate" id="agentGate" role="dialog" aria-modal="true" aria-labelledby="agentGateTitle">
+    <div class="ag-card">
+        <img class="mark-logo-img ag-mark" alt="">
+        <h1 id="agentGateTitle">Agent Login</h1>
+        <p class="ag-note" id="agentGateNote">Loading&hellip;</p>
+        <div class="ag-step" data-ag-step="connect" hidden>
+            <label class="ag-label" for="agentGateUrl">Shared backend (Web App URL)</label>
+            <input type="text" id="agentGateUrl" placeholder="https://script.google.com/macros/s/&hellip;/exec" autocomplete="off">
+            <button type="button" class="btn primary ag-btn" id="agentGateConnect">Connect</button>
+        </div>
+        <div class="ag-step" data-ag-step="pick" hidden>
+            <label class="ag-label" for="agentGateSelect">Agent</label>
+            <select id="agentGateSelect"></select>
+            <button type="button" class="btn primary ag-btn" id="agentGateNext">Continue</button>
+        </div>
+        <div class="ag-step" data-ag-step="password" hidden>
+            <label class="ag-label" for="agentGatePass" id="agentGatePassLabel">Password</label>
+            <input type="password" id="agentGatePass" autocomplete="current-password">
+            <label class="ag-label" for="agentGatePass2" id="agentGatePass2Label" hidden>Confirm password</label>
+            <input type="password" id="agentGatePass2" autocomplete="new-password" hidden>
+            <button type="button" class="btn primary ag-btn" id="agentGateSignIn">Sign in</button>
+            <button type="button" class="ag-link" id="agentGateBack">&lsaquo; Choose another agent</button>
+        </div>
+        <div class="ag-err" id="agentGateErr" role="alert" hidden></div>
+        <button type="button" class="btn ag-btn" id="agentGateRetry" hidden>Try again</button>
+    </div>
+</div>
+
+<div class="hdr-panel" id="agentPanel" role="dialog" aria-label="Signed-in agent" hidden></div>
+
 <div class="top-tabs-wrap">
     <div class="top-tabs top-tabs-groups" role="tablist" aria-label="Sections">
         <button type="button" class="nav-home" id="navHomeBtn" title="REVE Office home" aria-label="Home"><img class="nav-home-img mark-logo-img" alt=""></button>
@@ -4005,6 +4082,7 @@
             <button type="button" class="gs-btn" id="gsBtn" aria-haspopup="dialog" aria-controls="gsPanel" title="Search units and residents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><line x1="16" y1="16" x2="21" y2="21"/></svg><span class="gs-btn-text">Search</span></button>
             <button type="button" class="sync-dot-btn" id="syncDotBtn" aria-haspopup="dialog" aria-controls="syncPanel" title="Sync status"><span class="sync-dot" id="syncDot"></span><span class="sync-dot-text" id="syncDotText">Saved</span></button>
             <button type="button" class="app-version-btn" id="appVersionBtn" aria-haspopup="dialog" aria-controls="versionPanel" title="Version history"><span id="appVersionText"></span><span class="app-update-flag" id="appUpdateFlag" hidden>Update</span></button>
+            <button type="button" class="agent-chip" id="agentChip" aria-haspopup="dialog" aria-controls="agentPanel" title="Signed-in agent" hidden></button>
             <button type="button" class="nav-group" data-group="help" aria-label="Help" title="Help"><span class="ng-text">Help</span><span class="ng-icon" aria-hidden="true">?</span></button>
             <button type="button" class="nav-group" data-group="admin" aria-label="Admin" title="Admin"><span class="ng-text">Admin</span><span class="ng-icon" aria-hidden="true">&#9881;</span></button>
         </div>
@@ -4063,7 +4141,7 @@
 <div class="home-wrap" id="homeWrap">
     <div class="home-hero">
         <img class="mark-logo-img home-hero-mark" alt="">
-        <div><h1>R&Ecirc;VE Office</h1><div class="home-sub">Leasing office tools for R&Ecirc;VE Boulder</div></div>
+        <div><h1>R&Ecirc;VE Office</h1><div class="home-sub">Leasing office tools for R&Ecirc;VE Boulder<span id="homeAgent"></span></div></div>
     </div>
     <div class="home-layout">
         <div class="home-grid" id="homeGrid"></div>
@@ -5663,6 +5741,10 @@
         </div>
         </div>
         <div id="adminPanel-settings" class="admin-subpanel" style="display:none;">
+            <div class="settings-card" id="agentAdminCard" style="margin-bottom:18px;">
+                <div class="section-label" style="margin-top:0;"><span class="dot"></span>Agents &amp; Activity Log <span class="hint">Owner only</span></div>
+                <div id="agentAdminBody"></div>
+            </div>
             <div class="settings-card" style="margin-bottom:18px;">
                 <div class="section-label" style="margin-top:0;"><span class="dot"></span>Passwords</div>
                 <p class="empty-note" style="font-size:12.5px;">The Admin password opens Admin; Reports has its own password (Change Password inside Reports). Changing any password needs the Owner password.</p>
@@ -11499,6 +11581,9 @@ let waitlistSubTab = 'active';
 let wlFilterAgent = '', wlFilterBeds = '', wlFilterMonth = '';
 
 const WAITLIST_AGENT_PRESETS = ['Justin Fox', 'Madi Lillie', 'David Brooke'];
+// The Owner edits the agent list in Admin › Admin Settings (shared key
+// 'agent-list'); this device's last copy is used from the first render.
+try { const al = JSON.parse(localStorage.getItem('reve-agent-list') || 'null'); if (al && Array.isArray(al.names) && al.names.length) WAITLIST_AGENT_PRESETS.splice(0, WAITLIST_AGENT_PRESETS.length, ...al.names); } catch (e) {}
 // Agent colors, shared by Waitlist and Residents (defined here, ahead of
 // the first Waitlist render, so both tabs can use them): a small fixed
 // palette, hashed from the name so the same agent always lands on the
@@ -13818,6 +13903,7 @@ document.getElementById('adminSettingsBtn').addEventListener('click', () => {
     document.querySelectorAll('#adminTopSubtabs .wl-subtab').forEach(b => b.classList.remove('active'));
     ['reports', 'blueprints', 'settings', 'info'].forEach(n => { document.getElementById('adminPanel-' + n).style.display = n === 'settings' ? 'block' : 'none'; });
     document.getElementById('adminSettingsBtn').classList.add('active');
+    if (typeof agentAdminRender === 'function') agentAdminRender(true);
     if (typeof bhCheck === 'function') bhCheck(false);
 });
 document.getElementById('adminTopSubtabs').addEventListener('click', e => { if (e.target.closest('.wl-subtab')) document.getElementById('adminSettingsBtn').classList.remove('active'); });
@@ -26364,7 +26450,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.182';
+const APP_VERSION = '1.183';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -27088,6 +27174,7 @@ function seedHowToGuides() {
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 7},
+    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Forgot your password? Ask the Owner to reset it."]},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then what needs attention: today's pricing sheet, units available now, today's tours, move-ins this week, notices due, units in turn, the current concession and the latest app updates. Tap any item to open it."]},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 2},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 5},
@@ -33790,10 +33877,10 @@ setInterval(() => { if (document.getElementById('tab-home').classList.contains('
    Nothing is stored: the lead lives only on this screen.
    ============================================================ */
 const PR_LABELS = [
-    ['moveIn', 'MOVE[- ]?IN(?: DATE)?'], ['budget', 'BUDGET|MAX RENT|PRICE RANGE'], ['beds', 'BEDS|BEDROOMS|PREFERENCE'], ['baths', 'BATHS|BATHROOMS'],
+    ['moveIn', 'DESIRED MOVE[- ]?IN(?: DATE)?|MOVE[- ]?IN(?: DATE)?|MOVE DATE'], ['budget', 'BUDGET|MAX RENT|PRICE RANGE|RENT RANGE'], ['beds', 'BEDROOM PREFERENCE|BEDROOMS?|BEDS|BED PREFERENCE|PREFERENCE'], ['baths', 'BATHROOM PREFERENCE|BATHS|BATHROOMS?'],
     ['pets', 'PETS'], ['amenities', 'AMENITIES'], ['location', 'LOCATION'], ['term', 'LEASE TERM|LEASE LENGTH'], ['urgency', 'MOVE URGENCY'],
     ['commute', 'COMMUTE'], ['source', 'LEAD SOURCE|SOURCE'], ['property', 'PROPERTY NAME|PROPERTY'], ['phone', 'PHONE'], ['email', 'EMAIL'],
-    ['name', 'NAME'], ['occupants', 'OCCUPANTS'], ['income', 'INCOME|MONTHLY INCOME'], ['credit', 'CREDIT SCORE|CREDIT'], ['parking', 'PARKING'], ['message', 'MESSAGE|COMMENTS']
+    ['name', 'FULL NAME|NAME'], ['occupants', 'OCCUPANTS'], ['income', 'INCOME|MONTHLY INCOME'], ['credit', 'CREDIT SCORE|CREDIT'], ['parking', 'PARKING'], ['message', 'MESSAGE|COMMENTS']
 ];
 const PR_FIELD_NAMES = { moveIn: 'Move-in', budget: 'Budget', beds: 'Beds', baths: 'Baths', pets: 'Pets', amenities: 'Amenities', location: 'Location', term: 'Lease term', urgency: 'Urgency', commute: 'Commute', source: 'Lead source', phone: 'Phone', occupants: 'Occupants', income: 'Income', credit: 'Credit', parking: 'Parking', message: 'Message' };
 const PR_NUMS = { zero: 0, a: 1, an: 1, one: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15 };
@@ -33807,7 +33894,9 @@ function prDate(str, loose) {
     if (!x) return null;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    let m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(x);
+    let m = /\b(20\d{2})-(\d{1,2})-(\d{1,2})\b/.exec(x);
+    if (m) { const d = new Date(+m[1], m[2] - 1, +m[3]); if (!isNaN(d)) return { date: d, text: `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}` }; }
+    m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(x);
     if (m && (!loose || /move|start|by|on|around|after|before|need|want|looking|date/.test(x.slice(Math.max(0, m.index - 30), m.index)) || !/\d{1,2}\/\d{1,2}.*\d{1,2}\/\d{1,2}/.test(x))) {
         let y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : today.getFullYear();
         let d = new Date(y, m[1] - 1, +m[2]);
@@ -33857,15 +33946,20 @@ function prospectParse(text) {
     // Labelled fields: an ALL-CAPS label (with or without a colon), then its value
     // up to the next label or a divider line. "LABEL:" copies win over bare ones.
     const alt = PR_LABELS.map(([, re]) => re).join('|');
-    const rx = new RegExp(`(?:^|[\\s*•|])(${alt})(:?)\\s+`, 'g');
-    const hits = [];
+    // ALL-CAPS labels with or without a colon ("BUDGET $2,300"), plus labels in
+    // any case when a colon follows ("Bedroom preference: 2; Move-in date: ...").
+    const rx = new RegExp(`(?:^|[\\s*•|;,])(${alt})(:?)\\s+`, 'g');
+    const rxi = new RegExp(`(?:^|[\\s*•|;,])(${alt})\\s*:\\s*`, 'gi');
+    let hits = [];
     let m;
     while ((m = rx.exec(one))) hits.push({ label: m[1], colon: !!m[2], start: m.index + m[0].length, at: m.index });
+    while ((m = rxi.exec(one))) if (!hits.some(h => h.at === m.index)) hits.push({ label: m[1], colon: true, start: m.index + m[0].length, at: m.index });
+    hits = hits.sort((a, b) => a.at - b.at).filter((h, i, a) => !i || h.at >= a[i - 1].start);
     hits.forEach((h, i) => {
         const end = i + 1 < hits.length ? hits[i + 1].at : one.length;
-        let v = one.slice(h.start, end).split(/\s(?:\*|={3,}|-{3,}|Preferences\b|Qualifications\b|Renter [Ii]nsight\b|Contact Renter\b|You can respond\b|Get in touch\b)/)[0].trim().replace(/[*\s]+$/, '');
+        let v = one.slice(h.start, end).split(/\s(?:\*|={3,}|-{3,}|Preferences\b|Qualifications\b|Renter [Ii]nsight\b|Contact Renter\b|You can respond\b|Get in touch\b)|\s*;\s*|\s+I'm\b|\s+I am\b/)[0].trim().replace(/[*\s.,]+$/, '');
         if (!v) return;
-        const key = (PR_LABELS.find(([, re]) => new RegExp(`^(?:${re})$`).test(h.label)) || [])[0];
+        const key = (PR_LABELS.find(([, re]) => new RegExp(`^(?:${re})$`, 'i').test(h.label)) || [])[0];
         if (!key) return;
         if (!f[key] || (h.colon && !f[key + '_c'])) { f[key] = v; if (h.colon) f[key + '_c'] = true; }
     });
@@ -34029,6 +34123,451 @@ async function prPamphlet(unit, term) {
             status.textContent = 'Couldn’t build the email draft. Please try again.';
         } finally { btn.disabled = false; btn.textContent = label; prDraftInfo(); }
     });
+})();
+
+/* ============================================================
+   AGENT LOGIN + ACTIVITY LOG
+   - On load, an agent picks their name and enters their password (the
+     first time, they set one and confirm it). Only a salted, many-times
+     hashed fingerprint is stored (shared key 'agent-auth'), never the
+     password. A sign-in lasts 12 hours on that device, or until Sign out.
+   - Every page view, button press, field edit (field name only, never
+     what was typed) and save is logged under the signed-in agent, kept
+     on the device and copied to the shared backend (one key per agent
+     per day: agent-log-<agent>-<YYYY-MM-DD>).
+   - Only the Owner (Justin Fox) can read the logs and reset another
+     agent's password, in Admin › Admin Settings.
+   This is a convenience lock inside the browser, like the other
+   passwords here — not server-enforced security.
+   ============================================================ */
+const AGENT_OWNER = 'Justin Fox';
+const AGENT_LIST_KEY = 'agent-list', AGENT_LIST_LOCAL = 'reve-agent-list';
+let AGENT_LIST = { names: WAITLIST_AGENT_PRESETS.slice(), t: 0 };
+try { const al = JSON.parse(localStorage.getItem(AGENT_LIST_LOCAL) || 'null'); if (al && Array.isArray(al.names) && al.names.length) AGENT_LIST = al; } catch (e) {}
+let AGENTS = AGENT_LIST.names.slice();
+function agentListApply(rec) {
+    const names = rec.names.filter(Boolean);
+    if (!names.includes(AGENT_OWNER)) names.unshift(AGENT_OWNER);   // the Owner always stays
+    AGENT_LIST = { names, t: rec.t || 0 };
+    AGENTS = names.slice();
+    WAITLIST_AGENT_PRESETS.splice(0, WAITLIST_AGENT_PRESETS.length, ...names);
+    try { localStorage.setItem(AGENT_LIST_LOCAL, JSON.stringify(AGENT_LIST)); } catch (e) {}
+}
+async function agentListPull() {
+    if (!(BACKEND_URL && APP_MODE !== 'test')) return true;
+    const r = await backendPullChecked(AGENT_LIST_KEY);
+    if (r === undefined) return false;
+    if (r && Array.isArray(r.names) && r.names.length && (r.t || 0) >= (AGENT_LIST.t || 0)) agentListApply(r);
+    else if (AGENT_LIST.t && (!r || (r.t || 0) < AGENT_LIST.t)) backendPushRaw(AGENT_LIST_KEY, AGENT_LIST).catch(() => {});
+    return true;
+}
+async function agentListSave(names) {
+    const rec = { names, t: Date.now() };
+    if (BACKEND_URL && APP_MODE !== 'test') {
+        const r = await backendPushVerified(AGENT_LIST_KEY, rec, b => !!b && b.t === rec.t);
+        if (!r.ok) return r;
+    }
+    agentListApply(rec);
+    return { ok: true };
+}
+const AGENT_AUTH_KEY = 'agent-auth', AGENT_AUTH_LOCAL = 'reve-agent-auth', AGENT_SESSION_KEY = 'reve-agent-session';
+const AGENT_SESSION_HOURS = 12;
+let AGENT_AUTH = {};      // { name: { salt, iter, hash, t } | { reset: true, t } }
+try { AGENT_AUTH = JSON.parse(localStorage.getItem(AGENT_AUTH_LOCAL) || '{}') || {}; } catch (e) { AGENT_AUTH = {}; }
+let AGENT = '';           // signed-in agent
+function agentSlug(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+function agentInitials(n) { return String(n || '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase(); }
+function agentShared() { return !!BACKEND_URL && APP_MODE !== 'test'; }
+function agentSaveLocal() { try { localStorage.setItem(AGENT_AUTH_LOCAL, JSON.stringify(AGENT_AUTH)); } catch (e) {} }
+function agentMerge(a, b) {
+    const out = Object.assign({}, a || {});
+    Object.keys(b || {}).forEach(n => { if (!out[n] || ((b[n] && b[n].t) || 0) > ((out[n] && out[n].t) || 0)) out[n] = b[n]; });
+    return out;
+}
+// Fetch the shared records; true when the backend answered (or isn't used).
+async function agentAuthPull() {
+    if (!agentShared()) return true;
+    await agentListPull();
+    const r = await backendPullChecked(AGENT_AUTH_KEY);
+    if (r === undefined) return false;
+    const merged = agentMerge(AGENT_AUTH, r || {});
+    const localNewer = JSON.stringify(merged) !== JSON.stringify(agentMerge({}, r || {}));
+    AGENT_AUTH = merged; agentSaveLocal();
+    if (localNewer) backendPushRaw(AGENT_AUTH_KEY, AGENT_AUTH).catch(() => {});
+    return true;
+}
+async function agentAuthPut(name, rec) {
+    if (agentShared()) { if (!(await agentAuthPull())) return { ok: false, detail: 'couldn’t reach the shared backend' }; }
+    const next = Object.assign({}, AGENT_AUTH, { [name]: rec });
+    if (agentShared()) {
+        const r = await backendPushVerified(AGENT_AUTH_KEY, next, b => !!b && !!b[name] && b[name].t === rec.t);
+        if (!r.ok) return r;
+    }
+    AGENT_AUTH = next; agentSaveLocal();
+    return { ok: true };
+}
+function agentHasPassword(name) { const r = AGENT_AUTH[name]; return !!(r && r.hash && !r.reset); }
+function agentCheck(name, pw) { const r = AGENT_AUTH[name]; return !!(r && r.hash && !r.reset) && adminHash(pw, r.salt, r.iter) === r.hash; }
+function agentSession() { try { return JSON.parse(localStorage.getItem(AGENT_SESSION_KEY) || 'null'); } catch (e) { return null; } }
+// A session counts while it hasn't expired and the agent's password is unchanged.
+function agentSessionValid(sx) {
+    return !!(sx && AGENTS.includes(sx.name) && sx.until > Date.now() && agentHasPassword(sx.name) && AGENT_AUTH[sx.name].t === sx.stamp);
+}
+function agentStartSession(name) {
+    const sx = { name, until: Date.now() + AGENT_SESSION_HOURS * 3600000, stamp: AGENT_AUTH[name].t };
+    try { localStorage.setItem(AGENT_SESSION_KEY, JSON.stringify(sx)); } catch (e) {}
+    AGENT = name;
+    agentLog('login', 'Signed in');
+    agentShowChip();
+}
+function agentSignOut() {
+    agentLog('logout', 'Signed out');
+    agentFlush();
+    try { localStorage.removeItem(AGENT_SESSION_KEY); } catch (e) {}
+    AGENT = '';
+    agentShowChip();
+    document.getElementById('agentPanel').hidden = true;
+    agentGateOpen();
+}
+function agentShowChip() {
+    const chip = document.getElementById('agentChip');
+    chip.hidden = !AGENT;
+    chip.textContent = agentInitials(AGENT);
+    chip.title = AGENT ? `Signed in as ${AGENT}` : '';
+    const h = document.getElementById('homeAgent');
+    if (h) h.textContent = AGENT ? ` · Signed in as ${AGENT}` : '';
+    if (typeof agentAdminRender === 'function') agentAdminRender();
+}
+
+/* ---- the login screen ---- */
+let agentGateName = '';
+function agentGateStep(step, note) {
+    const g = document.getElementById('agentGate');
+    g.hidden = false;
+    document.body.classList.add('agent-locked');
+    g.querySelectorAll('[data-ag-step]').forEach(el => { el.hidden = el.getAttribute('data-ag-step') !== step; });
+    document.getElementById('agentGateNote').textContent = note || '';
+    document.getElementById('agentGateErr').hidden = true;
+    document.getElementById('agentGateRetry').hidden = step !== 'offline';
+}
+function agentGateErr(msg) { const e = document.getElementById('agentGateErr'); e.textContent = msg; e.hidden = false; }
+async function agentGateOpen() {
+    if (!BACKEND_URL && APP_MODE !== 'test') { agentGateStep('connect', 'This device isn’t connected to the team’s shared backend yet. Paste the Web App URL (ask your manager).'); return; }
+    agentGateStep('loading', 'Checking agent passwords…');
+    const ok = await agentAuthPull();
+    const sel = document.getElementById('agentGateSelect');
+    const last = (agentSession() || {}).name || '';
+    sel.innerHTML = '<option value="">Choose your name…</option>' + AGENTS.map(n => `<option value="${escapeAttr(n)}"${n === last ? ' selected' : ''}>${escapeHtml(n)}${n === AGENT_OWNER ? ' (Owner)' : ''}</option>`).join('');
+    agentGateStep('pick', ok ? 'Choose your name to sign in.' : 'Working offline: passwords saved on this device are used.');
+    if (!ok && !Object.keys(AGENT_AUTH).length) { agentGateStep('offline', 'Couldn’t reach the shared backend to check agent passwords. Check the connection, then try again.'); }
+    setTimeout(() => sel.focus(), 50);
+}
+function agentGatePassword(name) {
+    agentGateName = name;
+    const setup = !agentHasPassword(name);
+    agentGateStep('password', setup
+        ? `${name}: set up your password (at least 6 characters). Only a scrambled fingerprint of it is saved.`
+        : `${name}: enter your password.`);
+    document.getElementById('agentGatePassLabel').textContent = setup ? 'New password' : 'Password';
+    document.getElementById('agentGatePass2').hidden = !setup;
+    document.getElementById('agentGatePass2Label').hidden = !setup;
+    document.getElementById('agentGateSignIn').textContent = setup ? 'Save password & sign in' : 'Sign in';
+    ['agentGatePass', 'agentGatePass2'].forEach(id => { document.getElementById(id).value = ''; });
+    setTimeout(() => document.getElementById('agentGatePass').focus(), 50);
+}
+function agentGateClose() {
+    document.getElementById('agentGate').hidden = true;
+    document.body.classList.remove('agent-locked');
+    ['agentGatePass', 'agentGatePass2'].forEach(id => { document.getElementById(id).value = ''; });
+}
+async function agentGateSubmit() {
+    const name = agentGateName, p1 = document.getElementById('agentGatePass').value, p2 = document.getElementById('agentGatePass2').value;
+    const btn = document.getElementById('agentGateSignIn');
+    if (!agentHasPassword(name)) {
+        if (p1.length < 6) return agentGateErr('Use at least 6 characters.');
+        if (p1 !== p2) return agentGateErr('The two passwords don’t match.');
+        btn.disabled = true;
+        // Someone may have set it on another device meanwhile.
+        if (agentShared() && !(await agentAuthPull())) { btn.disabled = false; return agentGateErr('Couldn’t reach the shared backend — try again.'); }
+        if (agentHasPassword(name)) { btn.disabled = false; agentGatePassword(name); return agentGateErr('A password was just set for this agent on another device — enter that one.'); }
+        const a = adminMakeAuth(p1);
+        const r = await agentAuthPut(name, a);
+        btn.disabled = false;
+        if (!r.ok) return agentGateErr(`Couldn’t save the password (${r.detail}). Try again.`);
+    } else {
+        if (!agentCheck(name, p1)) return agentGateErr('Incorrect password — try again.');
+    }
+    agentStartSession(name);
+    agentGateClose();
+}
+(function agentGateWire() {
+    document.getElementById('agentGateNext').addEventListener('click', () => {
+        const n = document.getElementById('agentGateSelect').value;
+        if (!n) return agentGateErr('Choose your name first.');
+        agentGatePassword(n);
+    });
+    document.getElementById('agentGateSelect').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('agentGateNext').click(); });
+    document.getElementById('agentGateSignIn').addEventListener('click', agentGateSubmit);
+    ['agentGatePass', 'agentGatePass2'].forEach(id => document.getElementById(id).addEventListener('keydown', e => { if (e.key === 'Enter') agentGateSubmit(); }));
+    document.getElementById('agentGateBack').addEventListener('click', agentGateOpen);
+    document.getElementById('agentGateRetry').addEventListener('click', agentGateOpen);
+    document.getElementById('agentGateConnect').addEventListener('click', () => {
+        const url = document.getElementById('agentGateUrl').value.trim();
+        if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return agentGateErr('Paste the Web App URL from the Apps Script deployment (it starts with https://script.google.com/).');
+        BACKEND_URL = url;
+        try { localStorage.setItem(BACKEND_URL_KEY, BACKEND_URL); } catch (e) {}
+        if (typeof pullAllFromBackend === 'function') pullAllFromBackend();
+        agentGateOpen();
+    });
+    // The signed-in agent's menu.
+    const chip = document.getElementById('agentChip'), panel = document.getElementById('agentPanel');
+    chip.addEventListener('click', e => {
+        e.stopPropagation();
+        document.querySelectorAll('.hdr-panel').forEach(p2 => { if (p2 !== panel) p2.hidden = true; });
+        if (!panel.hidden) { panel.hidden = true; return; }
+        const sx = agentSession();
+        panel.innerHTML = `<h3>${escapeHtml(AGENT)}${AGENT === AGENT_OWNER ? ' <span class="vh-cur">Owner</span>' : ''}</h3>
+            <div class="hp-row"><span>Signed in until</span><b>${sx ? new Date(sx.until).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '—'}</b></div>
+            <p class="empty-note" style="margin:8px 0 0;">Actions in the app are logged under your name.</p>
+            <div class="hp-actions"><button type="button" class="btn small" id="agentChangePw">Change my password</button><button type="button" class="btn small primary" id="agentSignOutBtn">Sign out / switch agent</button></div>`;
+        panel.hidden = false;
+        panel.querySelector('#agentSignOutBtn').addEventListener('click', agentSignOut);
+        panel.querySelector('#agentChangePw').addEventListener('click', () => {
+            panel.hidden = true;
+            pwChangeFlow('your agent password', 'Current password', 6, async cur => agentCheck(AGENT, cur), async nw => {
+                const r = await agentAuthPut(AGENT, adminMakeAuth(nw));
+                if (!r.ok) return `Couldn’t save the new password (${r.detail}) — nothing was changed.`;
+                const sx2 = agentSession(); if (sx2) { sx2.stamp = AGENT_AUTH[AGENT].t; try { localStorage.setItem(AGENT_SESSION_KEY, JSON.stringify(sx2)); } catch (e2) {} }
+                agentLog('account', 'Changed own password');
+                alert('Your password was changed.');
+                return null;
+            });
+        });
+    });
+    panel.addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', () => { panel.hidden = true; });
+})();
+
+/* ---- activity log ---- */
+const AGENT_LOG_BUF = 'reve-agent-log-buffer';
+let agentLogBuf = [];
+try { agentLogBuf = JSON.parse(localStorage.getItem(AGENT_LOG_BUF) || '[]') || []; } catch (e) { agentLogBuf = []; }
+function agentPage() { const p = document.querySelector('.tab-panel.active'); return p ? p.id.replace(/^tab-/, '') : ''; }
+function agentPageLabel(id) {
+    const names = { home: 'Home', concession: 'Concession', settings: 'Settings', admin: 'Admin', howto: 'Help', media: 'Sitemap' };
+    if (names[id]) return names[id];
+    const b = document.querySelector(`.top-tab[data-tab="${id}"]`);
+    return b ? b.textContent.trim() : id;
+}
+let agentLastEntry = '';
+function agentLog(type, detail, page) {
+    if (!AGENT) return;
+    const e = { t: Date.now(), n: AGENT, a: type, p: agentPageLabel(page || agentPage()), d: String(detail || '').replace(/\s+/g, ' ').trim().slice(0, 140) };
+    const sig = e.a + '|' + e.p + '|' + e.d;
+    if (sig === agentLastEntry && type !== 'login') return;   // repeated clicks on the same thing
+    agentLastEntry = sig;
+    agentLogBuf.push(e);
+    if (agentLogBuf.length > 3000) agentLogBuf = agentLogBuf.slice(-3000);
+    try { localStorage.setItem(AGENT_LOG_BUF, JSON.stringify(agentLogBuf)); } catch (x) {}
+}
+function agentDay(t) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function agentLogKey(name, day) { return `agent-log-${agentSlug(name)}-${day}`; }
+const agentEntryId = e => e.t + '|' + e.a + '|' + e.d;
+let agentFlushing = false;
+// Copy buffered entries to the shared backend (merged into each agent-day key).
+async function agentFlush() {
+    if (agentFlushing || !agentLogBuf.length || !agentShared() || navigator.onLine === false) return;
+    agentFlushing = true;
+    const batch = agentLogBuf.slice();
+    try {
+        const groups = {};
+        batch.forEach(e => { const k = agentLogKey(e.n, agentDay(e.t)); (groups[k] = groups[k] || []).push(e); });
+        for (const k of Object.keys(groups)) {
+            const remote = await backendPullChecked(k);
+            if (remote === undefined) throw new Error('offline');
+            const have = new Set(((remote && remote.entries) || []).map(agentEntryId));
+            const entries = ((remote && remote.entries) || []).concat(groups[k].filter(e => !have.has(agentEntryId(e)))).sort((a, b) => a.t - b.t);
+            // Chunked when large (a busy day can pass one Sheet cell's limit).
+            if (!(await backendPushUntracked(k, { agent: groups[k][0].n, day: agentDay(groups[k][0].t), entries }))) throw new Error('push failed');
+        }
+        const sent = new Set(batch.map(agentEntryId));
+        agentLogBuf = agentLogBuf.filter(e => !sent.has(agentEntryId(e)));
+        try { localStorage.setItem(AGENT_LOG_BUF, JSON.stringify(agentLogBuf)); } catch (x) {}
+    } catch (err) { /* kept in the buffer; retried on the next round */ }
+    finally { agentFlushing = false; }
+}
+setInterval(agentFlush, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') agentFlush(); });
+// What gets logged: page views, presses, field edits (names only) and saves.
+(function agentLogHooks() {
+    const sw = switchTab;
+    switchTab = function (name) { const r = sw.apply(this, arguments); agentLog('view', 'Opened ' + agentPageLabel(name), name); return r; };
+    const label = el => (el.getAttribute('aria-label') || (el.textContent || '').trim() || el.getAttribute('title') || el.value || el.id || '').replace(/\s+/g, ' ').trim();
+    document.addEventListener('click', e => {
+        if (!AGENT || e.target.closest('#agentGate, #agentAdminCard')) return;
+        const el = e.target.closest('button, a[href], [role="button"], summary, .chip, .unit-result, .pr-unit, .gs-item');
+        if (!el || el.matches('.top-tab, .nav-group')) return;   // page views are logged by switchTab
+        const txt = label(el);
+        if (txt) agentLog('click', txt.slice(0, 90));
+    }, true);
+    const fieldName = el => {
+        const l = (el.labels && el.labels[0] && el.labels[0].textContent) || el.getAttribute('aria-label') || el.placeholder || el.getAttribute('data-field') || el.name || el.id || 'a field';
+        const row = el.closest('tr[data-row], tr[data-id]');
+        const unit = row ? (row.querySelector('[data-field="unit"]') || {}).value : '';
+        return l.replace(/\s+/g, ' ').trim().slice(0, 60) + (unit ? ` (Apt ${unit})` : '');
+    };
+    document.addEventListener('change', e => {
+        const el = e.target;
+        if (!AGENT || !el || !el.matches || el.closest('#agentGate, #agentAdminCard')) return;
+        if (el.type === 'password') return;
+        if (el.type === 'file') { agentLog('change', 'Chose a file for ' + fieldName(el)); return; }
+        if (el.type === 'checkbox' || el.type === 'radio') { agentLog('change', `${fieldName(el)}: ${el.checked ? 'on' : 'off'}`); return; }
+        if (el.tagName === 'SELECT') { const o = el.options[el.selectedIndex]; agentLog('change', `${fieldName(el)}: ${o ? o.text : el.value}`.slice(0, 120)); return; }
+        agentLog('change', 'Edited ' + fieldName(el));
+    }, true);
+    const saved = {};
+    let lastAct = 0;
+    ['pointerdown', 'keydown', 'change'].forEach(t => document.addEventListener(t, () => { lastAct = Date.now(); }, true));
+    const wrapSave = fnName => {
+        const orig = window[fnName];
+        if (typeof orig !== 'function') return;
+        window[fnName] = function (key) {
+            if (AGENT && typeof key === 'string' && !/^agent-(log|auth|list)/.test(key) && Date.now() - lastAct < 15000 && (!saved[key] || Date.now() - saved[key] > 120000)) {
+                saved[key] = Date.now();
+                agentLog('save', 'Saved ' + key);
+            }
+            return orig.apply(this, arguments);
+        };
+    };
+    wrapSave('backendPush'); wrapSave('backendPushVerified');
+})();
+
+/* ---- Owner: agents, password resets and the log viewer (Admin › Admin Settings) ---- */
+let agentLogCache = { rows: [], loadedAt: 0 };
+// refresh: re-read the shared passwords/list and reload the log (opening Admin Settings).
+async function agentAdminRender(refresh) {
+    const box = document.getElementById('agentAdminBody');
+    if (!box) return;
+    if (refresh && AGENT === AGENT_OWNER && box.dataset.built) { await agentFlush(); await agentAuthPull(); agentAdminAgents(); agentAdminFilterOptions(); agentLogLoad(); return; }
+    if (AGENT !== AGENT_OWNER) { box.innerHTML = `<p class="empty-note">Only the Owner (${escapeHtml(AGENT_OWNER)}) can see agent activity and reset passwords. You are signed in as ${escapeHtml(AGENT || 'no one')}.</p>`; return; }
+    if (box.dataset.built) { agentAdminAgents(); return; }
+    box.dataset.built = '1';
+    box.innerHTML = `<div class="ag-agents" id="agentAdminAgents"></div>
+        <div class="ag-log-bar">
+            <input type="search" id="agentLogSearch" placeholder="Search actions, pages&hellip;" aria-label="Search the activity log">
+            <select id="agentLogAgent" aria-label="Filter by agent"><option value="">All agents</option>${AGENTS.map(n => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('')}</select>
+            <select id="agentLogDays" aria-label="Date range"><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option></select>
+            <button type="button" class="btn small" id="agentLogLoad">Refresh</button>
+        </div>
+        <div class="empty-note" id="agentLogStatus"></div>
+        <div class="ag-log-wrap"><table class="ag-log"><thead><tr><th>When</th><th>Agent</th><th>Page</th><th>Action</th></tr></thead><tbody id="agentLogRows"></tbody></table></div>`;
+    agentAdminAgents();
+    agentAuthPull().then(agentAdminAgents);
+    box.querySelector('#agentAdminAgents').addEventListener('keydown', e => { if (e.target.id === 'agentAddName' && e.key === 'Enter') document.getElementById('agentAddBtn').click(); });
+    box.querySelector('#agentAdminAgents').addEventListener('click', async e => {
+        if (e.target.closest('#agentAddBtn')) {
+            const inp = document.getElementById('agentAddName');
+            const name = inp.value.replace(/\s+/g, ' ').trim();
+            if (!name) { inp.focus(); return; }
+            if (AGENTS.some(n => n.toLowerCase() === name.toLowerCase())) { alert(`${name} is already on the list.`); return; }
+            const r = await agentListSave(AGENTS.concat(name));
+            if (!r.ok) { alert(`Couldn\u2019t save the agent list (${r.detail}).`); return; }
+            agentLog('account', `Added agent ${name}`);
+            agentAdminAgents(); agentAdminFilterOptions();
+            return;
+        }
+        const rm = e.target.closest('[data-ag-remove]');
+        if (rm) {
+            const n = rm.getAttribute('data-ag-remove');
+            if (!confirm(`Remove ${n} from the agent list? They can no longer sign in, and their password is cleared (if they're added back, they set a new one). Their past activity stays in the log.`)) return;
+            const r = await agentListSave(AGENTS.filter(x => x !== n));
+            if (!r.ok) { alert(`Couldn\u2019t save the agent list (${r.detail}).`); return; }
+            if (AGENT_AUTH[n]) await agentAuthPut(n, { reset: true, t: Date.now() });
+            agentLog('account', `Removed agent ${n}`);
+            agentAdminAgents(); agentAdminFilterOptions();
+            return;
+        }
+        const b = e.target.closest('[data-ag-reset]');
+        if (!b) return;
+        const n = b.getAttribute('data-ag-reset');
+        if (!confirm(`Reset ${n}'s password? They will set a new one the next time they sign in, and any device they're signed in on will ask them to sign in again.`)) return;
+        b.disabled = true;
+        const r = await agentAuthPut(n, { reset: true, t: Date.now() });
+        b.disabled = false;
+        if (!r.ok) { alert(`Couldn’t reset the password (${r.detail}).`); return; }
+        agentLog('account', `Reset ${n}'s password`);
+        agentAdminAgents();
+    });
+    ['agentLogSearch', 'agentLogAgent'].forEach(id => box.querySelector('#' + id).addEventListener('input', agentLogRender));
+    box.querySelector('#agentLogDays').addEventListener('change', agentLogLoad);
+    box.querySelector('#agentLogLoad').addEventListener('click', agentLogLoad);
+    agentLogLoad();
+}
+function agentAdminAgents() {
+    const box = document.getElementById('agentAdminAgents');
+    if (!box) return;
+    box.innerHTML = AGENTS.map(n => {
+        const r = AGENT_AUTH[n];
+        const st = r && r.reset ? 'Reset — sets a new password at next sign-in' : r && r.hash ? 'Password set ' + new Date(r.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No password yet';
+        return `<div class="ag-agent"><span class="agent-chip ag-static">${escapeHtml(agentInitials(n))}</span><span class="ag-agent-main"><b>${escapeHtml(n)}</b>${n === AGENT_OWNER ? ' <span class="vh-cur">Owner</span>' : ''}<span class="muted-line">${escapeHtml(st)}</span></span>${n !== AGENT_OWNER && r && r.hash && !r.reset ? `<button type="button" class="btn small" data-ag-reset="${escapeAttr(n)}">Reset password</button>` : ''}${n !== AGENT_OWNER ? `<button type="button" class="btn small" data-ag-remove="${escapeAttr(n)}" title="Remove from the agent list">Remove</button>` : ''}</div>`;
+    }).join('') + `<div class="ag-add"><input type="text" id="agentAddName" placeholder="New agent's full name" autocomplete="off" aria-label="New agent's full name"><button type="button" class="btn small primary" id="agentAddBtn">+ Add agent</button></div>
+        <p class="empty-note" style="font-size:11.5px;margin:4px 0 0;">The list is shared with every device and also fills the Agent dropdowns on Waitlist and Residents. A new agent sets their own password the first time they sign in.</p>`;
+}
+function agentAdminFilterOptions() {
+    const sel = document.getElementById('agentLogAgent');
+    if (!sel) return;
+    const keep = sel.value;
+    const names = AGENTS.concat([...new Set(agentLogCache.rows.map(e => e.n))].filter(n => n && !AGENTS.includes(n)));
+    sel.innerHTML = '<option value="">All agents</option>' + names.map(n => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('');
+    sel.value = names.includes(keep) ? keep : '';
+}
+async function agentLogLoad() {
+    const status = document.getElementById('agentLogStatus');
+    if (!status) return;
+    agentFlush();
+    const days = +document.getElementById('agentLogDays').value || 7;
+    const list = [];
+    for (let i = 0; i < days; i++) list.push(agentDay(Date.now() - i * 86400000));
+    // This device's not-yet-copied entries count too.
+    let rows = agentLogBuf.slice();
+    if (agentShared()) {
+        status.textContent = 'Loading…';
+        const keys = [];
+        AGENTS.forEach(n => list.forEach(d => keys.push(agentLogKey(n, d))));
+        let done = 0;
+        const results = [];
+        const worker = async () => { while (keys.length) { const k = keys.shift(); const v = await backendPullChecked(k); results.push(v); done++; status.textContent = `Loading… ${done}`; } };
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        results.forEach(v => { if (v && Array.isArray(v.entries)) rows = rows.concat(v.entries.map(e => Object.assign({ n: v.agent }, e))); });
+    }
+    const seen = new Set(), from = new Date(list[list.length - 1] + 'T00:00:00').getTime();
+    agentLogCache.rows = rows.filter(e => e.t >= from && !seen.has(e.n + agentEntryId(e)) && seen.add(e.n + agentEntryId(e))).sort((a, b) => b.t - a.t);
+    agentAdminFilterOptions();
+    agentLogRender();
+}
+function agentLogRender() {
+    const body = document.getElementById('agentLogRows');
+    if (!body) return;
+    const q = (document.getElementById('agentLogSearch').value || '').trim().toLowerCase();
+    const who = document.getElementById('agentLogAgent').value;
+    const rows = agentLogCache.rows.filter(e => (!who || e.n === who) && (!q || `${e.n} ${e.p} ${e.d} ${e.a}`.toLowerCase().includes(q)));
+    const shown = rows.slice(0, 500);
+    body.innerHTML = shown.length ? shown.map(e => `<tr><td class="ag-when">${escapeHtml(new Date(e.t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${escapeHtml(e.n || '')}</td><td>${escapeHtml(e.p || '')}</td><td><span class="ag-type ag-${escapeAttr(e.a)}">${escapeHtml({ view: 'View', click: 'Press', change: 'Edit', save: 'Save', login: 'Sign-in', logout: 'Sign-out', account: 'Account' }[e.a] || e.a)}</span> ${escapeHtml(e.d || '')}</td></tr>`).join('')
+        : '<tr><td colspan="4" class="info-empty">No activity matches.</td></tr>';
+    document.getElementById('agentLogStatus').textContent = `${rows.length} action${rows.length === 1 ? '' : 's'}${rows.length > shown.length ? ' (newest 500 shown — narrow the search)' : ''}.`;
+}
+
+/* ---- start: sign in unless this device has a current session ---- */
+(function agentStart() {
+    const sx = agentSession();
+    if (agentSessionValid(sx)) { AGENT = sx.name; agentGateClose(); agentShowChip(); }
+    else agentGateOpen();
+    // A password reset or change elsewhere signs this device out at the next check.
+    setInterval(async () => {
+        if (!AGENT) return;
+        await agentAuthPull();
+        if (!agentSessionValid(agentSession())) { AGENT = ''; agentShowChip(); agentGateOpen(); }
+    }, 5 * 60000);
 })();
 
 // iPhone/iPad: Safari zooms in on a text box while typing and stays zoomed.
