@@ -2699,6 +2699,26 @@ const NAV_GROUP_OF = { home: 'home', prospects: 'leasing', tour: 'leasing', avai
     media: 'property', documents: 'property', info: 'property', games: 'property',
     howto: 'help', admin: 'admin', settings: 'admin' };
 const NAV_PARENT_TAB = { concession: 'tour' };
+// Page headers: each section page's header shows its section icon, colour and name.
+const HDR_NAMES = { turns: 'Turns', leasing: 'Leasing', residents: 'Residents', property: 'Property', help: 'Help', admin: 'Admin' };
+const HDR_ICONS = { help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.3-2.5 4"/><path d="M12 17.3h.01"/>',
+    admin: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>' };
+function pageHeadersInit() {
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+        const g = NAV_GROUP_OF[panel.id.replace(/^tab-/, '')];
+        const strip = panel.querySelector('.brand-strip');
+        if (!g || !HDR_NAMES[g] || !strip || strip.classList.contains('hdr2')) return;
+        strip.classList.add('hdr2', 'hc-' + g);
+        const src = document.querySelector(`.nav-group[data-group="${g}"] .ng-svg`);
+        const icon = document.createElement('span');
+        icon.className = 'hdr2-icon'; icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = `<svg viewBox="0 0 24 24">${src ? src.innerHTML : (HDR_ICONS[g] || '')}</svg>`;
+        strip.prepend(icon);
+        const h1 = strip.querySelector('h1, h2');
+        if (h1) { const c = document.createElement('span'); c.className = 'hdr2-crumb'; c.textContent = HDR_NAMES[g]; h1.before(c); }
+    });
+}
+try { pageHeadersInit(); } catch (e) { console.warn('page headers', e); }
 const NAV_LAST = { turns: 'turns', leasing: 'tour', residents: 'residents', property: 'media', help: 'howto', admin: 'admin' };
 // Remembered pages only count if they still belong to that section (Turns
 // used to be under Residents, so an old "residents: turns" is ignored).
@@ -19988,7 +20008,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.189';
+const APP_VERSION = '1.190';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }

@@ -4089,3 +4089,29 @@
 
     /* PDF/flyer preview itself stays untouched (light) even in dark mode
        — it's a working preview of exactly what gets exported. */
+
+/* Page headers (v1.190): every section page gets the same header card — the
+   section's icon and colour, the section name above the title, an accent stripe. */
+.tab-panel .brand-strip.hdr2 { position: relative; background: #fff; border: 1px solid var(--line) !important; border-radius: 14px; padding: 18px 20px 16px; margin: 18px 0 20px !important; gap: 14px; box-shadow: 0 4px 18px rgba(20,15,5,0.05); overflow: hidden; }
+.tab-panel .brand-strip.hdr2::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--hc-accent); }
+.hdr2.hc-turns { --hc-accent: #c98a2b; --hc-tint: rgba(201,138,43,0.12); }
+.hdr2.hc-leasing { --hc-accent: #de5426; --hc-tint: rgba(222,84,38,0.12); }
+.hdr2.hc-residents { --hc-accent: #3f7d6e; --hc-tint: rgba(63,125,110,0.12); }
+.hdr2.hc-property { --hc-accent: #4b5d82; --hc-tint: rgba(75,93,130,0.12); }
+.hdr2.hc-help { --hc-accent: #7a5a9c; --hc-tint: rgba(122,90,156,0.12); }
+.hdr2.hc-admin { --hc-accent: #2f2d2f; --hc-tint: rgba(47,45,47,0.08); }
+.hdr2 .mark { display: none !important; }
+.hdr2-icon { width: 48px; height: 48px; border-radius: 12px; background: var(--hc-tint); color: var(--hc-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.hdr2-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hdr2 h1, .hdr2 h2 { font-family: 'Oswald', var(--sans) !important; font-size: 28px !important; font-weight: 600 !important; letter-spacing: .03em; line-height: 1.1; margin: 0 !important; }
+.hdr2 .tag, .hdr2 .brand-subtitle, .hdr2 .subtle { font-size: 13px !important; color: var(--ink-soft) !important; margin-top: 3px; }
+.hdr2-crumb { display: block; font-size: 11.5px; font-weight: 700; color: var(--hc-accent); letter-spacing: .02em; margin-bottom: 2px; }
+body.dark-mode .tab-panel .brand-strip.hdr2 { background: #232323; box-shadow: none; }
+body.dark-mode .hdr2.hc-admin { --hc-accent: #d8d4cc; --hc-tint: rgba(216,212,204,0.12); }
+@media (max-width: 600px) {
+  .tab-panel .brand-strip.hdr2 { padding: 14px 14px 12px; margin: 12px 0 14px !important; gap: 12px; }
+  .hdr2-icon { width: 40px; height: 40px; border-radius: 10px; }
+  .hdr2-icon svg { width: 22px; height: 22px; }
+  .hdr2 h1, .hdr2 h2 { font-size: 23px !important; }
+}
+@media print { .tab-panel .brand-strip.hdr2 { box-shadow: none; border: none !important; padding: 0; } .tab-panel .brand-strip.hdr2::before, .hdr2-icon, .hdr2-crumb { display: none; } }

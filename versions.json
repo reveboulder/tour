@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.190",
+  "date": "2026-12-04",
+  "title": "New page headers",
+  "notes": [
+   "Every page now has the same header: its section's icon and colour, the section name above the page title, and a card with a coloured stripe."
+  ]
+ },
+ {
   "v": "1.189",
   "date": "2026-12-04",
   "title": "Faster updates behind the scenes",
