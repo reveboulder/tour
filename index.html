@@ -45,7 +45,7 @@
     .top-tabs-row2[data-group="residents"] .top-tab[data-group="residents"],
     .top-tabs-row2[data-group="property"] .top-tab[data-group="property"],
     .top-tabs-row2[data-group="admin"] .top-tab[data-group="admin"] { display: inline-block; }
-    .top-tabs-row2[data-group="help"], .top-tabs-row2[data-group="turns"] { display: none; }
+    .top-tabs-row2[data-group="help"], .top-tabs-row2[data-group="turns"], .top-tabs-row2[data-group="home"] { display: none; }
     /* Sections on the right of the top row keep their pages on the right. */
     .top-tabs-row2[data-group="admin"] { justify-content: flex-end; }
     .ng-icon { display: none; }
@@ -106,6 +106,103 @@
     .gs-act:hover { border-color: var(--reve-orange); color: var(--reve-orange-dark); }
     body.dark-mode .gs-item:hover, body.dark-mode .gs-item.active { background: rgba(222,84,38,0.18); }
     body.dark-mode .gs-act { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
+    /* Home button (R) in the top bar */
+    .nav-home { flex: none; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; padding: 8px 10px 8px 2px; cursor: pointer; }
+    .nav-home-img { width: 26px; height: 26px; object-fit: contain; display: block; transition: transform .15s; }
+    .nav-home:hover .nav-home-img { transform: scale(1.08); }
+    @media (max-width: 600px) { .nav-home { padding: 8px 4px 8px 0; } .nav-home-img { width: 22px; height: 22px; } }
+    /* Return Home banner */
+    .home-return-wrap { display: flex; justify-content: center; padding: 26px 16px 34px; }
+    .editor-scroll .home-return-wrap { padding: 18px 0 8px; }
+    .home-return { display: inline-flex; align-items: center; gap: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 8px 20px 8px 10px; font-family: var(--sans); font-size: 12.5px; font-weight: 700; letter-spacing: .02em; cursor: pointer; box-shadow: 0 2px 8px rgba(20,15,5,0.06); }
+    .home-return:hover { border-color: var(--reve-orange); color: var(--reve-orange-dark); }
+    .home-return-img { width: 22px; height: 22px; object-fit: contain; }
+    body.dark-mode .home-return { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
+    /* Home page */
+    .home-wrap { min-height: calc(100vh - 90px); padding: 28px 28px 10px; box-sizing: border-box; background:
+        radial-gradient(ellipse at 0% 0%, rgba(222,84,38,0.10), transparent 55%),
+        radial-gradient(ellipse at 100% 100%, rgba(47,45,47,0.08), transparent 50%), #f6f3ee; position: relative; overflow: hidden; }
+    .home-wrap::before { content: ''; position: absolute; right: -80px; bottom: -60px; width: 460px; height: 460px; background: var(--home-mark) no-repeat center / contain; opacity: .06; pointer-events: none; }
+    .home-hero { display: flex; align-items: center; gap: 14px; max-width: 1240px; margin: 0 auto 22px; position: relative; }
+    .home-hero-mark { width: 44px; height: 44px; object-fit: contain; }
+    .home-hero h1 { margin: 0; font-family: 'Oswald', var(--sans); font-size: 30px; font-weight: 600; letter-spacing: .03em; }
+    .home-sub { font-size: 13px; color: var(--ink-soft); }
+    .home-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; max-width: 1240px; margin: 0 auto; position: relative; }
+    .home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-content: start; }
+    .home-card { position: relative; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px 20px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 24px rgba(20,15,5,0.06); min-height: 250px; }
+    .home-card::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--hc-accent, var(--reve-orange)); }
+    .hc-turns { --hc-accent: #c98a2b; --hc-tint: rgba(201,138,43,0.10); }
+    .hc-leasing { --hc-accent: #de5426; --hc-tint: rgba(222,84,38,0.10); }
+    .hc-residents { --hc-accent: #3f7d6e; --hc-tint: rgba(63,125,110,0.10); }
+    .hc-property { --hc-accent: #4b5d82; --hc-tint: rgba(75,93,130,0.10); }
+    .hc-art { position: absolute; right: -18px; top: -6px; width: 150px; height: 150px; fill: none; stroke: var(--hc-accent); stroke-width: 1.1; opacity: .10; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+    .hc-head { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: var(--ink); font-family: var(--sans); position: relative; }
+    .hc-icon { width: 46px; height: 46px; border-radius: 12px; background: var(--hc-tint); color: var(--hc-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .hc-icon-svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .hc-title { display: block; font-family: 'Oswald', var(--sans); font-size: 22px; font-weight: 600; letter-spacing: .03em; line-height: 1.1; }
+    .hc-open { display: block; font-size: 11px; font-weight: 700; color: var(--hc-accent); letter-spacing: .04em; margin-top: 2px; }
+    .hc-desc { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft); position: relative; }
+    .hc-pages { display: flex; flex-wrap: wrap; gap: 6px; position: relative; }
+    .hc-page { border: 1px solid var(--line); background: #faf8f4; color: var(--ink); border-radius: 999px; padding: 4px 11px; font-size: 11.5px; font-weight: 600; cursor: pointer; font-family: var(--sans); }
+    .hc-page:hover { border-color: var(--hc-accent); color: var(--hc-accent); }
+    .hc-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--line); position: relative; }
+    .hc-act { display: inline-flex; align-items: center; gap: 7px; border: 0; background: var(--hc-tint); color: var(--ink); border-radius: 10px; padding: 6px 11px 6px 6px; font-family: var(--sans); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .hc-act:hover { background: var(--hc-accent); color: #fff; }
+    .hc-act-ic { width: 26px; height: 26px; border-radius: 8px; background: #fff; color: var(--hc-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+    .h-ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .home-updates { background: var(--ink); color: #fff; border-radius: 16px; padding: 18px 16px; align-self: start; box-shadow: 0 6px 24px rgba(20,15,5,0.12); }
+    .hu-clock { padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.12); }
+    .hu-time { font-family: 'Oswald', var(--sans); font-size: 34px; font-weight: 600; letter-spacing: .02em; line-height: 1; }
+    .hu-date { font-size: 12.5px; color: rgba(255,255,255,0.7); margin-top: 6px; }
+    .hu-title { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--reve-orange); margin: 14px 0 6px; }
+    .hu-list { display: flex; flex-direction: column; gap: 4px; }
+    .hu-item { display: flex; gap: 10px; align-items: flex-start; background: none; border: 0; border-radius: 10px; padding: 8px 6px; color: inherit; text-align: left; cursor: pointer; font-family: var(--sans); }
+    .hu-item:hover { background: rgba(255,255,255,0.07); }
+    .hu-ic { width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,0.08); display: inline-flex; align-items: center; justify-content: center; flex: none; color: rgba(255,255,255,0.85); }
+    .hu-warn .hu-ic { background: rgba(231,162,58,0.22); color: #f3c57a; }
+    .hu-app .hu-ic { background: rgba(222,84,38,0.2); color: #f2a07f; }
+    .hu-body { display: flex; flex-direction: column; min-width: 0; }
+    .hu-t { font-size: 13px; font-weight: 700; }
+    .hu-x { font-size: 11.5px; color: rgba(255,255,255,0.65); margin-top: 1px; overflow-wrap: anywhere; }
+    @media (max-width: 980px) { .home-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 680px) {
+        .home-wrap { padding: 18px 14px 6px; }
+        .home-grid { grid-template-columns: 1fr; gap: 14px; }
+        .home-card { min-height: 0; }
+        .home-hero h1 { font-size: 24px; }
+    }
+    body.dark-mode .home-wrap { background: radial-gradient(ellipse at 0% 0%, rgba(222,84,38,0.12), transparent 55%), #121110; }
+    body.dark-mode .home-card { background: var(--dm-card, #1f1e1c); border-color: rgba(255,255,255,0.08); }
+    body.dark-mode .hc-head { color: inherit; }
+    body.dark-mode .hc-page { background: rgba(255,255,255,0.05); color: inherit; border-color: rgba(255,255,255,0.12); }
+    body.dark-mode .hc-act { color: inherit; }
+    body.dark-mode .hc-act-ic { background: rgba(0,0,0,0.25); }
+    body.dark-mode .home-updates { background: #000; }
+    /* Prospects */
+    .prospects-wrap { max-width: 1180px; }
+    .pr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .pr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .pr-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
+    .pr-field { background: #faf8f4; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; min-width: 0; }
+    .pr-field span { display: block; font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
+    .pr-field b { display: block; font-size: 12.5px; overflow-wrap: anywhere; }
+    .pr-want { font-size: 12.5px; margin-bottom: 8px; }
+    .pr-unit { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; margin-bottom: 6px; cursor: pointer; background: #fff; }
+    .pr-unit.on { border-color: var(--reve-orange); background: #fdf5f1; box-shadow: 0 0 0 1px rgba(222,84,38,0.3); }
+    .pr-unit input { width: auto; margin: 0; flex: none; }
+    .pr-u-main { flex: 1; min-width: 0; font-size: 13px; }
+    .pr-u-fp { color: var(--ink-soft); font-weight: 600; }
+    .pr-u-sub { display: block; font-size: 11.5px; color: var(--ink-soft); }
+    .pr-u-side { text-align: right; font-size: 11.5px; color: var(--ink-soft); }
+    .pr-u-side b { display: block; font-size: 14px; color: var(--ink); }
+    .pr-u-side b.pr-over { color: #b3261e; }
+    .pr-draft-info { font-size: 12.5px; line-height: 1.6; }
+    @media (max-width: 860px) { .pr-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 520px) { .pr-two { grid-template-columns: 1fr; } }
+    body.dark-mode .pr-field { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); }
+    body.dark-mode .pr-unit { background: var(--dm-card-alt, #2b2b2b); }
+    body.dark-mode .pr-unit.on { background: rgba(222,84,38,0.16); }
+    body.dark-mode .pr-u-side b { color: inherit; }
     .pk-unlock { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     .pk-opt { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--ink-soft); cursor: pointer; }
     .pk-opt input { width: auto; margin: 0; }
@@ -3898,6 +3995,7 @@
 
 <div class="top-tabs-wrap">
     <div class="top-tabs top-tabs-groups" role="tablist" aria-label="Sections">
+        <button type="button" class="nav-home" id="navHomeBtn" title="REVE Office home" aria-label="Home"><img class="nav-home-img mark-logo-img" alt=""></button>
         <button type="button" class="nav-group" data-group="turns" aria-label="Turns" title="Turns"><svg class="ng-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3.5" width="14" height="5.5" rx="1.3"/><path d="M17 6.2h2.5a1 1 0 0 1 1 1V11a1 1 0 0 1-1 1H11v3"/><rect x="9.5" y="15" width="3" height="6" rx=".8"/></svg><span class="ng-text">Turns</span></button>
         <button type="button" class="nav-group active" data-group="leasing" aria-label="Leasing" title="Leasing"><svg class="ng-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4.5" width="14" height="16.5" rx="1.5"/><rect x="9" y="2.8" width="6" height="3.4" rx=".8"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/></svg><span class="ng-text">Leasing</span></button>
         <button type="button" class="nav-group" data-group="residents" aria-label="Residents" title="Residents"><svg class="ng-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.3"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.2A5 5 0 0 1 21.5 19"/></svg><span class="ng-text">Residents</span></button>
@@ -3917,6 +4015,7 @@
         <button type="button" class="top-tab" data-tab="availability" data-group="leasing">Availability</button>
         <button type="button" class="top-tab" data-tab="expiring" data-group="leasing">Expiring</button>
         <button type="button" class="top-tab" data-tab="waitlist" data-group="leasing">Waitlist</button>
+        <button type="button" class="top-tab" data-tab="prospects" data-group="leasing">Prospects</button>
         <button type="button" class="top-tab" data-tab="residents" data-group="residents">Residents</button>
         <button type="button" class="top-tab" data-tab="wl" data-group="residents">WL</button>
         <button type="button" class="top-tab" data-tab="lease" data-group="residents">Lease</button>
@@ -3959,7 +4058,60 @@
     </div>
 </div>
 
-<div class="tab-panel active mv-pamphlet" id="tab-tour">
+<!-- ============ HOME (opens first) ============ -->
+<div class="tab-panel active" id="tab-home">
+<div class="home-wrap" id="homeWrap">
+    <div class="home-hero">
+        <img class="mark-logo-img home-hero-mark" alt="">
+        <div><h1>R&Ecirc;VE Office</h1><div class="home-sub">Leasing office tools for R&Ecirc;VE Boulder</div></div>
+    </div>
+    <div class="home-layout">
+        <div class="home-grid" id="homeGrid"></div>
+        <aside class="home-updates" aria-label="Updates">
+            <div class="hu-clock"><div class="hu-time" id="huTime"></div><div class="hu-date" id="huDate"></div></div>
+            <div class="hu-title">Updates</div>
+            <div class="hu-list" id="huList"></div>
+        </aside>
+    </div>
+</div>
+</div>
+
+<!-- ============ PROSPECTS (Leasing) ============ -->
+<div class="tab-panel" id="tab-prospects">
+<div class="settings-wrap prospects-wrap">
+    <div class="brand-strip" style="border-bottom:1px solid var(--line); margin-bottom: 20px;">
+        <img class="mark mark-logo-img" alt="RÊVE">
+        <div>
+            <h1>Prospects</h1>
+            <div class="tag">Paste a lead email: matching pamphlets and a reply draft are picked for you</div>
+        </div>
+    </div>
+    <div class="pr-grid">
+        <div class="settings-card">
+            <div class="section-label" style="margin-top:0;"><span class="dot"></span>Lead</div>
+            <div class="pr-two">
+                <div class="field"><label for="prName">Name</label><input type="text" id="prName" autocomplete="off" placeholder="Filled from the lead email"></div>
+                <div class="field"><label for="prEmail">Email</label><input type="text" id="prEmail" autocomplete="off" placeholder="Filled from the lead email"></div>
+            </div>
+            <div class="field"><label for="prText">Lead email or details</label>
+                <textarea class="wl-field" id="prText" rows="11" placeholder="Paste the whole lead email here (Apartment List, Zillow, the website&hellip;). Its ALL-CAPS fields &mdash; MOVE-IN, BUDGET, BEDS, PETS, LEASE TERM&hellip; &mdash; are read automatically." style="width:100%;box-sizing:border-box;"></textarea></div>
+            <div class="pr-fields" id="prFields"></div>
+            <button type="button" class="btn small" id="prClear" style="width:auto;margin-top:10px;">Clear</button>
+            <p class="empty-note" style="font-size:11.5px;margin-top:8px;">Nothing here is saved: the lead stays on this screen until you clear it or leave the app.</p>
+        </div>
+        <div class="settings-card">
+            <div class="section-label" style="margin-top:0;"><span class="dot"></span>Suggested pamphlets <span class="hint">best 2&ndash;3 are picked; change as needed</span></div>
+            <div id="prUnits"><div class="empty-note">Paste a lead email to see matching units.</div></div>
+            <div class="section-label"><span class="dot"></span>Email draft</div>
+            <div class="pr-draft-info" id="prDraftInfo"></div>
+            <button type="button" class="btn primary" id="prDraftBtn" style="width:100%;margin-top:10px;">Create email draft</button>
+            <div class="empty-note" id="prStatus" style="margin-top:8px;"></div>
+        </div>
+    </div>
+</div>
+</div>
+
+<div class="tab-panel mv-pamphlet" id="tab-tour">
 <!-- Phones/tablets: one pane at a time (the desktop shows both side by side). -->
 <div class="tour-mview" id="tourMView" role="tablist" aria-label="Tour view">
     <button type="button" class="tour-mview-btn active" data-mview="pamphlet" role="tab" aria-selected="true">Pamphlet</button>
@@ -9035,7 +9187,7 @@ document.getElementById('resetBtn').addEventListener('click', () => {
    ============================================================ */
 // Which first-row section each page belongs to (pages without a button
 // of their own, like Concession, light up their section's parent page).
-const NAV_GROUP_OF = { tour: 'leasing', availability: 'leasing', expiring: 'leasing', waitlist: 'leasing', concession: 'leasing',
+const NAV_GROUP_OF = { home: 'home', prospects: 'leasing', tour: 'leasing', availability: 'leasing', expiring: 'leasing', waitlist: 'leasing', concession: 'leasing',
     turns: 'turns', residents: 'residents', wl: 'residents', lease: 'residents', renewals: 'residents',
     media: 'property', documents: 'property', info: 'property', games: 'property',
     howto: 'help', admin: 'admin', settings: 'admin' };
@@ -9062,6 +9214,8 @@ function switchTab(name) {
     document.querySelectorAll('.tab-panel').forEach(panel => {
         panel.classList.toggle('active', panel.id === 'tab-' + name);
     });
+    if (name === 'home' && typeof homeRender === 'function') homeRender();
+    if (name === 'prospects' && typeof prRender === 'function') prRender();
     if (name === 'availability') renderCalendar();
     if (name === 'expiring') renderExpiringList();
     if (name === 'residents') renderResidents();
@@ -20870,7 +21024,7 @@ async function wlDownloadSticker(btn) {
    button opens a new draft with the template's subject and body, with
    {name} and {unit} filled in. Built-in templates can be edited (and
    reset); custom ones can be added and deleted. */
-const ET_SLOTS = [{ id: 'wl', label: 'WL tab › Create Email Draft' }, { id: 'checkin', label: 'Residents › Check In' }, { id: 'tour', label: 'Tour › Complete Tour' }];
+const ET_SLOTS = [{ id: 'wl', label: 'WL tab › Create Email Draft' }, { id: 'checkin', label: 'Residents › Check In' }, { id: 'tour', label: 'Tour › Complete Tour' }, { id: 'prospect', label: 'Leasing › Prospects' }];
 const ET_BUILTIN = [{
     id: 'checkin', builtIn: true, slot: 'checkin',
     name: 'Check In / How to use DOOR',
@@ -20985,6 +21139,21 @@ const ET_BUILTIN = [{
         'I have included here for your reference information about {apartments} we toured/discussed; pricing for various lease term options of the current availabilities{videoTours}.',
         '',
         'Let me know if you have any questions at all, I am happy to help!'
+    ].join('\n')
+}, {
+    // Leasing › Prospects: the reply to a new lead, with 2–3 pamphlets and the fee sheet.
+    id: 'inquiry', builtIn: true, slot: 'prospect',
+    name: 'Inquiry reply (Prospects)',
+    subject: 'REVE Boulder Inquiry',
+    body: [
+        'Hello {name},',
+        '',
+        'Thank you for your interest in REVE Boulder! My name is Justin Fox and I am the Leasing Manager here at Reve. Our team is happy to assist you in your search for a future apartment home. Our property features spacious apartment floorplans in buildings with secure underground parking, a 24-hour gym, year-round hot tub and heated pool on the outdoor deck, and plenty of pet-friendly spaces!',
+        '',
+        'I saw you had inquired about our apartments. We have units available now (and within the next 60 days). Generally, it is within that two-month period that we start to hear about the upcoming availabilities, all of which are automatically updated on the website at',
+        'https://www.reveboulder.com/. For your reference, I have included information about the pricing for current or future availabilities as well as video tours in each of the attached unit pamphlets. Let me know if you have any questions in the meantime, I am happy to help!',
+        '',
+        'If you are interested in a tour, we are happy to accommodate a showing of any model or vacant units as well as the community areas. Office hours are 9:00am - 6:00pm Mon-Fri and 10:00am-5:00pm Saturday. Feel free to schedule through the website, let me know a time that works for you, or just stop by when it\'s convenient for you!'
     ].join('\n')
 }];
 const ET_KEY = 'reve-email-templates';
@@ -26195,7 +26364,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.180';
+const APP_VERSION = '1.181';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -26918,7 +27087,9 @@ function seedHowToGuides() {
 // guides still gets them, and nothing existing is overwritten. Deleting a
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
-    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends) and Waitlist (prospects).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 6},
+    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 7},
+    "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then what needs attention: today's pricing sheet, units available now, today's tours, move-ins this week, notices due, units in turn, the current concession and the latest app updates. Tap any item to open it."]},
+    "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email into the box. The ALL-CAPS fields it contains — MOVE-IN, BUDGET, BEDS, PETS, AMENITIES, LEASE TERM and so on — are read automatically, and the name and email are filled in (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."]},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 5},
     "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on select units or $1500 free on all else\"). Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units: unit numbers separated by commas (e.g. 1204, 1338, 1239), floorplan types or codes (LW, 2-Bed, A9), \"All Immediate\" for units available now, or \"All else\" for every unit not covered by an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 3},
     "builtin-compare-units": {"title": "Put Several Units on One Flyer", "icon": "🗂️", "category": "Tour", "rev": 3, "steps": ["Open the first unit on the Tour tab as usual.", "Click \"+ Add unit\" next to the search bar (or \"+ Add a unit\" in the left menu): the full unit list opens, narrowed by the filters on the left. Pick the next unit, then Continue on its setup page.", "Each pamphlet has a header bar (on screen only, never printed): click Apt to edit that unit, toggle Concession, Lease terms (reopens the setup page with every 3–15 month rate), or download just that unit's PDF / Printable.", "Drag a pamphlet's bar (☰) onto another to change the order, or use ◀ ▶. The order is used in the downloads.", "Download PDF / Download Printable PDF in the left menu include every unit, in that order. Remove a unit under \"Units in this pamphlet\"."]},
@@ -27166,7 +27337,10 @@ const suggStore = window.Suggestions ? Suggestions.createStore(window.localStora
    SUGG_SEEDS — ideas an update adds to the list for later (once per device). */
 const SUGG_BUILT = [
     'smwzd1wgaa8b0',   // v1.172 Concession history + Residents Rate/Promo suggestions
-    'smwzdjb8ki8ht'    // v1.173 Tour search above the pamphlet + unit setup step
+    'smwzdjb8ki8ht',   // v1.173 Tour search above the pamphlet + unit setup step
+    'smx99wuniynip',   // v1.181 Home page (2×2 section cards + Updates)
+    'smx99yzbmq6pp',   // v1.181 R home button + Return Home banner
+    'smx9bjpps1w20'    // v1.181 Leasing › Prospects (lead email → pamphlets + reply draft)
 ];
 const SUGG_SEEDS = [
     { id: 'sfuture-compare', created: '2026-11-27T21:30:00.000Z',
@@ -33435,6 +33609,358 @@ try {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
 })();
 
+
+/* ============================================================
+   HOME: four section cards (2×2) with quick links, and an Updates column.
+   ============================================================ */
+const HOME_ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    hourglass: '<path d="M7 3h10M7 21h10M8 3v3.5a4 4 0 0 0 1.6 3.2L12 12l2.4-2.3A4 4 0 0 0 16 6.5V3M8 21v-3.5a4 4 0 0 1 1.6-3.2L12 12l2.4 2.3a4 4 0 0 1 1.6 3.2V21"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="1.8"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>',
+    calendar: '<rect x="3.5" y="4.5" width="17" height="16" rx="1.5"/><path d="M3.5 9.5h17M8 2.8v3.4M16 2.8v3.4M12 12.5v5M9.5 15h5"/>',
+    userplus: '<circle cx="9.5" cy="8" r="3.4"/><path d="M3 20a6.5 6.5 0 0 1 13 0M18.5 8v6M15.5 11h6"/>',
+    letter: '<path d="M6 3.5h9l3.5 3.5V20.5H6z"/><path d="M15 3.5V7h3.5M9 11h6M9 14.5h6M9 18h4"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 3.5V8h4.5M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20.5V16h-4.5"/>',
+    map: '<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
+    dollar: '<path d="M12 3v18M16 7.5C16 6 14.2 5 12 5s-4 1-4 2.5S9.8 9.7 12 10s4 1 4 2.5S14.2 15 12 15s-4-1-4-2.5"/>',
+    info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.4"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="1.6"/><path d="M16 10.5l5-3v9l-5-3z"/>',
+    ruler: '<rect x="2.5" y="8.5" width="19" height="7" rx="1"/><path d="M6.5 8.5V12M10.5 8.5V12M14.5 8.5V12M18.5 8.5V12"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    tag: '<path d="M3.5 12.6V4.5a1 1 0 0 1 1-1h8.1l8 8a1.5 1.5 0 0 1 0 2.1l-7 7a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.2" cy="8.2" r="1.4"/>',
+    alert: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+    key: '<circle cx="8" cy="15" r="4.2"/><path d="M11 12l8.5-8.5M16.5 6.5l2.5 2.5M14.5 8.5l2 2"/>',
+    spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>'
+};
+function homeSvg(name, cls) { return `<svg class="${cls || 'h-ic'}" viewBox="0 0 24 24" aria-hidden="true">${HOME_ICONS[name] || document.querySelector('.nav-group[data-group="' + name + '"] .ng-svg')?.innerHTML || ''}</svg>`; }
+function homeSectionSvg(group, cls) {
+    const src = document.querySelector(`.nav-group[data-group="${group}"] .ng-svg`);
+    return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${src ? src.innerHTML : ''}</svg>`;
+}
+const HOME_SECTIONS = [
+    { g: 'turns', title: 'Turns', desc: 'Every unit turn from move-out to move-in: vendors and dates for maintenance, paint, carpet and cleaning, with video tours and carpet measurements still needed.',
+      pages: [['turns', 'Turn tracker']],
+      actions: [
+        { icon: 'plus', label: 'Add a turn', go: () => { switchTab('turns'); setTimeout(() => document.getElementById('turnAddBtn').click(), 50); } },
+        { icon: 'video', label: 'Video tours needed', go: () => { switchTab('turns'); setTimeout(() => { const el = document.getElementById('vtnCount'); if (el) el.closest('div').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); } },
+        { icon: 'ruler', label: 'Carpet measurements', go: () => { switchTab('settings'); setTimeout(() => { const el = document.getElementById('cmCard'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); } }
+      ] },
+    { g: 'leasing', title: 'Leasing', desc: 'Tour pamphlets and Today’s Tours, the availability calendar and lease-term search, expiring leases, the waitlist, and replies to new leads.',
+      pages: [['tour', 'Tour'], ['availability', 'Availability'], ['expiring', 'Expiring'], ['waitlist', 'Waitlist'], ['prospects', 'Prospects']],
+      actions: [
+        { icon: 'plus', label: 'Tour a unit', go: () => { switchTab('tour'); if (typeof tourMView === 'function' && tourIsPhone()) tourMView('pamphlet'); setTimeout(() => { const i = document.getElementById('unitSearch'); i.focus(); runSearch(); }, 80); } },
+        { icon: 'hourglass', label: 'Add to Waitlist', go: () => { switchTab('waitlist'); setTimeout(() => document.getElementById('waitlistAddBtn').click(), 50); } },
+        { icon: 'mail', label: 'Reply to a lead', go: () => { switchTab('prospects'); setTimeout(() => document.getElementById('prText').focus(), 80); } },
+        { icon: 'calendar', label: 'Today’s tour', go: () => { switchTab('tour'); setTimeout(() => document.getElementById('ttAdd').click(), 50); } }
+      ] },
+    { g: 'residents', title: 'Residents', desc: 'Move-in tracking and checklists, Welcome Letters, new lease data, and renewal decisions and offers.',
+      pages: [['residents', 'Residents'], ['wl', 'WL'], ['lease', 'Lease'], ['renewals', 'Renewals']],
+      actions: [
+        { icon: 'userplus', label: 'New resident', go: () => { switchTab('residents'); setTimeout(() => document.getElementById('residentAddBtn').click(), 50); } },
+        { icon: 'letter', label: 'Welcome Letter', go: () => switchTab('wl') },
+        { icon: 'refresh', label: 'Renewals', go: () => switchTab('renewals') }
+      ] },
+    { g: 'property', title: 'Property', desc: 'The live sitemap with video tours and DOOR devices, documents and floorplans with the rent lookup, and unit info.',
+      pages: [['media', 'Sitemap'], ['documents', 'Documents'], ['info', 'Info']],
+      actions: [
+        { icon: 'map', label: 'Sitemap', go: () => switchTab('media') },
+        { icon: 'dollar', label: 'Rent lookup', go: () => { switchTab('documents'); setTimeout(() => { const b = document.querySelector('[data-docs-section="pricing"]'); if (b) b.click(); }, 120); } },
+        { icon: 'info', label: 'Unit info', go: () => switchTab('info') }
+      ] }
+];
+function homeRenderCards() {
+    const grid = document.getElementById('homeGrid');
+    if (!grid || grid.dataset.built) return;
+    grid.dataset.built = '1';
+    grid.innerHTML = HOME_SECTIONS.map((sec, i) => `<section class="home-card hc-${sec.g}">
+        ${homeSectionSvg(sec.g, 'hc-art')}
+        <button type="button" class="hc-head" data-home-group="${sec.g}">
+            <span class="hc-icon">${homeSectionSvg(sec.g, 'hc-icon-svg')}</span>
+            <span><span class="hc-title">${sec.title}</span><span class="hc-open">Open &rarr;</span></span>
+        </button>
+        <p class="hc-desc">${sec.desc}</p>
+        <div class="hc-pages">${sec.pages.map(([tab, label]) => `<button type="button" class="hc-page" data-home-tab="${tab}">${label}</button>`).join('')}</div>
+        <div class="hc-actions">${sec.actions.map((a, k) => `<button type="button" class="hc-act" data-home-act="${i}:${k}" title="${escapeAttr(a.label)}"><span class="hc-act-ic">${homeSvg(a.icon)}</span><span class="hc-act-l">${escapeHtml(a.label)}</span></button>`).join('')}</div>
+    </section>`).join('');
+    grid.addEventListener('click', e => {
+        const head = e.target.closest('[data-home-group]');
+        if (head) { document.querySelector(`.nav-group[data-group="${head.getAttribute('data-home-group')}"]`).click(); return; }
+        const pg = e.target.closest('[data-home-tab]');
+        if (pg) { switchTab(pg.getAttribute('data-home-tab')); window.scrollTo({ top: 0 }); return; }
+        const act = e.target.closest('[data-home-act]');
+        if (act) { const [i, k] = act.getAttribute('data-home-act').split(':').map(Number); HOME_SECTIONS[i].actions[k].go(); }
+    });
+}
+function homeClock() {
+    const t = document.getElementById('huTime'), d = document.getElementById('huDate');
+    if (!t) return;
+    const now = new Date();
+    t.textContent = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    d.textContent = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+}
+let HOME_VERSIONS = null;
+function homeDay(d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+// App-wide updates, most useful first. Each: { icon, tone, title, text, go }.
+function homeUpdates() {
+    const out = [], today = new Date(); today.setHours(0, 0, 0, 0);
+    const add = (f) => { try { const x = f(); if (x) out.push(x); } catch (e) { console.warn('home update', e); } };
+    add(() => {
+        const when = PRICING_META && PRICING_META.uploadedAt ? new Date(PRICING_META.uploadedAt) : null;
+        if (when && sameCalendarDay(when, new Date())) return { icon: 'tag', title: 'Pricing sheet is current', text: `${PRICING_META.unitCount} units · uploaded ${when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`, go: () => switchTab('availability') };
+        return { icon: 'alert', tone: 'warn', title: 'Today’s pricing sheet isn’t uploaded', text: when ? `Prices are from ${homeDay(when)}. Tap to upload.` : 'No pricing sheet loaded. Tap to upload.', go: () => { switchTab('tour'); tourShowEditor(document.getElementById('pricingStatus')); } };
+    });
+    add(() => {
+        const ps = Object.values(PRICING_SUMMARY || {});
+        if (!ps.length) return null;
+        const now = ps.filter(p => /immediate/i.test(p.available || '')).length;
+        const in30 = ps.filter(p => p.availableSortKey !== undefined && p.availableSortKey > today.getTime() && p.availableSortKey <= today.getTime() + 30 * 86400000).length;
+        return { icon: 'key', title: `${now} available now`, text: `${in30} more within 30 days`, go: () => switchTab('availability') };
+    });
+    add(() => {
+        const list = (TOURS && TOURS.date === tourToday() && TOURS.list) || [];
+        if (!list.length) return { icon: 'calendar', title: 'No tours yet today', text: 'Tap to add one.', go: () => { switchTab('tour'); setTimeout(() => document.getElementById('ttAdd').click(), 50); } };
+        const done = list.filter(t => t.completed).length;
+        return { icon: 'calendar', title: `${list.length} tour${list.length === 1 ? '' : 's'} today`, text: `${done} completed`, go: () => switchTab('tour') };
+    });
+    add(() => {
+        const end = today.getTime() + 7 * 86400000;
+        const rows = Object.values(RESIDENT_ROWS || {}).filter(r => r && !r.deleted && !r.movedIn && r.moveInDate).filter(r => { const t = new Date(r.moveInDate + 'T00:00:00').getTime(); return t >= today.getTime() && t <= end; });
+        if (!rows.length) return { icon: 'userplus', title: 'No move-ins in the next 7 days', text: '', go: () => switchTab('residents') };
+        return { icon: 'userplus', title: `${rows.length} move-in${rows.length === 1 ? '' : 's'} in the next 7 days`, text: rows.map(r => r.unit).filter(Boolean).slice(0, 8).join(', '), go: () => switchTab('residents') };
+    });
+    add(() => {
+        const end = today.getTime() + 30 * 86400000;
+        const due = Object.values(RESIDENT_ROWS || {}).filter(r => r && !r.deleted && r.specialStatus !== 'Notice').filter(r => {
+            const d = computeResidentDerived(r);
+            return d && !d.movedOut && d.noticeNeeded && d.noticeNeeded.getTime() >= today.getTime() && d.noticeNeeded.getTime() <= end;
+        });
+        if (!due.length) return null;
+        return { icon: 'clock', tone: 'warn', title: `${due.length} notice${due.length === 1 ? '' : 's'} due within 30 days`, text: due.map(r => r.unit).filter(Boolean).slice(0, 8).join(', '), go: () => switchTab('residents') };
+    });
+    add(() => {
+        const rows = Object.values(TURN_ROWS || {}).filter(r => r && !r.deleted && r.unit);
+        if (!rows.length) return null;
+        const units = [...new Set(rows.map(r => r.unit))];
+        const st = units.map(u => turnStatusFor(u));
+        const ready = st.filter(x => x.state === 'ready').length;
+        return { icon: 'refresh', title: `${units.length - ready} unit${units.length - ready === 1 ? '' : 's'} in turn`, text: `${ready} ready`, go: () => switchTab('turns') };
+    });
+    add(() => {
+        const c = CONCESSION_SETTINGS && (CONCESSION_SETTINGS.terms || '').trim();
+        return { icon: 'spark', title: 'Current concession', text: c || 'None set', go: () => { renderConcessionPage(); switchTab('concession'); } };
+    });
+    (HOME_VERSIONS || []).slice(0, 2).forEach(v => out.push({ icon: 'info', tone: 'app', title: `App update ${v.v}`, text: v.title, go: () => document.getElementById('appVersionBtn').click() }));
+    return out;
+}
+function homeRenderUpdates() {
+    const box = document.getElementById('huList');
+    if (!box) return;
+    const items = homeUpdates();
+    box.innerHTML = items.map((x, i) => `<button type="button" class="hu-item${x.tone ? ' hu-' + x.tone : ''}" data-hu="${i}"><span class="hu-ic">${homeSvg(x.icon)}</span><span class="hu-body"><span class="hu-t">${escapeHtml(x.title)}</span>${x.text ? `<span class="hu-x">${escapeHtml(x.text)}</span>` : ''}</span></button>`).join('');
+    box.onclick = e => { const b = e.target.closest('[data-hu]'); if (b) items[+b.getAttribute('data-hu')].go(); };
+}
+function homeRender() {
+    homeRenderCards();
+    homeClock();
+    homeRenderUpdates();
+    if (!HOME_VERSIONS) fetch('versions.json', { cache: 'no-cache' }).then(r => r.json()).then(v => { HOME_VERSIONS = Array.isArray(v) ? v : []; homeRenderUpdates(); }).catch(() => { HOME_VERSIONS = []; });
+}
+setInterval(() => { if (document.getElementById('tab-home').classList.contains('active')) { homeClock(); homeRenderUpdates(); } }, 30000);
+(function homeInit() {
+    const wrap = document.getElementById('homeWrap');
+    if (wrap && typeof WATERMARK_IMG_SRC !== 'undefined') wrap.style.setProperty('--home-mark', `url("${WATERMARK_IMG_SRC}")`);
+    document.getElementById('navHomeBtn').addEventListener('click', () => { switchTab('home'); window.scrollTo({ top: 0 }); });
+    // "Return Home" at the bottom of every page (in the left menu where there is one).
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+        if (panel.id === 'tab-home') return;
+        const b = document.createElement('div');
+        b.className = 'home-return-wrap';
+        b.innerHTML = `<button type="button" class="home-return"><img class="home-return-img" src="${typeof WATERMARK_IMG_SRC !== 'undefined' ? WATERMARK_IMG_SRC : ''}" alt=""><span>Return Home</span></button>`;
+        const left = panel.querySelector('.editor .editor-scroll');
+        (left || panel).appendChild(b);
+    });
+    document.addEventListener('click', e => { if (e.target.closest('.home-return')) { switchTab('home'); window.scrollTo({ top: 0 }); } });
+    // Opens on Home unless this load returns to a page (Refresh to Update).
+    if (document.getElementById('tab-home').classList.contains('active')) { navSync('home'); document.querySelectorAll('.top-tab').forEach(b => b.classList.remove('active')); homeRender(); }
+})();
+
+/* ============================================================
+   PROSPECTS (Leasing): paste a lead email → its fields, 2–3 matching
+   pamphlets, and a "REVE Boulder Inquiry" draft with the fee sheet.
+   Nothing is stored: the lead lives only on this screen.
+   ============================================================ */
+const PR_LABELS = [
+    ['moveIn', 'MOVE[- ]?IN(?: DATE)?'], ['budget', 'BUDGET|MAX RENT|PRICE RANGE'], ['beds', 'BEDS|BEDROOMS|PREFERENCE'], ['baths', 'BATHS|BATHROOMS'],
+    ['pets', 'PETS'], ['amenities', 'AMENITIES'], ['location', 'LOCATION'], ['term', 'LEASE TERM|LEASE LENGTH'], ['urgency', 'MOVE URGENCY'],
+    ['commute', 'COMMUTE'], ['source', 'LEAD SOURCE|SOURCE'], ['property', 'PROPERTY NAME|PROPERTY'], ['phone', 'PHONE'], ['email', 'EMAIL'],
+    ['name', 'NAME'], ['occupants', 'OCCUPANTS'], ['income', 'INCOME|MONTHLY INCOME'], ['credit', 'CREDIT SCORE|CREDIT'], ['parking', 'PARKING'], ['message', 'MESSAGE|COMMENTS']
+];
+const PR_FIELD_NAMES = { moveIn: 'Move-in', budget: 'Budget', beds: 'Beds', baths: 'Baths', pets: 'Pets', amenities: 'Amenities', location: 'Location', term: 'Lease term', urgency: 'Urgency', commute: 'Commute', source: 'Lead source', phone: 'Phone', occupants: 'Occupants', income: 'Income', credit: 'Credit', parking: 'Parking', message: 'Message' };
+function prospectParse(text) {
+    const flat = String(text || '').replace(/\r/g, '').replace(/[ \t]*\n[ \t]*/g, ' \n ').replace(/[ \t]+/g, ' ');
+    const one = flat.replace(/\s*\n\s*/g, ' ');
+    const f = {};
+    // Labelled fields: an ALL-CAPS label (with or without a colon), then its value
+    // up to the next label or a divider line. "LABEL:" copies win over bare ones.
+    const alt = PR_LABELS.map(([, re]) => re).join('|');
+    const rx = new RegExp(`(?:^|[\\s*•|])(${alt})(:?)\\s+`, 'g');
+    const hits = [];
+    let m;
+    while ((m = rx.exec(one))) hits.push({ label: m[1], colon: !!m[2], start: m.index + m[0].length, at: m.index });
+    hits.forEach((h, i) => {
+        const end = i + 1 < hits.length ? hits[i + 1].at : one.length;
+        let v = one.slice(h.start, end).split(/\s(?:\*|={3,}|-{3,}|Preferences\b|Qualifications\b|Renter [Ii]nsight\b|Contact Renter\b|You can respond\b|Get in touch\b)/)[0].trim().replace(/[*\s]+$/, '');
+        if (!v) return;
+        const key = (PR_LABELS.find(([, re]) => new RegExp(`^(?:${re})$`).test(h.label)) || [])[0];
+        if (!key) return;
+        if (!f[key] || (h.colon && !f[key + '_c'])) { f[key] = v; if (h.colon) f[key + '_c'] = true; }
+    });
+    Object.keys(f).filter(k => k.endsWith('_c')).forEach(k => delete f[k]);
+    const nm = /New Lead from ([A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+)?)/.exec(one) || /\bfrom ([A-Z][a-z'.-]+\s+[A-Z][A-Za-z'.-]+)\b/.exec(one);
+    if (nm && !f.name) f.name = nm[1];
+    if (f.name) f.name = f.name.replace(/\s+(Contact|You|MOVE|PHONE|EMAIL)\b.*$/, '').trim();
+    const em = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(f.email || one); if (em) f.email = em[0];
+    const ph = /(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.exec(f.phone || one); if (ph) f.phone = ph[0].trim();
+    // Derived values used for matching.
+    const d = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(f.moveIn || '') || /MOVE[- ]?IN[^0-9]{0,15}(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(one);
+    if (d) { const y = +d[3] < 100 ? 2000 + +d[3] : +d[3]; f.moveInDate = new Date(y, d[1] - 1, +d[2]); f.moveIn = `${d[1]}/${d[2]}/${d[3]}`; }
+    const money = String(f.budget || '').match(/\$?\s?\d[\d,]*(?:\.\d+)?\s?k?/gi);
+    if (money) { const nums = money.map(x => { let n = parseFloat(x.replace(/[$,\s]/g, '')); if (/k$/i.test(x.trim())) n *= 1000; return n; }).filter(n => n >= 300); if (nums.length) f.budgetNum = Math.max(...nums); }
+    if (f.beds) {
+        const b = [];
+        if (/studio/i.test(f.beds)) b.push(0);
+        (f.beds.match(/\d+(?:\.\d)?/g) || []).forEach(n => { const v = Math.floor(parseFloat(n)); if (v >= 0 && v <= 4 && !b.includes(v)) b.push(v); });
+        if (b.length) f.bedsList = b.sort();
+    }
+    const t = /(\d{1,2})\s*-?\s*month/i.exec(f.term || '') || /(\d{1,2})\s*-?\s*mo\b/i.exec(f.term || '');
+    if (t && +t[1] >= 3 && +t[1] <= 15) f.termNum = +t[1];
+    return f;
+}
+function prBeds(u) { if (/^S/i.test(u.floorplan || '')) return 0; const n = parseFloat(String(u.bedBath || '').split('/')[0]); return isNaN(n) ? 0 : Math.floor(n); }
+// Ranked available units for the lead: beds first, then budget, then timing.
+function prospectMatches(f) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const avail = UNITS.filter(u => PRICING_SUMMARY[u.unit] && isUnitAvailable(u));
+    const rate = (u) => { const p = PRICING_SUMMARY[u.unit]; return f.termNum && p.allTerms && p.allTerms[f.termNum] !== undefined ? p.allTerms[f.termNum] : parsePriceNum(p.bestPrice); };
+    const score = u => {
+        const p = PRICING_SUMMARY[u.unit], r = rate(u) || 0;
+        const over = f.budgetNum ? Math.max(0, r - f.budgetNum) / f.budgetNum : 0;
+        const at = p.availableSortKey === undefined || p.availableSortKey === Infinity ? today.getTime() + 120 * 86400000 : p.availableSortKey;
+        const ref = f.moveInDate ? f.moveInDate.getTime() : today.getTime();
+        const days = (at - ref) / 86400000;
+        const timing = days > 0 ? days / 20 : Math.min(-days, 90) / 150;   // ready by the move-in date is best
+        return over * 8 + timing + (f.budgetNum ? r / f.budgetNum * 0.15 : r / 10000);
+    };
+    let pool = f.bedsList ? avail.filter(u => f.bedsList.includes(prBeds(u))) : avail;
+    const relaxed = !!(f.bedsList && !pool.length);
+    if (relaxed) pool = avail;
+    const ranked = pool.map(u => ({ u, rate: rate(u), score: score(u) })).sort((a, b) => a.score - b.score);
+    // Prefer different floorplans for the top picks.
+    const picks = [], seen = new Set();
+    ranked.forEach(x => { if (picks.length < 3 && !seen.has(x.u.floorplan)) { picks.push(x.u.unit); seen.add(x.u.floorplan); } });
+    ranked.forEach(x => { if (picks.length < Math.min(3, ranked.length) && !picks.includes(x.u.unit)) picks.push(x.u.unit); });
+    return { ranked: ranked.slice(0, 10), picks, relaxed };
+}
+let PR = { f: {}, ranked: [], sel: [], relaxed: false };
+function prRender() {
+    const text = document.getElementById('prText').value;
+    const f = prospectParse(text);
+    PR.f = f;
+    const nameEl = document.getElementById('prName'), emailEl = document.getElementById('prEmail');
+    if (f.name && (!nameEl.value || nameEl.dataset.auto)) { nameEl.value = f.name; nameEl.dataset.auto = '1'; }
+    if (f.email && (!emailEl.value || emailEl.dataset.auto)) { emailEl.value = f.email; emailEl.dataset.auto = '1'; }
+    const keys = Object.keys(PR_FIELD_NAMES).filter(k => f[k]);
+    document.getElementById('prFields').innerHTML = keys.length ? keys.map(k => `<div class="pr-field"><span>${PR_FIELD_NAMES[k]}</span><b>${escapeHtml(String(f[k]).slice(0, 160))}</b></div>`).join('') : '';
+    const box = document.getElementById('prUnits');
+    if (!text.trim()) { box.innerHTML = '<div class="empty-note">Paste a lead email to see matching units.</div>'; PR.ranked = []; PR.sel = []; prDraftInfo(); return; }
+    if (!Object.keys(PRICING_SUMMARY || {}).length) { box.innerHTML = '<div class="empty-note">Upload today&rsquo;s pricing sheet (Tour › Daily pricing sheet) to match units.</div>'; PR.ranked = []; PR.sel = []; prDraftInfo(); return; }
+    const res = prospectMatches(f);
+    const sameLead = PR.lastText && PR.lastText === text;
+    PR.ranked = res.ranked; PR.relaxed = res.relaxed;
+    if (!sameLead) PR.sel = res.picks.slice();
+    PR.lastText = text;
+    const want = [f.bedsList ? f.bedsList.map(b => b === 0 ? 'Studio' : b + '-Bed').join(' or ') : '', f.budgetNum ? 'up to $' + f.budgetNum.toLocaleString('en-US') : '', f.moveIn ? 'move-in ' + f.moveIn : '', f.termNum ? f.termNum + '-month' : ''].filter(Boolean).join(' · ');
+    box.innerHTML = (want ? `<div class="pr-want">Looking for: <b>${escapeHtml(want)}</b>${res.relaxed ? ' <span class="conc-bad">— no available unit has that many beds; showing the closest matches</span>' : ''}</div>` : '')
+        + (res.ranked.length ? res.ranked.map(x => {
+            const u = x.u, p = PRICING_SUMMARY[u.unit], on = PR.sel.includes(u.unit);
+            const over = f.budgetNum && x.rate > f.budgetNum;
+            return `<label class="pr-unit${on ? ' on' : ''}"><input type="checkbox" data-pr-unit="${escapeAttr(u.unit)}"${on ? ' checked' : ''}>
+                <span class="pr-u-main"><b>Apt ${escapeHtml(u.unit)}</b> <span class="pr-u-fp">${escapeHtml(u.floorplan)}</span><span class="pr-u-sub">${escapeHtml(bedBathSqftLine(u))} · ${escapeHtml(u.bldg || '')}</span></span>
+                <span class="pr-u-side"><b class="${over ? 'pr-over' : ''}">${x.rate ? '$' + Math.round(x.rate).toLocaleString('en-US') : '—'}</b><span>${f.termNum && p.allTerms && p.allTerms[f.termNum] !== undefined ? f.termNum + ' mo' : 'best rate'} · ${escapeHtml(p.available || '')}</span></span></label>`;
+        }).join('') : '<div class="empty-note">No available units on today&rsquo;s sheet.</div>');
+    prDraftInfo();
+}
+function prDraftInfo() {
+    const fees = tourFeesDoc();
+    const n = PR.sel.length;
+    document.getElementById('prDraftInfo').innerHTML = `<div>Subject: <b>REVE Boulder Inquiry</b></div>
+        <div>To: <b>${escapeHtml(document.getElementById('prEmail').value || '(add an email)')}</b></div>
+        <div>Attachments: <b>${n} pamphlet${n === 1 ? '' : 's'}</b>${PR.sel.length ? ' (' + PR.sel.map(u => 'Apt ' + u).join(', ') + ')' : ''} + ${fees ? '<b>' + escapeHtml(fees.d.title || fees.d.filename) + '</b>' : '<span class="conc-bad">no fee sheet found in Documents</span>'}</div>
+        <div class="muted-line" style="margin-top:4px;">Edit the wording in Property › Documents &rsaquo; Email Templates (“Inquiry reply (Prospects)”).</div>`;
+    const btn = document.getElementById('prDraftBtn');
+    btn.disabled = !n;
+}
+// Pamphlets show the lead's lease term (and its nearest terms) in the slots.
+async function prPamphlet(unit, term) {
+    const p = PRICING_SUMMARY[unit];
+    const had = Object.prototype.hasOwnProperty.call(SESSION_DRAFTS, unit), prev = SESSION_DRAFTS[unit];
+    if (unit !== currentUnit && term && p && p.allTerms && p.allTerms[term] !== undefined) {
+        const d = loadDraft(unit), bestN = parseTermNum(d.bestTerm);
+        const list = (term === bestN ? [] : [term]).concat(termNearest(term, term === bestN ? 4 : 3, p.allTerms, bestN));
+        d.otherTerms = list.slice(0, TERM_SLOTS).map(n => ({ price: `$${Math.round(p.allTerms[n])}`, term: `${n}-Month Lease` }));
+        d.edited = Object.assign({}, d.edited, { otherTerms: true });
+        SESSION_DRAFTS[unit] = d;
+    }
+    try { return await buildFlyerPdf([unit], false); }
+    finally { if (had) SESSION_DRAFTS[unit] = prev; else delete SESSION_DRAFTS[unit]; }
+}
+(function prWire() {
+    const text = document.getElementById('prText');
+    let t = null;
+    text.addEventListener('input', () => { clearTimeout(t); t = setTimeout(prRender, 250); });
+    ['prName', 'prEmail'].forEach(id => document.getElementById(id).addEventListener('input', e => { delete e.target.dataset.auto; prDraftInfo(); }));
+    document.getElementById('prUnits').addEventListener('change', e => {
+        const cb = e.target.closest('[data-pr-unit]');
+        if (!cb) return;
+        const u = cb.getAttribute('data-pr-unit');
+        if (cb.checked) { if (PR.sel.length >= 5) { cb.checked = false; return; } PR.sel.push(u); } else PR.sel = PR.sel.filter(x => x !== u);
+        cb.closest('.pr-unit').classList.toggle('on', cb.checked);
+        prDraftInfo();
+    });
+    document.getElementById('prClear').addEventListener('click', () => {
+        text.value = ''; ['prName', 'prEmail'].forEach(id => { const el = document.getElementById(id); el.value = ''; delete el.dataset.auto; });
+        PR = { f: {}, ranked: [], sel: [], relaxed: false };
+        document.getElementById('prStatus').textContent = '';
+        prRender();
+    });
+    document.getElementById('prDraftBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('prDraftBtn'), status = document.getElementById('prStatus');
+        const units = PR.sel.slice();
+        if (!units.length) return;
+        const emails = document.getElementById('prEmail').value.split(/[,;\s]+/).filter(x => /@/.test(x));
+        const label = btn.textContent;
+        btn.disabled = true; status.textContent = '';
+        try {
+            const files = [];
+            for (let i = 0; i < units.length; i++) {
+                btn.textContent = `Building pamphlet ${i + 1} of ${units.length}…`;
+                const pdf = await prPamphlet(units[i], PR.f.termNum);
+                files.push({ name: tourPdfName(units[i]), blob: pdf.output('blob') });
+            }
+            btn.textContent = 'Creating email draft…';
+            const tpl = Object.assign({}, ET_BUILTIN.find(b => b.id === 'inquiry'), etFor('prospect') || {});
+            const fees = tourFeesDoc();
+            const atts = fees ? [{ ref: `doc:${fees.sec}|${fees.d.key}`, title: fees.d.title || fees.d.filename }] : [];
+            tpl.attachments = atts.concat((tpl.attachments || []).filter(a => !atts.some(x => x.ref === a.ref)));
+            const name = document.getElementById('prName').value.trim().split(/\s+/)[0] || '';
+            await etOpenDraft(emails, tpl, { name, apartments: tourApartmentsPhrase(units) }, files);
+            status.textContent = 'Email draft downloaded — open it to review and send.';
+        } catch (err) {
+            console.error(err);
+            status.textContent = 'Couldn’t build the email draft. Please try again.';
+        } finally { btn.disabled = false; btn.textContent = label; prDraftInfo(); }
+    });
+})();
 
 // iPhone/iPad: Safari zooms in on a text box while typing and stays zoomed.
 // When the typing is done (focus leaves the text boxes), snap back to the
