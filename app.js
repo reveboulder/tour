@@ -1377,7 +1377,7 @@ function seedLockerRows() {
     return rows;
 }
 function persistLockersLocal() { try { localStorage.setItem(LOCKERS_KEY, JSON.stringify(LOCKER_ROWS)); } catch (e) {} }
-function renderLockersIfIdle() { if (waitlistSubTab === 'lockers' && !rowBeingEdited('lockersList')) renderLockers(); }
+function renderLockersIfIdle() { const p = document.getElementById('tab-lockers'); if (p && p.classList.contains('active') && !rowBeingEdited('lockersList')) renderLockers(); }
 const pushLockersDirty = makeRowPusher({
     backendKey: LOCKERS_BACKEND_KEY, dirty: LOCKER_DIRTY, rows: () => LOCKER_ROWS,
     persist: () => persistLockersLocal(), render: renderLockersIfIdle,
@@ -2088,16 +2088,19 @@ document.getElementById('flyerMount').addEventListener('click', e => {
     if (e.target.closest('[data-ts-go]')) tourSetupApply();
 });
 
+// Icon buttons shared by the Tour left menu and the bar above each pamphlet.
+const IBTN_ICONS = {"reset": "<path d=\"M4 12a8 8 0 1 0 2.4-5.7\"/><path d=\"M4 4.5v4h4\"/>", "pdf": "<path d=\"M12 3.5v11\"/><path d=\"M7.5 10.5 12 15l4.5-4.5\"/><path d=\"M4.5 16.5v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5\"/>", "print": "<path d=\"M7 8.5V3.5h10v5\"/><rect x=\"3.5\" y=\"8.5\" width=\"17\" height=\"8\" rx=\"1.6\"/><rect x=\"7\" y=\"13.5\" width=\"10\" height=\"7\" rx=\".8\"/><path d=\"M16.8 11.3h.01\"/>", "terms": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"1.6\"/><path d=\"M3.5 9.5h17M8 3v4M16 3v4M7.5 13h3M13.5 13h3M7.5 16.5h3\"/>"};
+function ibtnIcon(k) { return `<svg class="ibtn-ic" viewBox="0 0 24 24" aria-hidden="true">${IBTN_ICONS[k]}</svg>`; }
 function pamBarHtml(unit, d, i, n) {
     const multi = n > 1, isCur = unit === currentUnit;
     return `<div class="pam-bar${isCur ? ' current' : ''}" data-pam="${escapeAttr(unit)}"${multi ? ' draggable="true"' : ''}>
         ${multi ? `<span class="pam-drag" title="Drag to reorder" aria-hidden="true">☰</span>
         <button type="button" class="pam-btn pam-move" data-pam-move="-1" title="Move left" aria-label="Move Apt ${escapeAttr(unit)} left"${i === 0 ? ' disabled' : ''}>◀</button>
         <button type="button" class="pam-btn pam-move" data-pam-move="1" title="Move right" aria-label="Move Apt ${escapeAttr(unit)} right"${i === n - 1 ? ' disabled' : ''}>▶</button>` : ''}
-        <button type="button" class="pam-unit" data-pam-edit title="${isCur ? 'Editing this unit' : 'Edit this unit'}"><span class="pam-apt">Apt ${escapeHtml(unit)}</span>${byUnit[unit] ? `<span class="pam-meta">${escapeHtml(byUnit[unit].floorplan)} &middot; ${escapeHtml(byUnit[unit].bedBath || '')} &middot; ${escapeHtml(String(byUnit[unit].sqft || ''))} sf</span>` : ''}${isCur ? '<span class="pam-editing">Editing</span>' : ''}</button>
+        <button type="button" class="pam-unit" data-pam-edit title="${isCur ? 'Editing this unit' : 'Edit this unit'}"><span class="pam-apt">Apt ${escapeHtml(unit)}${isCur ? '<span class="pam-editing">Editing</span>' : ''}</span>${byUnit[unit] ? `<span class="pam-meta">${escapeHtml(byUnit[unit].floorplan)} &middot; ${escapeHtml(byUnit[unit].bedBath || '')} &middot; ${escapeHtml(String(byUnit[unit].sqft || ''))} sf</span>` : ''}</button>
         <span class="pam-actions"><label class="pam-switch" title="Show the concession calculator on this pamphlet"><input type="checkbox" data-pam-conc${d.concessionEnabled ? ' checked' : ''}><span class="pam-switch-track" aria-hidden="true"></span>Concession</label>
-        <button type="button" class="pam-btn" data-pam-terms title="Choose this unit's lease terms (all 3–15 month rates)">Lease terms</button>
-        <span class="pam-out"><button type="button" class="pam-btn" data-pam-pdf="0" title="Download this unit's pamphlet">⤓ PDF</button><button type="button" class="pam-btn" data-pam-pdf="1" title="Download this unit's printable pamphlet">⤓ Printable</button></span></span>
+        <button type="button" class="ibtn sm" data-pam-terms title="Choose this unit's lease terms (all 3–15 month rates)">${ibtnIcon('terms')}<span class="ibtn-lbl">Lease terms</span></button>
+        <span class="pam-out"><button type="button" class="ibtn sm primary" data-pam-pdf="0" title="Download this unit's pamphlet">${ibtnIcon('pdf')}<span class="ibtn-lbl">PDF</span></button><button type="button" class="ibtn sm" data-pam-pdf="1" title="Download this unit's printable pamphlet">${ibtnIcon('print')}<span class="ibtn-lbl">Printable</span></button></span></span>
     </div>`;
 }
 function renderPreview() {
@@ -2155,10 +2158,10 @@ function pamMakeCurrent(unit) {
         const pdfBtn = e.target.closest('[data-pam-pdf]');
         if (pdfBtn) {
             const printable = pdfBtn.getAttribute('data-pam-pdf') === '1';
-            const label = pdfBtn.textContent; pdfBtn.disabled = true; pdfBtn.textContent = 'Generating…';
+            const lblEl = pdfBtn.querySelector('.ibtn-lbl') || pdfBtn, label = lblEl.textContent; pdfBtn.disabled = true; lblEl.textContent = '…';
             try { const pdf = await buildFlyerPdf([unit], printable); pdf.save(`apt-${unit}-pamphlet${printable ? '-printable' : ''}.pdf`); }
             catch (err) { alert('Could not generate the PDF. Try again.'); }
-            finally { pdfBtn.disabled = false; pdfBtn.textContent = label; }
+            finally { pdfBtn.disabled = false; lblEl.textContent = label; }
         }
     });
     mount.addEventListener('change', e => {
@@ -2305,9 +2308,10 @@ async function exportPdf(printable) {
     if (!selectedUnits.length) return;
     const btnId = printable ? 'exportPrintablePdfBtn' : 'exportPdfBtn';
     const btn = document.getElementById(btnId);
-    const originalLabel = btn.textContent;
+    const lbl = btn.querySelector('.ibtn-lbl') || btn;
+    const originalLabel = lbl.textContent;
     btn.disabled = true;
-    btn.textContent = 'Generating…';
+    lbl.textContent = '…';
     try {
         // In a tour (Today's Tours), each unit is its own pamphlet.
         const groups = TOUR_ACTIVE ? selectedUnits.map(u => [u]) : [selectedUnits.slice()];
@@ -2320,7 +2324,7 @@ async function exportPdf(printable) {
         alert('Could not generate the PDF. Try again, or use the Print button instead.');
     } finally {
         btn.disabled = false;
-        btn.textContent = originalLabel;
+        lbl.textContent = originalLabel;
     }
 }
 
@@ -2431,7 +2435,7 @@ function renderTourBar() {
         document.getElementById('ttComplete').disabled = !n;
     }
     document.getElementById('tab-tour').classList.toggle('touring', !!t);
-    document.getElementById('exportPdfBtn').textContent = t && selectedUnits.length > 1 ? 'Download PDFs (one per unit)' : 'Download PDF';
+    { const b = document.getElementById('exportPdfBtn'), many = t && selectedUnits.length > 1; b.querySelector('.ibtn-lbl').textContent = many ? 'PDFs' : 'PDF'; b.title = many ? 'Download PDFs (one per unit)' : 'Download PDF'; }
     renderUnitTabs();
 }
 // A completed tour is one show in MMR › Weekly Traffic Detail, written
@@ -2695,7 +2699,7 @@ document.getElementById('resetBtn').addEventListener('click', () => {
 // Which first-row section each page belongs to (pages without a button
 // of their own, like Concession, light up their section's parent page).
 const NAV_GROUP_OF = { home: 'home', prospects: 'leasing', tour: 'leasing', availability: 'leasing', expiring: 'leasing', waitlist: 'leasing', concession: 'leasing',
-    turns: 'turns', residents: 'residents', wl: 'residents', lease: 'residents', renewals: 'residents',
+    turns: 'turns', residents: 'residents', wl: 'residents', lease: 'residents', renewals: 'residents', lockers: 'residents',
     media: 'property', documents: 'property', info: 'property', games: 'property',
     howto: 'help', admin: 'admin', settings: 'admin' };
 const NAV_PARENT_TAB = { concession: 'tour' };
@@ -2760,6 +2764,7 @@ function switchTab(name) {
     if (name === 'wl') wlEnsureFormVisible();
     if (name === 'lease' && typeof lsOnShow === 'function') lsOnShow();
     if (name === 'renewals') requestAnimationFrame(renewalNotesFitAll);
+    if (name === 'lockers' && typeof renderLockers === 'function') renderLockers();
     // Any signed-in agent opens Admin without the Admin password.
     if (name === 'admin' && !adminUnlocked) { if (agentSignedIn()) adminShowContent(); else adminAuthLoad(); }
     if (name === 'media' && typeof renderSitemap === 'function') renderSitemap();
@@ -3000,30 +3005,20 @@ function sameDay(a, b) {
 }
 
 /* ============================================================
-   Market Rent Schedule (Settings) + Carpet Measurements.
+   Market Rent Schedule (Settings).
    - The uploaded Yardi Market Rent Schedule is parsed into one row per
      unit type (code like RV-A1.1, the same code as Unit Info's Yardi
      field). The original file is kept (backend 'market-rent-file') so
      Download gives back the exact same file and formatting, with any
      Market Rent edits written into it and the totals updated.
-   - Carpet Measurements: entries (unit, measured?, quote). A unit type
-     counts as measured once any of its units has Measurements = True;
-     Turns > Carpet Measurements Needed lists the types still needed with
-     the units of each that are vacant now or upcoming.
-   Both are shared through the backend; var state because the Turns
-   render can run while the page is still loading.
+   Shared through the backend; var state because the Turns render can run
+   while the page is still loading.
    ============================================================ */
 var MRS_KEY = 'reve-market-rents', MRS_BACKEND_KEY = 'market-rent-schedule', MRS_FILE_BACKEND_KEY = 'market-rent-file';
-var CM_KEY = 'reve-carpet-measurements', CM_BACKEND_KEY = 'carpet-measurements';
 var MARKET_RENTS = null;      // { asOf, fileName, uploaded, rows:[...], total:{...}, edits:{code: rent} }
 var MRS_FILE_B64 = '';        // original upload (base64), for the format-keeping export
-var CARPET = { entries: {}, na: {} };
-var CM_DIRTY = false;
-var cmPrefillUnit = '';
 try { MARKET_RENTS = JSON.parse(localStorage.getItem(MRS_KEY) || 'null'); } catch (e) { MARKET_RENTS = null; }
 try { MRS_FILE_B64 = localStorage.getItem(MRS_KEY + '-file') || ''; } catch (e) { MRS_FILE_B64 = ''; }
-try { const c = JSON.parse(localStorage.getItem(CM_KEY) || 'null'); if (c && c.entries) CARPET = { entries: c.entries || {}, na: c.na || {} }; } catch (e) {}
-try { CM_DIRTY = localStorage.getItem(CM_KEY + '-dirty') === '1'; } catch (e) {}
 
 function mrsMoney(n) { return isFinite(n) ? '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''; }
 function mrsNum(v) { const n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return isNaN(n) ? 0 : n; }
@@ -3072,7 +3067,7 @@ async function pullMarketRentsFromBackend() {
             const f = await backendPull(MRS_FILE_BACKEND_KEY);
             if (typeof f === 'string' && f) { MRS_FILE_B64 = f; try { localStorage.setItem(MRS_KEY + '-file', f); } catch (e) {} }
         }
-        renderMarketRents(); renderCarpet(); renderCarpetNeeded();
+        renderMarketRents();
     }
 }
 function renderMarketRents() {
@@ -3155,144 +3150,7 @@ async function mrsExport() {
     XLSX.writeFile(wb, name);
 }
 
-/* ---- Carpet Measurements ---- */
-function cmUnitCode(unit) { const u = byUnit[String(unit || '').trim()]; return u ? String(u.yardi || '').trim() : ''; }
-function cmTypeLabel(code) {
-    const r = MARKET_RENTS && MARKET_RENTS.rows.find(x => x.code === code);
-    if (r) return r.label;
-    const u = (typeof UNITS !== 'undefined' ? UNITS : []).find(x => x.yardi === code);
-    return u ? `${u.bedBath ? u.bedBath.replace(/\s/g, '') + ' ' : ''}${u.floorplan} (${code})` : code;
-}
-// Every unit type: from the schedule if uploaded, else from Unit Info.
-function cmTypeList() {
-    const byCode = mrsUnitsByCode();
-    const codes = MARKET_RENTS ? MARKET_RENTS.rows.map(r => r.code) : Object.keys(byCode).filter(c => c !== '(no type)').sort();
-    return codes.map(code => ({ code, label: cmTypeLabel(code), units: byCode[code] || [], count: MARKET_RENTS ? (MARKET_RENTS.rows.find(r => r.code === code) || {}).units : (byCode[code] || []).length }));
-}
-function cmLiveEntries() { return Object.entries(CARPET.entries).filter(([, e]) => !e._del).map(([id, e]) => Object.assign({ id }, e)); }
-function cmMeasuredBy(code) { return cmLiveEntries().filter(e => e.meas && e.unit && cmUnitCode(e.unit) === code); }
-function cmIsNa(code) { return !!(CARPET.na[code] && CARPET.na[code].v); }
-function cmSave() {
-    CM_DIRTY = true;
-    try { localStorage.setItem(CM_KEY, JSON.stringify(CARPET)); localStorage.setItem(CM_KEY + '-dirty', '1'); } catch (e) {}
-    cmPushDebounced();
-}
-function cmMerge(a, b) {
-    // Newest edit wins per entry and per N/A flag.
-    const out = { entries: Object.assign({}, a.entries || {}), na: Object.assign({}, a.na || {}) };
-    Object.entries((b && b.entries) || {}).forEach(([id, e]) => { if (!out.entries[id] || (e._ts || 0) >= (out.entries[id]._ts || 0)) out.entries[id] = e; });
-    Object.entries((b && b.na) || {}).forEach(([c, e]) => { if (!out.na[c] || (e._ts || 0) >= (out.na[c]._ts || 0)) out.na[c] = e; });
-    return out;
-}
-let cmPushing = false;
-async function cmPush() {
-    if (!BACKEND_URL || APP_MODE === 'test' || cmPushing) return;
-    cmPushing = true;
-    try {
-        const remote = await backendPullChecked(CM_BACKEND_KEY);
-        if (remote === undefined) { setTimeout(cmPush, 15000); return; }
-        CARPET = cmMerge(remote && typeof remote === 'object' ? remote : {}, CARPET);
-        const ok = await backendPush(CM_BACKEND_KEY, CARPET);
-        if (ok) { CM_DIRTY = false; try { localStorage.setItem(CM_KEY + '-dirty', ''); } catch (e) {} }
-        else setTimeout(cmPush, 15000);
-        try { localStorage.setItem(CM_KEY, JSON.stringify(CARPET)); } catch (e) {}
-    } finally { cmPushing = false; }
-}
-const cmPushDebounced = debounce(cmPush, 900);
-async function pullCarpetFromBackend() {
-    if (!BACKEND_URL || APP_MODE === 'test') return;
-    if (CM_DIRTY) { cmPush(); return; }
-    const r = await backendPull(CM_BACKEND_KEY);
-    if (!r || typeof r !== 'object' || CM_DIRTY) return;
-    const merged = cmMerge(CARPET, r);
-    if (JSON.stringify(merged) === JSON.stringify(CARPET)) return;
-    CARPET = merged;
-    try { localStorage.setItem(CM_KEY, JSON.stringify(CARPET)); } catch (e) {}
-    const body = document.getElementById('cmBody');
-    if (!(body && body.contains(document.activeElement))) renderCarpet();
-    renderCarpetNeeded();
-}
-function renderCarpet() {
-    const tb = document.getElementById('cmEntries');
-    if (!tb) return;
-    const list = cmLiveEntries().sort((a, b) => (b.created || 0) - (a.created || 0));
-    tb.innerHTML = list.length ? list.map(e => {
-        const code = cmUnitCode(e.unit);
-        const type = e.unit ? (code ? cmTypeLabel(code) : '<span class="mrs-warn">Unit not found</span>') : '';
-        return `<tr data-cm-id="${escapeAttr(e.id)}"><td><input type="text" class="cm-unit" data-f="unit" value="${escapeAttr(e.unit || '')}" placeholder="Unit #" list="cmUnitList" inputmode="numeric"></td>`
-            + `<td class="cm-type">${code ? escapeHtml(type) : type}</td>`
-            + `<td><label style="display:inline-flex;gap:5px;align-items:center;"><input type="checkbox" data-f="meas"${e.meas ? ' checked' : ''}> ${e.meas ? 'True' : 'False'}</label></td>`
-            + `<td><input type="text" data-f="quote" value="${escapeAttr(e.quote || '')}" placeholder="$0.00" inputmode="decimal"></td>`
-            + `<td>${e.created ? escapeHtml(new Date(e.created).toLocaleDateString('en-US')) : ''}</td>`
-            + `<td><button type="button" class="cm-x" data-cm-del title="Delete entry">✕</button></td></tr>`;
-    }).join('') : '<tr><td colspan="6" class="empty-note">No entries yet.</td></tr>';
-    if (!document.getElementById('cmUnitList')) {
-        const dl = document.createElement('datalist'); dl.id = 'cmUnitList';
-        dl.innerHTML = (typeof UNITS !== 'undefined' ? UNITS : []).map(u => `<option value="${escapeAttr(u.unit)}">`).join('');
-        document.body.appendChild(dl);
-    }
-    const types = cmTypeList();
-    const done = types.filter(t => cmMeasuredBy(t.code).length).length, na = types.filter(t => cmIsNa(t.code)).length;
-    const hint = document.getElementById('cmHint');
-    if (hint) hint.textContent = `${done} of ${types.length - na} unit types measured`;
-    document.getElementById('cmTypesTitle').textContent = `Unit types — ${done} of ${types.length - na} measured${na ? ` · ${na} N/A` : ''}`;
-    document.getElementById('cmTypes').innerHTML = types.map(t => {
-        const by = cmMeasuredBy(t.code), isNa = cmIsNa(t.code);
-        const status = isNa ? '<span class="cm-na">N/A — no carpet</span>'
-            : by.length ? `<span class="cm-ok">✓ Measured</span> — ${by.map(e => escapeHtml(e.unit) + (e.quote ? ' (' + escapeHtml(e.quote) + ')' : '')).join(', ')}`
-            : '<span class="cm-need">Needed</span>';
-        return `<tr><td>${escapeHtml(t.label)}</td><td>${t.count || t.units.length}</td><td>${status}</td><td><input type="checkbox" data-cm-na="${escapeAttr(t.code)}"${isNa ? ' checked' : ''} title="No carpet in this unit type"></td></tr>`;
-    }).join('');
-}
-function cmAddEntry(unit) {
-    const id = 'cm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
-    CARPET.entries[id] = { unit: unit || '', meas: false, quote: '', created: Date.now(), _ts: Date.now() };
-    cmSave();
-    renderCarpet(); renderCarpetNeeded();
-    const row = document.querySelector(`#cmEntries tr[data-cm-id="${id}"]`);
-    if (row) {
-        row.classList.add('cm-flash'); setTimeout(() => row.classList.remove('cm-flash'), 2500);
-        const f = unit ? row.querySelector('[data-f="meas"]') : row.querySelector('[data-f="unit"]');
-        if (f) f.focus();
-    }
-}
-function cmOpenSettings(unit) {
-    switchTab('settings');
-    const body = document.getElementById('cmBody');
-    if (body.style.display === 'none') document.getElementById('cmToggle').click();
-    cmAddEntry(unit);
-    document.getElementById('cmCard').scrollIntoView({ block: 'start', behavior: 'smooth' });
-}
-// Turns card: types still needed, with their units vacant now / upcoming.
-function renderCarpetNeeded() {
-    const list = document.getElementById('cmnList');
-    if (!list) return;
-    const ps = typeof PRICING_SUMMARY !== 'undefined' ? PRICING_SUMMARY : {};
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const needed = cmTypeList().filter(t => !cmIsNa(t.code) && !cmMeasuredBy(t.code).length);
-    const withUnits = [], without = [];
-    needed.forEach(t => {
-        const avail = t.units.filter(u => ps[u]).map(u => {
-            const k = ps[u].availableSortKey;
-            const key = k !== undefined && isFinite(k) ? k : null;
-            return { unit: u, key, now: key === null || key <= today.getTime() };
-        }).sort((a, b) => (b.now - a.now) || ((a.key || 0) - (b.key || 0)) || a.unit.localeCompare(b.unit));
-        (avail.length ? withUnits : without).push({ t, avail });
-    });
-    const nowCount = withUnits.filter(x => x.avail.some(a => a.now)).length;
-    document.getElementById('cmnCount').textContent = needed.length ? `${Object.keys(ps).length ? nowCount + ' now · ' : ''}${needed.length} type${needed.length === 1 ? '' : 's'}` : '';
-    if (!needed.length) { list.innerHTML = '<div class="vtn-legend" style="padding:4px;">Every unit type has carpet measurements.</div>'; return; }
-    const btn = a => {
-        const d = !a.now && a.key !== null ? new Date(a.key) : null;
-        const tip = `Apt ${a.unit}${a.now ? ' — vacant now' : d ? ' — available ' + d.toLocaleDateString('en-US') : ''}. Click to add its carpet measurement entry.`;
-        return `<button type="button" class="vtn-unit ${a.now ? 'now' : ''}" data-cmn-unit="${escapeAttr(a.unit)}" title="${escapeAttr(tip)}">${escapeHtml(a.unit)}${d ? `<small>${d.getMonth() + 1}/${d.getDate()}</small>` : ''}</button>`;
-    };
-    withUnits.sort((a, b) => (b.avail[0].now - a.avail[0].now) || ((a.avail[0].key || 0) - (b.avail[0].key || 0)));
-    list.innerHTML = withUnits.map(x => `<div class="cmn-type">${escapeHtml(x.t.label)}<small>${x.t.count || x.t.units.length} unit${(x.t.count || x.t.units.length) === 1 ? '' : 's'}</small></div><div class="vtn-units">${x.avail.map(btn).join('')}</div>`).join('')
-        + (without.length ? `<div class="cmn-none" title="${escapeAttr(without.map(x => x.t.label).join('\n'))}"><b>No vacancy yet (${without.length}):</b> ${escapeHtml(without.map(x => x.t.code).join(', '))}</div>` : '')
-        + (Object.keys(ps).length ? '' : '<div class="vtn-legend" style="padding:6px 4px 0;">Upload today’s pricing sheet (Tour tab) to see which units are vacant.</div>');
-}
-(function carpetWire() {
+(function marketRentWire() {
     const tog = (btnId, bodyId, fn) => document.getElementById(btnId).addEventListener('click', () => {
         const body = document.getElementById(bodyId), hidden = body.style.display === 'none';
         body.style.display = hidden ? '' : 'none';
@@ -3302,7 +3160,6 @@ function renderCarpetNeeded() {
         if (hidden) fn();
     });
     tog('mrsToggle', 'mrsBody', renderMarketRents);
-    tog('cmToggle', 'cmBody', renderCarpet);
     document.getElementById('mrsInput').addEventListener('change', async e => {
         const f = e.target.files[0];
         e.target.value = '';
@@ -3317,7 +3174,7 @@ function renderCarpetNeeded() {
             MRS_FILE_B64 = btoa(bin);
             MARKET_RENTS = parsed;
             mrsSave(true);
-            renderMarketRents(); renderCarpet(); renderCarpetNeeded();
+            renderMarketRents();
         } catch (err) {
             console.error(err);
             appDialog({ title: 'Upload failed', text: 'That file couldn’t be read. Try exporting the Market Rent Schedule again as .xlsx.', ok: 'OK' });
@@ -3347,57 +3204,66 @@ function renderCarpetNeeded() {
         if (!inp.value.trim() || v === r.rent) delete MARKET_RENTS.edits[code]; else MARKET_RENTS.edits[code] = v;
         mrsSave(false); renderMarketRents();
     });
-    document.getElementById('cmAddBtn').addEventListener('click', () => cmAddEntry(''));
-    const tb = document.getElementById('cmEntries');
-    const edit = e => {
-        const tr = e.target.closest('tr[data-cm-id]'), f = e.target.getAttribute('data-f');
-        if (!tr || !f) return;
-        const ent = CARPET.entries[tr.getAttribute('data-cm-id')];
-        if (!ent) return;
-        ent[f] = f === 'meas' ? e.target.checked : e.target.value.trim();
-        ent._ts = Date.now();
-        cmSave();
-        return { tr, f };
-    };
-    tb.addEventListener('input', e => {
-        const r = edit(e);
-        if (r && r.f === 'unit') {   // autofill the unit type as it's typed
-            const code = cmUnitCode(e.target.value);
-            r.tr.querySelector('.cm-type').innerHTML = !e.target.value.trim() ? '' : code ? escapeHtml(cmTypeLabel(code)) : '<span class="mrs-warn">Unit not found</span>';
-        }
-    });
-    tb.addEventListener('change', e => {
-        const r = edit(e);
-        if (r && r.f === 'quote' && e.target.value.trim() && !/^\$/.test(e.target.value.trim())) {
-            const n = mrsNum(e.target.value);
-            if (n) { e.target.value = '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); edit(e); }
-        }
-        if (r && r.f !== 'quote') { renderCarpet(); renderCarpetNeeded(); }
-        else if (r) renderCarpet();
-    });
-    tb.addEventListener('click', async e => {
-        const b = e.target.closest('[data-cm-del]');
-        if (!b) return;
-        const id = b.closest('tr').getAttribute('data-cm-id'), ent = CARPET.entries[id];
-        if (ent.unit || ent.quote || ent.meas) {
-            const ok = await appDialog({ title: 'Delete this entry?', text: `Unit ${ent.unit || '(blank)'}${ent.quote ? ' · quote ' + ent.quote : ''}`, ok: 'Delete' });
-            if (!ok) return;
-        }
-        ent._del = true; ent._ts = Date.now();
-        cmSave(); renderCarpet(); renderCarpetNeeded();
-    });
-    document.getElementById('cmTypes').addEventListener('change', e => {
-        const c = e.target.getAttribute('data-cm-na');
-        if (!c) return;
-        CARPET.na[c] = { v: e.target.checked, _ts: Date.now() };
-        cmSave(); renderCarpet(); renderCarpetNeeded();
-    });
-    document.getElementById('cmnList').addEventListener('click', e => {
-        const b = e.target.closest('[data-cmn-unit]');
-        if (b) cmOpenSettings(b.getAttribute('data-cmn-unit'));
-    });
-    setTimeout(() => { renderMarketRents(); renderCarpet(); renderCarpetNeeded(); pullMarketRentsFromBackend(); pullCarpetFromBackend(); }, 0);
+    setTimeout(() => { renderMarketRents(); pullMarketRentsFromBackend(); }, 0);
 })();
+
+/* Turns › Measurements Needed: every floorplan + sq ft (e.g. A3-767) with no
+   floorplan tagged "measurements" in Documents › Floorplans (the same list as
+   Admin › Blueprints › Measurements still needed), with the units of each that
+   are vacant now or upcoming, so one can be measured during its turn. It
+   clears itself as measured floorplans are uploaded. */
+let measnLoadAt = 0, measnRetry = null;
+function renderMeasNeeded() {
+    const list = document.getElementById('measnList');
+    if (!list) return;
+    if (typeof FP_FILES === 'undefined' || !FP_FILES) {
+        const failed = typeof fpLoadState !== 'undefined' && fpLoadState === 'error';
+        document.getElementById('measnCount').textContent = '';
+        list.innerHTML = `<div class="vtn-legend" style="padding:4px;">${failed ? 'Couldn’t load the floorplan list (Documents › Floorplans). It tries again shortly.' : 'Loading floorplans…'}</div>`;
+        // Load (at most once a minute after a failure); re-check while a load is running.
+        if (typeof fpLoadList === 'function' && fpLoadState !== 'loading' && Date.now() - measnLoadAt > (failed ? 60000 : 0)) {
+            measnLoadAt = Date.now();
+            fpLoadList(false).catch(() => {}).then(() => renderMeasNeeded());
+        } else if (fpLoadState === 'loading' && !measnRetry) {
+            measnRetry = setTimeout(() => { measnRetry = null; renderMeasNeeded(); }, 1500);
+        }
+        return;
+    }
+    const { need } = bpNeededMeasurements();
+    const ps = typeof PRICING_SUMMARY !== 'undefined' ? PRICING_SUMMARY : {};
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const withUnits = [], without = [];
+    need.forEach(g => {
+        const avail = g.units.filter(u => ps[u]).map(u => {
+            const k = ps[u].availableSortKey;
+            const key = k !== undefined && isFinite(k) ? k : null;
+            return { unit: u, key, now: key === null || key <= today.getTime() };
+        }).sort((a, b) => (b.now - a.now) || ((a.key || 0) - (b.key || 0)) || a.unit.localeCompare(b.unit));
+        (avail.length ? withUnits : without).push({ g, avail });
+    });
+    const nowCount = withUnits.filter(x => x.avail.some(a => a.now)).length;
+    document.getElementById('measnCount').textContent = need.length ? `${Object.keys(ps).length ? nowCount + ' now · ' : ''}${need.length} floorplan${need.length === 1 ? '' : 's'}` : '';
+    if (!need.length) { list.innerHTML = '<div class="vtn-legend" style="padding:4px;">Every floorplan has a measurements file.</div>'; return; }
+    const btn = a => {
+        const d = !a.now && a.key !== null ? new Date(a.key) : null;
+        const tip = `Apt ${a.unit}${a.now ? ' — vacant now' : d ? ' — available ' + d.toLocaleDateString('en-US') : ''}. Measure it, then upload its floorplan to Documents › Floorplans with “measurements” in the name. Click to open Admin › Blueprints.`;
+        return `<button type="button" class="vtn-unit ${a.now ? 'now' : ''}" data-measn-unit="${escapeAttr(a.unit)}" title="${escapeAttr(tip)}">${escapeHtml(a.unit)}${d ? `<small>${d.getMonth() + 1}/${d.getDate()}</small>` : ''}</button>`;
+    };
+    withUnits.sort((a, b) => (b.avail[0].now - a.avail[0].now) || ((a.avail[0].key || 0) - (b.avail[0].key || 0)));
+    list.innerHTML = withUnits.map(x => `<div class="cmn-type">${escapeHtml(x.g.key)}<small>${x.g.units.length} unit${x.g.units.length === 1 ? '' : 's'}</small></div><div class="vtn-units">${x.avail.map(btn).join('')}</div>`).join('')
+        + (without.length ? `<div class="cmn-none" title="${escapeAttr(without.map(x => x.g.key + ': ' + x.g.units.join(', ')).join('\n'))}"><b>No vacancy yet (${without.length}):</b> ${escapeHtml(without.map(x => x.g.key).join(', '))}</div>` : '')
+        + (Object.keys(ps).length ? '' : '<div class="vtn-legend" style="padding:6px 4px 0;">Upload today’s pricing sheet (Tour tab) to see which units are vacant.</div>');
+}
+function measnOpenBlueprints() {
+    switchTab('admin');
+    setTimeout(() => {
+        const b = document.querySelector('#adminTopSubtabs [data-admin-subtab="blueprints"]');
+        if (b) b.click();
+        const d = document.getElementById('bpNeed');
+        if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    }, 60);
+}
+document.getElementById('measnList').addEventListener('click', e => { if (e.target.closest('[data-measn-unit]')) measnOpenBlueprints(); });
 
 /* Video Tours Needed: units whose video tour is of a different apartment
    (the video name doesn't mention the unit's own number) or have none.
@@ -3672,7 +3538,7 @@ document.getElementById('availTermExit').addEventListener('click', () => { avail
 
 function renderCalendar() {
     renderVideoToursNeeded();
-    try { renderCarpetNeeded(); } catch (e) {}
+    try { renderMeasNeeded(); } catch (e) {}
     const grid = document.getElementById('calGrid');
     const label = document.getElementById('calMonthLabel');
     const summaryEl = document.getElementById('calMonthSummary');
@@ -5090,24 +4956,17 @@ function newWaitlistRowId() {
 // them on merge, instead of random IDs creating a second, duplicate
 // copy of the whole list.
 function seedWaitlistRows() {
+    // Made-up examples (no real people), shown only on a device that isn't
+    // connected to the shared backend; dropped as soon as it connects.
     const seed = [
-        ['Madi Lillie', 'Ken Anderson', '1', '', '8/31/2026', 'Looking for a top floor one-bedroom unit; preferrably A5 or larger but would consider a smaller option if the view is right', 'Notified of 4420 on 7/2', false, false],
-        ['Justin Fox', 'Matthieu Gueblez', '2', '', '10/1/2026', '2-Bed for October. Will be monitoring in August for 60-day notice of Oct 2-Beds', '', false, false],
-        ['-', 'Jim Stanley', '2', '', '10/15/2026', '2-Bed top floor, MV, away from road noise', '', false, false],
-        ['Madi Lillie', 'Danielle Baldwin', '2', '', '10/15/2026', '2-bed; flexible move in date', 'followed up on 8/15 about 4334', false, false],
-        ['Madi Lillie', 'David Smith', '3', '', '10/17/2026', '3-bedroom or 2-bed with den space; flexible move in date', 'notified of 4420 on 8/29', true, false],
-        ['Justin Fox', 'Paul Beauchamp', '2', '', '12/31/2026', 'PH2, 1) Penthouse, 2) 2-Bed Townhome, 3) largest 2-Beds B8 or B9', 'Applied for Waitlist-PH2. #3414 may be available end of 2026. NOTIFY FIRST of 3414 availability', false, false],
-        ['Justin Fox', 'Jason Scheunemann', '2', '', '7/1/2027', '2-Bed / TH / PH - July 2027', '', false, false],
-        ['Madi Lillie', 'Ramin Parsey', '2', '', '8/1 - 9/30', 'Looking for 1500 sq ft or larger', '', false, false],
-        ['Madi Lillie', 'Matthew Murphy', '2', '', '', 'current resident looking to be in a larger corner unit on the 3rd or 4th floor (current unit is B5)', 'send information for 4420 on 4/22', false, false],
-        ['Justin Fox', 'Jaime Martinez', '2', '', '', '2-Bed Larger floor TRANSFER', 'notified about 4334 on 8/19', false, false],
-        ['Madi Lillie', 'Lisa Breternitz', '3', '', '2027 flexible', 'Looking for a larger penthouse layout', 'notified about 4420 on 9/3', false, false],
-        ['Madi Lillie', 'Holly Barton-Lopez', '1', '$3,500.00', '5/1/2027', 'A9 preference; really loved 4228 layout with the half bath', '', false, false],
-        ['David Brooke', 'Manfred Melcher', '1', '$3,000.00', '3/1/2027', 'A3 and A5 preference, prefers top floor', '', false, false]
+        ['Madi Lillie', 'Avery Example', '1', '', '8/31/2026', 'Top floor one-bedroom; A5 or larger, would consider smaller for a view', 'Notified of a top-floor A5 on 7/2', false, false],
+        ['Justin Fox', 'Jordan Sample', '2', '', '10/1/2026', '2-Bed for October; check 60-day notices in August', '', false, false],
+        ['Madi Lillie', 'Casey Placeholder', '2', '$3,200.00', '10/15/2026', '2-Bed, mountain view, away from road noise', '', false, false],
+        ['Justin Fox', 'Riley Demo', '3', '', '2027 flexible', '3-Bed or 2-Bed with den; penthouse a plus', '', false, false]
     ];
     const rows = {};
     seed.forEach((r, i) => {
-        const id = 'wl_seed_' + i;
+        const id = 'wl_example_' + i;
         rows[id] = { agent: r[0], prospect: r[1], beds: r[2], rent: r[3], moveIn: r[4], phone: '', email: '', details: r[5], followUp: r[6], cancel: r[7], leased: r[8] };
     });
     return rows;
@@ -5220,6 +5079,8 @@ async function pullWaitlistFromBackend() {
     if (!BACKEND_URL || APP_MODE === 'test') return;
     const remote = await backendPullChecked(WAITLIST_BACKEND_KEY);
     if (remote === undefined) return;   // failed pull: change nothing, push nothing
+    // Connected now: drop the made-up example rows an unconnected device shows.
+    Object.keys(WAITLIST_ROWS).forEach(id => { if (id.startsWith('wl_example_')) { delete WAITLIST_ROWS[id]; WAITLIST_DIRTY.delete(id); } });
     if (remote) {
         // Don't clobber a row someone's mid-edit on this screen right now,
         // or one that hasn't been pushed up yet — a row absent from the
@@ -5258,11 +5119,7 @@ function initWaitlist() {
                 } else if (remote === undefined) {
                     // Couldn't reach the backend: show nothing yet; the
                     // regular poll fills this in (never seed over real data).
-                } else {
-                    WAITLIST_ROWS = seedWaitlistRows();
-                    persistWaitlistLocal();
-                    backendPush(WAITLIST_BACKEND_KEY, WAITLIST_ROWS);
-                }
+                }   // empty shared list: start empty (examples are only for unconnected devices)
                 dedupeWaitlistRows();
                 renderWaitlist();
             });
@@ -5664,12 +5521,10 @@ function renderWaitlist() {
 
 function updateWaitlistViewVisibility() {
     const isStorage = waitlistSubTab === 'storage';
-    const isLockers = waitlistSubTab === 'lockers';
-    document.getElementById('waitlistProspectView').style.display = isStorage || isLockers ? 'none' : 'block';
+    const isLockers = false;   // Rented Lockers now lives at Residents › Lockers
+    document.getElementById('waitlistProspectView').style.display = isStorage ? 'none' : 'block';
     document.getElementById('waitlistStorageView').style.display = isStorage ? 'block' : 'none';
-    document.getElementById('waitlistLockersView').style.display = isLockers ? 'block' : 'none';
-    document.getElementById('lockersAddBtn').style.display = isLockers ? 'inline-block' : 'none';
-    document.getElementById('waitlistAddBtn').style.display = isStorage || isLockers ? 'none' : 'inline-block';
+    document.getElementById('waitlistAddBtn').style.display = isStorage ? 'none' : 'inline-block';
     document.getElementById('waitlistAddBtn').textContent = waitlistSubTab === 'transfers' ? '+ Add Transfer' : '+ Add Prospect';
     document.getElementById('storageAddBtn').style.display = isStorage ? 'inline-block' : 'none';
     document.getElementById('waitlistHeading').textContent = isLockers ? 'Rented Storage Lockers' : isStorage ? 'Storage Locker Waitlist' : 'Waitlist';
@@ -5678,11 +5533,12 @@ function updateWaitlistViewVisibility() {
 
 [...document.querySelectorAll('.wl-subtab[data-subtab]')].forEach(btn => {
     btn.addEventListener('click', () => {
+        // Rented Lockers moved to Residents › Lockers: this button goes there.
+        if (btn.getAttribute('data-subtab') === 'lockers') { switchTab('lockers'); return; }
         waitlistSubTab = btn.getAttribute('data-subtab');
         [...document.querySelectorAll('.wl-subtab[data-subtab]')].forEach(b => b.classList.toggle('active', b === btn));
         updateWaitlistViewVisibility();
         if (waitlistSubTab === 'storage') renderStorageList();
-        else if (waitlistSubTab === 'lockers') renderLockers();
         else renderWaitlist();
     });
 });
@@ -5694,6 +5550,12 @@ document.getElementById('wlFilterClearBtn').addEventListener('click', () => {
     renderWaitlist();
 });
 
+// Residents › Lockers › Waitlist: back to the storage locker waitlist (Leasing › Waitlist › Storage).
+document.getElementById('lockersWaitlistBtn').addEventListener('click', () => {
+    switchTab('waitlist');
+    const b = document.querySelector('.wl-subtab[data-subtab="storage"]');
+    if (b) b.click();
+});
 document.getElementById('waitlistAddBtn').addEventListener('click', async () => {
     const agent = await agentConfirm('waitlist entry');
     if (agent === null) return;
@@ -9749,6 +9611,8 @@ function createMMRLeaseTableController(opts) {
         if (!BACKEND_URL || APP_MODE === 'test') return;
         const remote = await backendPullChecked(opts.backendKey);
         if (remote === undefined) return;   // failed pull: change nothing, push nothing
+        // Connected now: drop the made-up example rows an unconnected device shows.
+        Object.keys(ROWS).forEach(id => { if (id.startsWith('example_')) { delete ROWS[id]; DIRTY.delete(id); } });
         if (remote) {
             let changed = false;
             Object.keys(remote).forEach(id => {
@@ -9960,12 +9824,8 @@ function createMMRLeaseTableController(opts) {
             if (BACKEND_URL) {
                 backendPullChecked(opts.backendKey).then(remote => {
                     if (remote === undefined) { render(); return; }   // unreachable: never seed over real data
-                    if (remote && Object.keys(remote).length) {
-                        ROWS = remote;
-                    } else {
-                        ROWS = opts.seedRows();
-                        backendPush(opts.backendKey, ROWS);
-                    }
+                    // Empty shared table: start empty (examples are only for unconnected devices).
+                    ROWS = remote && Object.keys(remote).length ? remote : {};
                     persistLocal();
                     render();
                 });
@@ -10077,40 +9937,30 @@ function mdyToIso(s) {
 }
 function newCommRowId(prefix) { return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7); }
 
-// The example rows Justin provided — only used to seed a genuinely
-// empty table, same rule as every other seeded dataset in this app.
-function seedCommMoveIns() {
-    const seed = [
-        ['1382', '3410', 'Lotte USA LLC', '09/05/2026', 'Move In', '2895.00', '500', '09/05/2026', '03/04/2027', '', '6', 'Justin Fox', '$150'],
-        ['1382', '1311', 'Shadi Tasdighi Kalat', '09/07/2026', 'Move In', '2762.00', '500', '09/07/2026', '09/06/2027', '', '12', 'Justin Fox', '$150'],
-        ['1382', '4224', 'Naomi Rabinowitz', '09/17/2026', 'Move In', '3868.00', '500', '09/17/2026', '11/16/2027', '', '14', 'Justin Fox', '$250']
-    ];
+// Made-up example rows (no real people), shown only on a device that isn't
+// connected to the shared backend; dropped as soon as it connects.
+function commExampleRows(prefix, seed, map) {
     const rows = {};
-    seed.forEach(r => {
-        rows[newCommRowId('cm')] = {
-            property: r[0], unit: r[1], resident: r[2], date: mdyToIso(r[3]), status: r[4],
-            rent: r[5], deposit: r[6], moveIn: mdyToIso(r[7]), leaseExpiration: mdyToIso(r[8]),
-            moveOut: r[9], leaseTerm: r[10], agent: r[11], bonus: r[12]
-        };
-    });
+    seed.forEach((r, i) => { rows['example_' + prefix + '_' + i] = map(r); });
     return rows;
 }
+function seedCommMoveIns() {
+    return commExampleRows('cm', [
+        ['1382', '3410', 'Example Company LLC', '09/05/2026', 'Move In', '2895.00', '500', '09/05/2026', '03/04/2027', '', '6', 'Justin Fox', '$150'],
+        ['1382', '1311', 'Avery Example', '09/07/2026', 'Move In', '2762.00', '500', '09/07/2026', '09/06/2027', '', '12', 'Justin Fox', '$150'],
+        ['1382', '4224', 'Jordan Sample', '09/17/2026', 'Move In', '3868.00', '500', '09/17/2026', '11/16/2027', '', '14', 'Justin Fox', '$250']
+    ], r => ({ property: r[0], unit: r[1], resident: r[2], date: mdyToIso(r[3]), status: r[4],
+        rent: r[5], deposit: r[6], moveIn: mdyToIso(r[7]), leaseExpiration: mdyToIso(r[8]),
+        moveOut: r[9], leaseTerm: r[10], agent: r[11], bonus: r[12] }));
+}
 function seedCommRenewals() {
-    const seed = [
-        ['1382', '1223', 'Luis Salinas', '09/17/2026', 'TRANSFER', '2345.00', '0', '09/17/2026', '09/16/2027', '', '12', '09/17/2026'],
-        ['1382', '4134', 'Erica Roush', '09/10/2026', 'Lease Renewal', '3381.00', '500', '05/05/2022', '11/03/2026', '', '18', '11/04/2026'],
-        ['1382', '3208', 'Emma Flynn', '09/10/2026', 'Lease Renewal', '2777.00', '500', '10/30/2025', '10/29/2026', '', '12', '10/30/2026'],
-        ['1382', '1337', 'Daniel Cavalcante', '09/15/2026', 'Lease Renewal', '2596.00', '500', '08/05/2022', '11/04/2026', '', '15', '11/05/2026']
-    ];
-    const rows = {};
-    seed.forEach(r => {
-        rows[newCommRowId('cr')] = {
-            property: r[0], unit: r[1], resident: r[2], date: mdyToIso(r[3]), status: r[4],
-            rent: r[5], deposit: r[6], moveIn: mdyToIso(r[7]), leaseExpiration: mdyToIso(r[8]),
-            moveOut: r[9], leaseTerm: r[10], leaseStart: mdyToIso(r[11])
-        };
-    });
-    return rows;
+    return commExampleRows('cr', [
+        ['1382', '1223', 'Casey Placeholder', '09/17/2026', 'TRANSFER', '2345.00', '0', '09/17/2026', '09/16/2027', '', '12', '09/17/2026'],
+        ['1382', '4134', 'Riley Demo', '09/10/2026', 'Lease Renewal', '3381.00', '500', '05/05/2022', '11/03/2026', '', '18', '11/04/2026'],
+        ['1382', '3208', 'Morgan Test', '09/10/2026', 'Lease Renewal', '2777.00', '500', '10/30/2025', '10/29/2026', '', '12', '10/30/2026']
+    ], r => ({ property: r[0], unit: r[1], resident: r[2], date: mdyToIso(r[3]), status: r[4],
+        rent: r[5], deposit: r[6], moveIn: mdyToIso(r[7]), leaseExpiration: mdyToIso(r[8]),
+        moveOut: r[9], leaseTerm: r[10], leaseStart: mdyToIso(r[11]) }));
 }
 
 function calcCommLeaseExpiration(row) {
@@ -20063,7 +19913,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.191';
+const APP_VERSION = '1.192';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -20533,7 +20383,6 @@ function syncTick() {
     pullConcessionFromBackend();
     pullMmrReportsFromBackend();
     pullMarketRentsFromBackend();
-    pullCarpetFromBackend();
     if (sitemapCurrentFloor === 'doors') pullDoorData();
     pullStorageFromBackend();
     pullLockersFromBackend();
@@ -20812,7 +20661,7 @@ function seedHowToGuides() {
 // guides still gets them, and nothing existing is overwritten. Deleting a
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
-    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule and Carpet Measurements).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 7},
+    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 8},
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Admin opens without the Admin password for any signed-in agent. Reports opens without its password for the Owner and anyone titled Assistant Business Manager, Business Manager or Senior Business Manager. The Owner needs no other passwords (the Passwords and DOOR Accounts tables still use their passphrase, since it unlocks their encryption).", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 4},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 3},
@@ -20835,7 +20684,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-rent-lookup": {"title": "Look Up a Unit's Rent (Documents › Pricing)", "icon": "💵", "category": "Documents", "steps": ["Open Documents › Pricing. The Rent lookup is on the right.", "Enter a Unit #, and optionally a Lease term (3–15 months) and a Move-in date.", "Pricing sheet: the latest sheet, or All sheets to see how the rent changed over time.", "Click Search to see the matching rents."], "rev": 2},
     "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both need the Admin password.", "Uploads, order and replacements are shared with the whole team."]},
     "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open the Residents tab and click \"+ New Resident\".", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Applied → Screening → Approved → ↑ Uploaded.", "Work through the checklist (ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In, Latch).", "Once Screen is Approved or Uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when all 8 checklist boxes are checked. Use Status for Notice, Renewed, Transfer, Early Term or Eviction.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 2},
-    "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Carpet Measurements Needed lists unit types still to measure.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 3},
+    "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Measurements Needed lists floorplans (type + sq ft) that still need a measurements file, with their vacant and upcoming units.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 4},
     "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 2, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents.", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
     "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" and enter the Admin password — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and also needs the Admin password. Export a backup first."]},
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."]},
@@ -20856,7 +20705,6 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 2, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a device that isn't connected yet, open Admin: it asks for the Google Apps Script \"Web App URL\" first. Paste it and click Connect, then enter the Admin password.", "To change it later: Admin (password) › Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 2, "steps": ["Go to Admin › Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in the Info tab (Unit Info).", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 3},
-    "builtin-carpet": {"title": "Track Carpet Measurements", "icon": "📏", "category": "Turns", "steps": ["Carpet measurements are tracked per unit type: one measured unit covers every unit of that type (e.g. one RV-A1.1 covers all of them).", "On Turns, the \"Carpet Measurements Needed\" card lists the unit types still needed, with their units that are vacant now (bold + underlined) or upcoming (with a date). Types with no vacancy yet are listed at the bottom.", "Click a unit there, or go to Settings › Carpet Measurements and click \"+ Add New Entry\".", "Enter the Unit # (its unit type fills in), check Measurements? when it's measured, and enter the Quote.", "The Unit types list shows Measured or Needed for each type. Check N/A for a type with no carpet so it stops showing as needed.", "Uploading the Market Rent Schedule gives the full list of unit types; without it, the types come from Unit Info."], "rev": 2},
     "builtin-questions": {"title": "Ask the Questions Assistant", "icon": "💬", "category": "Help", "steps": ["Open Help and click the Questions sub-tab.", "Type a question and press Enter (or click Ask). Ask several at once by separating them with a question mark.", "It answers from the app's own data: a unit number (e.g. \"Tell me about 4334\"), a floorplan (\"B5\"), availability (\"2-beds available under $3000\"), fees (\"pet deposit\"), move-ins/move-outs (\"who is moving in this week\"), expiring leases, residents or prospects by name, retail suites, documents, and how to do things.", "Use the buttons under an answer to open the unit in Tour, jump to the right tab, or open the full guide.", "Answers are only as current as the uploaded reports — upload today's pricing sheet and lease expiration report for the best results.", "\"Clear chat\" empties the conversation. Nothing you ask leaves your browser."]},
     "builtin-howto": {"title": "Add or Edit a How-To Guide", "icon": "➕", "category": "How-To", "steps": ["Open Help > How-To and click \"+ Add Guide\".", "Enter a Title, an Icon (any emoji), a Category (e.g. the tab it's about), and the Steps, one per line.", "Click \"Save Guide\" — it's shared with the whole team.", "To change a guide, open it and click Edit; \"Delete Guide\" removes it.", "Use the search box or the category chips to find guides quickly."]}
 };
@@ -20865,7 +20713,7 @@ const HOWTO_BUILTIN_GUIDES = {
 // marked as edits), so a teammate's deletion marker in the shared copy
 // still wins when the pull merges.
 // Starter guides from the first version, now covered by the built-ins.
-const HOWTO_RETIRED = ['seed-pricing', 'seed-tour', 'seed-renewal', 'seed-mmr'];
+const HOWTO_RETIRED = ['seed-pricing', 'seed-tour', 'seed-renewal', 'seed-mmr', 'builtin-carpet'];
 function addMissingBuiltinGuides(share) {
     let added = false;
     Object.keys(HOWTO_BUILTIN_GUIDES).forEach(id => {
@@ -21350,7 +21198,7 @@ window.addEventListener('appinstalled', () => { const b = document.getElementByI
 const QA_GLOSSARY = [
     ['Tour tab', 'Tour builds a tour pamphlet (flyer) for any unit: search a unit number or floorplan, check the auto-filled specs, price and availability, then Download PDF (clickable links) or Download Printable PDF.', 'tour', 'flyer pamphlet brochure build'],
     ['Availability tab', 'Availability shows every unit from today’s pricing sheet on a Month or Week calendar on the date it becomes available. The Lease Term filter switches to a list of available units priced for one term (with the terms either side). Click a unit to open it in Tour.', 'availability', 'calendar vacant open date lease term months rent price'],
-    ['Carpet Measurements Needed', 'On the Turns tab, the "Carpet Measurements Needed" card lists each unit type with no measured unit yet, with its units that are vacant now (bold + underlined) or upcoming (with a date). One measured unit covers its whole type. Click a unit to add its entry in Settings › Carpet Measurements (Unit, Measurements? and Quote).', 'turns', 'carpet floor measure quote flooring'],
+    ['Measurements Needed', 'On the Turns tab, the "Measurements Needed" card lists each floorplan + sq ft (e.g. A3-767) that has no measurements floorplan yet, with its units that are vacant now (bold + underlined) or upcoming (with a date), so one can be measured during its turn. Upload the measured floorplan to Documents › Floorplans with "measurements" in its name and it drops off the list. The same list is in Admin › Blueprints › Measurements still needed.', 'turns', 'measure measurements needed floorplan dimensions blueprint'],
     ['Market Rent Schedule', 'Settings › Market Rent Schedule: upload the Yardi Market Rent Schedule (.xlsx) to see each unit type, its unit count and market rent (click a type for its units). Market Rent can be edited, and Download gives back the same file format with your edits.', 'settings', 'market rent schedule unit type yardi export'],
     ['Video Tours Needed', 'On the Turns tab, the "Video Tours Needed" card (right of TODAY) lists units whose Video Name doesn’t contain their own unit number. Bold + underlined = available now, plain with a date = available soon, gray = not available. Click one to open it in Tour.', 'turns', 'video film record shoot missing'],
     ['Expiring tab', 'Expiring lists upcoming lease ends (from the uploaded lease expiration report) with status Notice, Current or Renewed — future potential availability. Click a unit to make an "available soon" flyer.', 'expiring', 'lease end expiration upcoming notice'],
@@ -21373,7 +21221,7 @@ const QA_GLOSSARY = [
     ['Admin tab', 'Admin is password-protected and holds MMR (weekly report), Commissions (pay-period export), PCard (reconciliation) and Deposit Accounting (move-out proration + email).', 'admin', 'mmr commission pcard password deposit accounting'],
     ['MMR', 'MMR is the weekly Management/Marketing Report in Admin: upload last week’s file and this week’s reports (BoxScore, Unit Vacancy, DataGridExports) to fill Weekly Stats, check the Notes column, add New Leases, Unit Renewals and Weekly Traffic, then click Download New MMR.', 'admin', 'weekly report traffic stats boxscore vacancy'],
     ['Deposit Accounting', 'Admin > Reports > Deposit Accounting prorates move-out charges (rent, garage, pet, storage, bundle, trash, valet, admin, utilities, other) and builds an email you can copy or open as a draft.', 'admin', 'move out prorate proration refund deposit email'],
-    ['Settings tab', 'Settings has Light/Dark mode, Refresh Site to Update, Live/Test mode, Suggest Improvements, Market Rent Schedule and Carpet Measurements. The shared backend URL, Select Property, Default Charges and Office Hours are in Admin › Settings. Unit Info is in the Info tab (next to Help); Retail Info is in Admin › INFO.', 'settings', 'preferences dark light test backend'],
+    ['Settings tab', 'Settings has Light/Dark mode, Refresh Site to Update, Live/Test mode, Suggest Improvements and Market Rent Schedule. The shared backend URL, Select Property, Default Charges and Office Hours are in Admin › Settings. Unit Info is in the Info tab (next to Help); Retail Info is in Admin › INFO.', 'settings', 'preferences dark light test backend'],
     ['Unit Info', 'The Info tab (Unit Info) is the unit roster (floorplan, sq ft, building, floor, Yardi code, bed/bath, address, view, mailbox, amenity, commission, market rent, video) with statistics you can click to filter.', 'admin', 'roster unit data statistics stats'],
     ['Default Charges', 'Admin › Settings › Select Property › Default Charges is the property fee sheet. Every fee used in the Welcome Letter, Lease, Commissions and Deposit Accounting comes from this table.', 'settings', 'fee sheet charges cost price'],
     ['Suggest Improvements', 'Help › Suggest Improvements saves ideas for future updates on this device (works offline) and copies the whole list to Google Drive › REVE Office/Suggested improvements.md in plain text for Claude Code to read later.', 'settings', 'idea feedback feature request suggestion improve'],
@@ -27361,6 +27209,7 @@ try {
         ['Availability', 'Calendar and lease-term search', () => switchTab('availability'), 'calendar available'],
         ['Expiring', 'Upcoming lease ends', () => switchTab('expiring'), 'expiring lease end'],
         ['Waitlist', 'Prospects waiting for a unit', () => switchTab('waitlist'), 'waitlist wait'],
+        ['Lockers', 'Rented storage lockers (Residents)', () => switchTab('lockers'), 'locker lockers storage rented key'],
         ['Prospects', 'Reply to a new lead with pamphlets', () => switchTab('prospects'), 'prospect lead inquiry reply'],
         ['Residents', 'Move-in tracking and checklists', () => switchTab('residents'), 'resident move-in'],
         ['WL', 'Welcome Letter', () => switchTab('wl'), 'welcome letter'],
@@ -27373,7 +27222,7 @@ try {
         ['Current concession', 'Weeks free or $ off by unit, and its history', () => { renderConcessionPage(); switchTab('concession'); }, 'concession special deal weeks free promo'],
         ['Help', 'How-To guides, Questions, Suggest Improvements', () => switchTab('howto'), 'help how to guide question suggest'],
         ['Admin', 'INFO, Reports, Blueprints, Admin Settings', () => switchTab('admin'), 'admin reports mmr commissions pcard deposit blueprints'],
-        ['Settings', 'Appearance, refresh, offline use, Face ID, market rents, carpet', () => switchTab('settings'), 'settings dark mode offline face id market rent carpet']
+        ['Settings', 'Appearance, refresh, offline use, Face ID, market rents', () => switchTab('settings'), 'settings dark mode offline face id market rent']
     ];
     const tag = (t, cls) => `<span class="gs-tag gs-tag-${cls}">${t}</span>`;
     const md = s2 => { if (!s2) return ''; const d = new Date(s2 + 'T00:00:00'); return isNaN(d) ? s2 : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -27492,12 +27341,12 @@ function homeSectionSvg(group, cls) {
     return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${src ? src.innerHTML : ''}</svg>`;
 }
 const HOME_SECTIONS = [
-    { g: 'turns', title: 'Turns', desc: 'Every unit turn from move-out to move-in: vendors and dates for maintenance, paint, carpet and cleaning, with video tours and carpet measurements still needed.',
+    { g: 'turns', title: 'Turns', desc: 'Every unit turn from move-out to move-in: vendors and dates for maintenance, paint, carpet and cleaning, with video tours and measurements still needed.',
       pages: [['turns', 'Turn tracker']],
       actions: [
         { icon: 'plus', label: 'Add a turn', go: () => { switchTab('turns'); setTimeout(() => document.getElementById('turnAddBtn').click(), 50); } },
         { icon: 'video', label: 'Video tours needed', go: () => { switchTab('turns'); setTimeout(() => { const el = document.getElementById('vtnCount'); if (el) el.closest('div').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); } },
-        { icon: 'ruler', label: 'Carpet measurements', go: () => { switchTab('settings'); setTimeout(() => { const el = document.getElementById('cmCard'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); } }
+        { icon: 'ruler', label: 'Measurements needed', go: () => { switchTab('turns'); setTimeout(() => { const el = document.getElementById('measNeeded'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80); } }
       ] },
     { g: 'leasing', title: 'Leasing', desc: 'Tour pamphlets and Today’s Tours, the availability calendar and lease-term search, expiring leases, the waitlist, and replies to new leads.',
       pages: [['tour', 'Tour'], ['availability', 'Availability'], ['expiring', 'Expiring'], ['waitlist', 'Waitlist'], ['prospects', 'Prospects']],
@@ -28491,4 +28340,47 @@ function agentLogRender() {
             setTimeout(() => meta.setAttribute('content', base), 400);
         }, 50);
     });
+})();
+
+/* Left menus: soft section stops (v1.192). Scrolling down a left menu
+   pauses briefly when the next section's top reaches the top of the menu, so
+   that section sits fully in frame; keep scrolling and it carries on. Only
+   reacts to the user's own scrolling (wheel, touch, keys), never to the app
+   scrolling a field into view, and scrolling up is always free. */
+(function menuSectionStops() {
+    const SECTION_SEL = '.tour-sec, .section-label';
+    const HOLD_MS = 450, INPUT_MS = 900, PAD = 6;
+    function attach(box) {
+        if (box.dataset.snapReady) return;
+        box.dataset.snapReady = '1';
+        let last = box.scrollTop, lockUntil = 0, lockAt = 0, snapped = -1, userAt = 0;
+        const mark = () => { userAt = Date.now(); };
+        ['wheel', 'touchmove', 'keydown'].forEach(ev => box.addEventListener(ev, mark, { passive: true }));
+        const targets = () => {
+            const top = box.getBoundingClientRect().top - box.scrollTop;
+            return [...box.querySelectorAll(SECTION_SEL)]
+                .filter(el => el.offsetParent !== null && !(el.parentElement.closest('details:not([open])')) && !el.parentElement.closest('.tour-sec') )
+                .map(el => Math.round(el.getBoundingClientRect().top - top - PAD))
+                .filter(t => t > 30 && t < box.scrollHeight - box.clientHeight + 1);
+        };
+        box.addEventListener('scroll', () => {
+            const now = Date.now(), cur = box.scrollTop;
+            if (now < lockUntil) {
+                if (cur > lockAt) box.scrollTop = lockAt; // hold the stop
+                last = box.scrollTop;
+                return;
+            }
+            if (cur > last && now - userAt < INPUT_MS) {
+                const t = targets().find(t => t > last && t <= cur && t !== snapped);
+                if (t !== undefined) {
+                    box.scrollTop = t; snapped = t; lockAt = t; lockUntil = now + HOLD_MS;
+                    last = t;
+                    return;
+                }
+            }
+            if (snapped >= 0 && cur < snapped - 40) snapped = -1; // scrolled back up: stop there again next time
+            last = cur;
+        }, { passive: true });
+    }
+    document.querySelectorAll('.editor-scroll').forEach(attach);
 })();

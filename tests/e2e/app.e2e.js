@@ -96,10 +96,10 @@ async function check(name, fn) {
             const firstInfo = items.findIndex(x => !x.warn);
             assert.ok(items.slice(firstInfo).every(x => !x.warn), 'warnings come first');
         });
-        await check('Section rows: Residents shows WL/Lease/Renewals; Turns has no second row', async () => {
+        await check('Section rows: Residents shows WL/Lease/Renewals/Lockers; Turns has no second row', async () => {
             await p.click('.nav-group[data-group="residents"]');
             const row = await p.$$eval('#navRow2 .top-tab', e => e.filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent.trim()));
-            assert.deepEqual(row, ['Residents', 'WL', 'Lease', 'Renewals']);
+            assert.deepEqual(row, ['Residents', 'WL', 'Lease', 'Renewals', 'Lockers']);
             await p.click('.nav-group[data-group="turns"]');
             assert.equal(await activePanel(p), 'tab-turns');
             assert.ok(!(await p.isVisible('#navRow2')));
@@ -109,6 +109,16 @@ async function check(name, fn) {
             assert.equal(await activePanel(p), 'tab-home');
             await p.click('.nav-group[data-group="property"]'); await p.click('#navHomeBtn');
             assert.equal(await activePanel(p), 'tab-home');
+        });
+
+        await check('Rented Lockers lives at Residents › Lockers; Waitlist button returns to the locker waitlist', async () => {
+            await p.click('.nav-group[data-group="leasing"]'); await p.click('#navRow2 [data-tab="waitlist"]');
+            await p.click('.wl-subtab[data-subtab="lockers"]');
+            assert.equal(await activePanel(p), 'tab-lockers');
+            assert.ok(await p.isVisible('#lockersList'));
+            await p.click('#lockersWaitlistBtn');
+            assert.equal(await activePanel(p), 'tab-waitlist');
+            assert.ok(await p.isVisible('#waitlistStorageView'));
         });
 
         // ---- Tour: unit setup keeps the best price, custom terms fill the slots ----
