@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.194",
+  "date": "2026-12-05",
+  "title": "Add-only Residents uploads",
+  "notes": [
+   "Residents › Upload data now accepts add-only files: they add residents who aren't listed yet and never change or remove anyone. Uploading the same file again adds nothing. Regular backup files still replace the table as before."
+  ]
+ },
+ {
   "v": "1.193",
   "date": "2026-12-05",
   "title": "Locker key codes kept out of the public code",
