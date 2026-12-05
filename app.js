@@ -12777,6 +12777,41 @@ async function residentReplaceAll(rows) {
     await residentSyncNow();
 }
 
+// Add-only upload (a file with "mode": "add"): adds residents that aren't
+// here yet and changes nothing else. A row is skipped when its id already
+// exists (here or on the backend, deleted rows included) or when a current
+// resident has the same unit and name. Saved through the normal merge-first
+// save, so no existing row is overwritten or removed.
+async function residentAddOnly(rows) {
+    const remote = (BACKEND_URL && APP_MODE !== 'test') ? await backendPullChecked('residents') : null;
+    if (remote === undefined) { alert('Couldn\u2019t load the shared Residents list to check for duplicates. Nothing was added \u2014 try again in a moment.'); return null; }
+    if (remote && typeof remote === 'object') residentMergeRemote(remote);
+    const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const key = r => String(r.unit || '').trim() + '|' + norm(r.first) + '|' + norm(r.last);
+    const all = Object.assign({}, remote || {}, RESIDENT_ROWS);
+    const seen = new Set(Object.values(all).filter(r => r && !r.deleted).map(key));
+    const add = [], skipped = [];
+    Object.keys(rows).forEach(id => {
+        const r = rows[id];
+        if (!r || typeof r !== 'object' || !r.unit) return;
+        if (all[id] || seen.has(key(r))) { skipped.push(r); return; }
+        seen.add(key(r)); add.push([id, r]);
+    });
+    if (!add.length) { alert(`Nothing to add: all ${skipped.length} resident(s) in this file are already in Residents.`); return { added: 0, skipped: skipped.length }; }
+    if (!confirm(`Add ${add.length} new resident(s)${skipped.length ? ` (${skipped.length} already here will be skipped)` : ''}?\n\nExisting residents are not changed or removed.`)) return null;
+    add.forEach(([id, r]) => {
+        const row = Object.assign({}, r);
+        delete row._ts; delete row.deleted;
+        Object.keys(row).forEach(k => residentTouch(row, k));
+        RESIDENT_ROWS[id] = row;
+        RESIDENT_DIRTY.add(id);
+    });
+    residentPersistLocal();
+    renderResidentsBody();
+    await residentSyncNow();
+    return { added: add.length, skipped: skipped.length };
+}
+
 function promptAdminPassword(actionLabel, message) {
     if (agentIsOwner()) return true;   // the Owner, signed in, needs no other password
     if (!ADMIN_AUTH) {
@@ -12793,7 +12828,7 @@ function promptAdminPassword(actionLabel, message) {
 }
 
 document.getElementById('residentsUploadBtn').addEventListener('click', () => {
-    if (!promptAdminPassword('upload and replace Residents data')) return;
+    if (!promptAdminPassword('upload Residents data')) return;
     document.getElementById('residentsUploadInput').click();
 });
 document.getElementById('residentsUploadInput').addEventListener('change', (e) => {
@@ -12812,6 +12847,11 @@ document.getElementById('residentsUploadInput').addEventListener('change', (e) =
         const residents = parsed && parsed.residents ? parsed.residents : parsed;
         if (!residents || typeof residents !== 'object' || Array.isArray(residents)) {
             alert('That file doesn\u2019t look like a Residents export.');
+            return;
+        }
+        // An add-only file only adds missing residents; anything else replaces the table.
+        if (parsed && parsed.mode === 'add') {
+            residentAddOnly(residents).then(res => { if (res && res.added) alert(`Added ${res.added} resident(s).${res.skipped ? ` ${res.skipped} already here were skipped.` : ''}`); });
             return;
         }
         if (!confirm(`This will replace ALL current Residents data with ${Object.keys(residents).length} record(s) from this file. Continue?`)) return;
@@ -19915,7 +19955,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.193';
+const APP_VERSION = '1.194';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -20688,7 +20728,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open the Residents tab and click \"+ New Resident\".", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Applied → Screening → Approved → ↑ Uploaded.", "Work through the checklist (ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In, Latch).", "Once Screen is Approved or Uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when all 8 checklist boxes are checked. Use Status for Notice, Renewed, Transfer, Early Term or Eviction.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 2},
     "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Measurements Needed lists floorplans (type + sq ft) that still need a measurements file, with their vacant and upcoming units.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 4},
     "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 2, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents.", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
-    "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" and enter the Admin password — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and also needs the Admin password. Export a backup first."]},
+    "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "rev": 2, "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" and enter the Admin password — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and also needs the Admin password. Export a backup first.", "An add-only file (one marked \"mode\": \"add\") only adds residents who aren't already listed (same unit and name) and never changes or removes anyone; uploading it twice adds nothing the second time."]},
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."]},
     "builtin-lease-questions": {"title": "Ask Questions About the Sample Lease", "icon": "\u2753", "category": "Lease", "steps": ["Open the Lease tab and click \"Upload sample lease\" to load the current lease PDF (only needed when a new version comes out).", "The lease text is shared with the team, so everyone can ask questions after one upload; the PDF itself stays in the browser that uploaded it.", "Type a question in the bar (e.g. \"What is the late fee?\", \"How long can guests stay?\") and press Enter, or click an example.", "The answer quotes the matching sentences with the section and page. \"Read the whole section\" shows the full paragraph, and \"Open page\" opens the PDF there.", "\"Also see\" lists other sections that mention the same thing \u2014 click one to see its answer."]},
     "builtin-new-lease": {"title": "Fill Out a New Lease", "icon": "🖊️", "category": "Lease", "steps": ["Complete the resident's Welcome Letter first — the Lease tab pulls from it and from Residents.", "Open the Lease tab and search for the resident by unit or name.", "Each section (Lease Terms, Cover Sheet, Animal, Buyout, Inventory, Parking, Rent Concession, Special Provisions) shows the values to enter.", "Click the copy button next to any value to copy it, then paste it into the lease.", "For a renewal, check \"Select if Renewal Lease\" — the new dates start the day after the current lease ends.", "Click × next to the search to clear the selection."]},
