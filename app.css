@@ -4094,12 +4094,12 @@
    section's icon and colour, the section name above the title, an accent stripe. */
 .tab-panel .brand-strip.hdr2 { position: relative; background: #fff; border: 1px solid var(--line) !important; border-radius: 14px; padding: 18px 20px 16px; margin: 18px 0 20px !important; gap: 14px; box-shadow: 0 4px 18px rgba(20,15,5,0.05); overflow: hidden; }
 .tab-panel .brand-strip.hdr2::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--hc-accent); }
-.hdr2.hc-turns { --hc-accent: #c98a2b; --hc-tint: rgba(201,138,43,0.12); }
-.hdr2.hc-leasing { --hc-accent: #de5426; --hc-tint: rgba(222,84,38,0.12); }
-.hdr2.hc-residents { --hc-accent: #3f7d6e; --hc-tint: rgba(63,125,110,0.12); }
-.hdr2.hc-property { --hc-accent: #4b5d82; --hc-tint: rgba(75,93,130,0.12); }
-.hdr2.hc-help { --hc-accent: #7a5a9c; --hc-tint: rgba(122,90,156,0.12); }
-.hdr2.hc-admin { --hc-accent: #2f2d2f; --hc-tint: rgba(47,45,47,0.08); }
+.hc-turns { --hc-accent: #c98a2b; --hc-tint: rgba(201,138,43,0.12); }
+.hc-leasing { --hc-accent: #de5426; --hc-tint: rgba(222,84,38,0.12); }
+.hc-residents { --hc-accent: #3f7d6e; --hc-tint: rgba(63,125,110,0.12); }
+.hc-property { --hc-accent: #4b5d82; --hc-tint: rgba(75,93,130,0.12); }
+.hc-help { --hc-accent: #7a5a9c; --hc-tint: rgba(122,90,156,0.12); }
+.hc-admin { --hc-accent: #2f2d2f; --hc-tint: rgba(47,45,47,0.08); }
 .hdr2 .mark { display: none !important; }
 .hdr2-icon { width: 48px; height: 48px; border-radius: 12px; background: var(--hc-tint); color: var(--hc-accent); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .hdr2-icon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -4107,7 +4107,7 @@
 .hdr2 .tag, .hdr2 .brand-subtitle, .hdr2 .subtle { font-size: 13px !important; color: var(--ink-soft) !important; margin-top: 3px; }
 .hdr2-crumb { display: block; font-size: 11.5px; font-weight: 700; color: var(--hc-accent); letter-spacing: .02em; margin-bottom: 2px; }
 body.dark-mode .tab-panel .brand-strip.hdr2 { background: #232323; box-shadow: none; }
-body.dark-mode .hdr2.hc-admin { --hc-accent: #d8d4cc; --hc-tint: rgba(216,212,204,0.12); }
+body.dark-mode .hc-admin { --hc-accent: #d8d4cc; --hc-tint: rgba(216,212,204,0.12); }
 @media (max-width: 600px) {
   .tab-panel .brand-strip.hdr2 { padding: 14px 14px 12px; margin: 12px 0 14px !important; gap: 12px; }
   .hdr2-icon { width: 40px; height: 40px; border-radius: 10px; }
@@ -4190,3 +4190,56 @@ body.dark-mode .ibtn:not(.primary) { background: var(--dm-card-alt); color: inhe
 .pam-bar .pam-actions { gap: 6px; }
 .pam-bar { gap: 8px; }
 .pam-bar .pam-out { padding-left: 6px; }
+
+/* Admin Settings › Page Passwords & Locks (v1.196); the in-page buttons are driven from here. */
+.sec-pw-bar, .vault-changepw, .vault-lockbtn { display: none !important; }
+.page-locks { display: flex; flex-direction: column; gap: 8px; }
+.page-lock-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.page-lock-row .pl-name { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; font-size: 13px; }
+.page-lock-row .muted-line { font-size: 11.5px; color: var(--ink-soft); }
+.pl-state { font-size: 11px; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.pl-state.open { background: #e5f3ea; color: #2e7d32; }
+.pl-state.locked { background: #f1ede6; color: var(--ink-soft); }
+
+/* Sub-tabs (v1.196), app-wide: styled like the page header cards (white card,
+   the section's colour as a line along the top when active), so they no longer
+   look like the orange upload/action buttons. */
+.wl-subtab { position: relative; display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; background: #fbfaf7; color: var(--ink-soft); border: 1px solid var(--line); padding: 8px 14px; overflow: hidden; }
+.wl-subtab:hover { border-color: var(--hc-accent, var(--reve-orange)); color: var(--ink); background: #fff; }
+.wl-subtab.active { background: #fff; color: var(--ink); border-color: var(--line); box-shadow: 0 3px 12px rgba(20,15,5,0.07); }
+.wl-subtab.active::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--hc-accent, var(--reve-orange)); }
+.wl-subtab .st-ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .8; }
+.wl-subtab.active .st-ic { color: var(--hc-accent, var(--reve-orange)); opacity: 1; }
+body.dark-mode .wl-subtab { background: #262626; color: #cfcac2; border-color: #3d3d3d; }
+body.dark-mode .wl-subtab.active { background: #2f2f2f; color: #fff; border-color: #4a4a4a; box-shadow: none; }
+
+/* MMR › Weekly reports card (v1.196): narrow card, one row per report with where to find it in Yardi. */
+#mmrPanel-weekly .mmr-reports { max-width: 720px; background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: 0 3px 12px rgba(20,15,5,0.05); }
+.mmr-reports-status { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+.mmr-rep-row { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.mmr-rep-row:first-child { border-top: 0; }
+.mmr-rep-mark { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid #c9c3b8; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; margin-top: 1px; }
+.mmr-rep-row.ok .mmr-rep-mark { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+.mmr-rep-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mmr-rep-where { color: var(--ink-soft); font-size: 11.5px; }
+.mmr-rep-edit { border: 0; background: none; color: var(--ink-soft); cursor: pointer; padding: 0 2px; font-size: 12px; }
+.mmr-rep-info { font-size: 11.5px; color: var(--ink-soft); white-space: nowrap; }
+.mmr-rep-row.ok .mmr-rep-info { color: #1d6b3c; font-weight: 600; }
+.mmr-rep-count { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: #f1ede6; color: var(--ink-soft); }
+.mmr-rep-count.some { background: #fff3dc; color: #8a5a00; }
+.mmr-rep-count.all { background: #e5f3ea; color: #2e7d32; }
+.mmr-rep-note { font-size: 11.5px; color: var(--ink-soft); padding-top: 6px; }
+body.dark-mode #mmrPanel-weekly .mmr-reports { background: #232323; box-shadow: none; }
+
+/* Admin › Reports tidy-up (v1.196): slimmer file bars above the data. */
+.reports-subpanel .mmr-io-bar { padding: 8px 12px; gap: 10px; }
+.reports-subpanel .file-label { padding: 6px 12px; font-size: 12px; }
+.reports-subpanel label.file-label + input[type="file"] { display: none; }
+.comm-top-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.comm-top-row .rp-files { display: flex; align-items: center; gap: 10px; flex: 1 1 320px; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 8px 12px; }
+.comm-top-row .rp-files .empty-note { margin: 0; }
+.mmr-io-bar.rp-grid { display: grid; grid-template-columns: auto 1fr; align-items: center; row-gap: 6px; }
+.mmr-io-bar.rp-grid .empty-note { margin: 0; }
+.mmr-rep-toggle { border: 1px solid var(--line); background: #fff; border-radius: 999px; font: inherit; font-size: 11.5px; font-weight: 700; padding: 2px 10px; cursor: pointer; color: var(--ink-soft); }
+.mmr-reports.mmr-rep-folded .mmr-reports-status, .mmr-reports.mmr-rep-folded > .empty-note:not(#mmrReportsMsg) { display: none; }
+@media (max-width: 700px) { .mmr-io-bar.rp-grid { grid-template-columns: 1fr; } }
