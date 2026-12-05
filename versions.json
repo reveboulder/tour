@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.195",
+  "date": "2026-12-05",
+  "title": "Clearer Residents upload",
+  "notes": [
+   "Residents › Upload data explains which file to choose (the .json file) when a spreadsheet is picked, and the file picker is less strict about .json files on phones."
+  ]
+ },
+ {
   "v": "1.194",
   "date": "2026-12-05",
   "title": "Add-only Residents uploads",

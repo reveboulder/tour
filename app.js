@@ -12841,7 +12841,9 @@ document.getElementById('residentsUploadInput').addEventListener('change', (e) =
         try {
             parsed = JSON.parse(reader.result);
         } catch (err) {
-            alert('That file isn\u2019t valid JSON.');
+            alert(/\.(csv|xlsx?|numbers)$/i.test(file.name)
+                ? `\u201c${file.name}\u201d is a spreadsheet. Upload data takes the .json file instead (for example residents-add-only-\u2026.json or a residents-export-\u2026.json backup). The spreadsheets are only for reading.`
+                : `\u201c${file.name}\u201d isn\u2019t a Residents data file. Choose the .json file (a residents export or an add-only file).`);
             return;
         }
         const residents = parsed && parsed.residents ? parsed.residents : parsed;
@@ -19955,7 +19957,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.194';
+const APP_VERSION = '1.195';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
