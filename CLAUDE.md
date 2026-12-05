@@ -20,10 +20,13 @@ support) and the static `documents/`, `floorplans/`, `MEDIA_Floorplans/` and
   Also set `CACHE` in `sw.js` to `reve-office-<version>` so devices pick up
   the new files (the offline copies of the old version are cleared).
 - Tests: `node --test tests/suggestions.test.js` (unit),
-  `node tests/e2e/suggestions.e2e.js` and `node tests/e2e/app.e2e.js`
+  `node tests/e2e/suggestions.e2e.js`, `node tests/e2e/app.e2e.js`
   (Playwright: Agent Login, Home, navigation, Tour unit setup, Prospects,
-  search, access, phone views; see the header of each file). Run all three
-  before every deploy.
+  search, access, phone views) and `node tests/e2e/reports.e2e.js` (the
+  downloads: MMR with and without a template, Commissions, PCard, the Deposit
+  Accounting email; and Residents saving between two devices). See the header
+  of each file (reports.e2e.js needs the `xlsx` package, or LIB_DIR pointing at
+  a node_modules with it). Run all four before every deploy.
 
 ## Suggested improvements (do this at the start of every session)
 

@@ -67,6 +67,8 @@ while using the app.
 ```
 node --test tests/suggestions.test.js     # unit tests (Node 18+)
 node tests/e2e/suggestions.e2e.js         # end-to-end (needs Playwright + Chromium)
+node tests/e2e/app.e2e.js                 # main app flows
+node tests/e2e/reports.e2e.js             # downloads (MMR, Commissions, PCard, Deposit email) and two-device Residents saving; needs the xlsx package
 ```
 
 The end-to-end test serves the repo itself, uses a stand-in backend answered

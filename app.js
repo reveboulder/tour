@@ -8294,14 +8294,18 @@ function xmlWriteTrafficDetail(sheetXml, sharedStrings) {
     let m;
     while ((m = rowRe.exec(sheetXml))) {
         const rNum = parseInt(m[1], 10);
-        const a = m[2].match(new RegExp(`<c r="A${rNum}"[^>]*?t="s"[^>]*><v>(\\d+)<\\/v>`)) ;
-        const aInline = m[2].match(new RegExp(`<c r="A${rNum}"[^>]*?t="inlineStr"[^>]*><is><t[^>]*>([^<]*)<\\/t>`));
-        const label = a ? sharedStrings[parseInt(a[1], 10)] : (aInline ? aInline[1] : null);
+        // Label text in any of Excel's string forms: shared, inline, or a plain str cell.
+        const textAt = col => {
+            const sm = m[2].match(new RegExp(`<c r="${col}${rNum}"[^>]*?t="s"[^>]*><v>(\\d+)<\\/v>`));
+            if (sm) return sharedStrings[parseInt(sm[1], 10)];
+            const im = m[2].match(new RegExp(`<c r="${col}${rNum}"[^>]*?t="inlineStr"[^>]*><is><t[^>]*>([^<]*)<\\/t>`));
+            if (im) return im[1];
+            const st = m[2].match(new RegExp(`<c r="${col}${rNum}"[^>]*?t="str"[^>]*><v>([^<]*)<\\/v>`));
+            return st ? st[1] : null;
+        };
+        const label = textAt('A');
         if (label && wanted[norm(label)]) targets.push({ rNum, reason: wanted[norm(label)] });
-        else if (!totalRow) {
-            const cellText = col => { const sm = m[2].match(new RegExp(`<c r="${col}${rNum}"[^>]*?t="s"[^>]*><v>(\\d+)<\\/v>`)); if (sm) return sharedStrings[parseInt(sm[1], 10)]; const im = m[2].match(new RegExp(`<c r="${col}${rNum}"[^>]*?t="inlineStr"[^>]*><is><t[^>]*>([^<]*)<\\/t>`)); return im ? im[1] : ''; };
-            if (/^total\b/.test(norm(label || cellText('A'))) || /^total\b/.test(norm(cellText('B')))) totalRow = rNum;
-        }
+        else if (!totalRow && (/^total\b/.test(norm(label)) || /^total\b/.test(norm(textAt('B'))))) totalRow = rNum;
     }
     targets.forEach(({ rNum, reason }) => {
         const rec = MMR_TRAFFIC[reason] || {};
@@ -18716,7 +18720,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.197';
+const APP_VERSION = '1.198';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
