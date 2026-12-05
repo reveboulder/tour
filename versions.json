@@ -1,5 +1,17 @@
 [
  {
+  "v": "1.192",
+  "date": "2026-12-05",
+  "title": "Tour icon buttons, menu section stops, Measurements Needed, Residents › Lockers",
+  "notes": [
+   "Tour: Reset, PDF and Printable are now icon buttons in one row at the bottom of the left menu, matching the buttons above each pamphlet.",
+   "Left menus: scrolling down pauses at the top of each section so it shows fully; keep scrolling to carry on.",
+   "Turns: the Carpet Measurements Needed card and the Settings carpet table are gone. A new Measurements Needed card lists floorplans that still need a measurements file, with their vacant and upcoming units.",
+   "Residents › Lockers: Rented Lockers now lives here (Waitlist › Rented Lockers opens it), with a Waitlist button back to the locker waitlist.",
+   "Starter example rows (Waitlist, Commissions) now use made-up names and only show on a device that isn't connected."
+  ]
+ },
+ {
   "v": "1.191",
   "date": "2026-12-05",
   "title": "Waitlist amenity preferences, Expiring status filter, Sitemap controls",
