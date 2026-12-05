@@ -2715,6 +2715,7 @@ function pageHeadersInit() {
         const strip = panel.querySelector('.brand-strip');
         if (!g || !HDR_NAMES[g] || !strip || strip.classList.contains('hdr2')) return;
         strip.classList.add('hdr2', 'hc-' + g);
+        panel.classList.add('hc-' + g);   // sub-tabs on this page use the section colour too
         const src = document.querySelector(`.nav-group[data-group="${g}"] .ng-svg`);
         const icon = document.createElement('span');
         icon.className = 'hdr2-icon'; icon.setAttribute('aria-hidden', 'true');
@@ -2778,9 +2779,11 @@ function switchTab(name) {
 [...document.querySelectorAll('.top-tab')].forEach(btn => {
     btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
 });
-// A section opens the page last used in it.
+// A section opens the page last used in it, except Leasing, which always
+// opens on Tour (Home's quick links can still go straight to another page).
 document.querySelectorAll('.nav-group').forEach(btn => btn.addEventListener('click', () => {
     const g = btn.getAttribute('data-group');
+    if (g === 'leasing') { switchTab('tour'); return; }
     switchTab(NAV_LAST[g] && document.getElementById('tab-' + NAV_LAST[g]) ? NAV_LAST[g] : ({ turns: 'turns', leasing: 'tour', residents: 'residents', property: 'media', help: 'howto', admin: 'admin' })[g]);
 }));
 
@@ -7274,6 +7277,36 @@ document.getElementById('reportsSubtabs').addEventListener('click', e => {
     reportsShowSub();
 });
 makeSectionLock({ id: 'reports', title: 'Reports', key: 'comm-auth', localKey: 'reve-comm-auth', panelId: 'adminPanel-reports', onUnlock: reportsShowSub });
+// Admin › Settings › Page Passwords & Locks: each protected page's Change
+// Password and Lock live here (their in-page buttons are hidden and driven
+// from these rows, so the logic is unchanged).
+const PAGE_LOCKS = [
+    { label: 'Admin › Reports', sub: 'MMR, Commissions, PCard, Deposit Accounting', panel: '#adminPanel-reports', change: '.sec-changepw', lock: '.sec-lockbtn', open: '.sec-content' },
+    { label: 'Admin › INFO › Passwords', sub: 'Encrypted website logins', panel: '#infoPanel-passwords', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true },
+    { label: 'Admin › INFO › DOOR Accounts', sub: 'Encrypted door codes and logins', panel: '#infoPanel-door', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true }
+];
+function pageLockIsOpen(L) { const el = document.querySelector(L.panel + ' ' + L.open); return !!(el && el.style.display !== 'none'); }
+function renderPageLocks() {
+    const box = document.getElementById('pageLocksList');
+    if (!box) return;
+    box.innerHTML = PAGE_LOCKS.map((L, i) => {
+        const open = pageLockIsOpen(L);
+        return `<div class="page-lock-row"><div class="pl-name"><b>${escapeHtml(L.label)}</b><span class="muted-line">${escapeHtml(L.sub)}</span></div>
+            <span class="pl-state ${open ? 'open' : 'locked'}">${open ? 'Unlocked' : 'Locked'}</span>
+            <button type="button" class="btn small" data-pl-change="${i}"${L.needOpen && !open ? ' title="Open it in Admin › INFO first"' : ''}>Change Password</button>
+            <button type="button" class="btn small" data-pl-lock="${i}"${open ? '' : ' disabled'}>Lock</button></div>`;
+    }).join('');
+}
+document.getElementById('pageLocksList').addEventListener('click', e => {
+    const c = e.target.closest('[data-pl-change]'), l = e.target.closest('[data-pl-lock]');
+    const L = PAGE_LOCKS[(c || l) ? +(c || l).getAttribute(c ? 'data-pl-change' : 'data-pl-lock') : -1];
+    if (!L) return;
+    if (c && L.needOpen && !pageLockIsOpen(L)) { alert(`Open ${L.label.split(' › ').pop()} first (Admin › INFO), then change its passphrase here.`); return; }
+    const btn = document.querySelector(L.panel + ' ' + (c ? L.change : L.lock));
+    if (btn) btn.click();
+    setTimeout(renderPageLocks, 50);
+});
+
 // Admin › Settings: the ⚙ button at the top right of Admin.
 document.getElementById('adminSettingsBtn').addEventListener('click', () => {
     if (!adminUnlocked) return;
@@ -7283,6 +7316,7 @@ document.getElementById('adminSettingsBtn').addEventListener('click', () => {
     document.getElementById('adminSettingsBtn').classList.add('active');
     if (typeof agentAdminRender === 'function') agentAdminRender(true);
     if (typeof bhCheck === 'function') bhCheck(false);
+    renderPageLocks();
 });
 document.getElementById('adminTopSubtabs').addEventListener('click', e => { if (e.target.closest('.wl-subtab')) document.getElementById('adminSettingsBtn').classList.remove('active'); });
 
@@ -8256,6 +8290,7 @@ function xmlWriteTrafficDetail(sheetXml, sharedStrings) {
     MMR_TRAFFIC_REASONS.forEach(r => { wanted[norm(r)] = r; });
     const rowRe = /<row r="(\d+)"[^>]*>([\s\S]*?)<\/row>/g;
     const targets = [];
+    let totalRow = 0;
     let m;
     while ((m = rowRe.exec(sheetXml))) {
         const rNum = parseInt(m[1], 10);
@@ -8263,16 +8298,31 @@ function xmlWriteTrafficDetail(sheetXml, sharedStrings) {
         const aInline = m[2].match(new RegExp(`<c r="A${rNum}"[^>]*?t="inlineStr"[^>]*><is><t[^>]*>([^<]*)<\\/t>`));
         const label = a ? sharedStrings[parseInt(a[1], 10)] : (aInline ? aInline[1] : null);
         if (label && wanted[norm(label)]) targets.push({ rNum, reason: wanted[norm(label)] });
+        else if (!totalRow) {
+            const cellText = col => { const sm = m[2].match(new RegExp(`<c r="${col}${rNum}"[^>]*?t="s"[^>]*><v>(\\d+)<\\/v>`)); if (sm) return sharedStrings[parseInt(sm[1], 10)]; const im = m[2].match(new RegExp(`<c r="${col}${rNum}"[^>]*?t="inlineStr"[^>]*><is><t[^>]*>([^<]*)<\\/t>`)); return im ? im[1] : ''; };
+            if (/^total\b/.test(norm(label || cellText('A'))) || /^total\b/.test(norm(cellText('B')))) totalRow = rNum;
+        }
     }
     targets.forEach(({ rNum, reason }) => {
         const rec = MMR_TRAFFIC[reason] || {};
         const shows = mmrTrafficShows(reason);
         const comments = (rec.comments || '').trim();
+        // A row without a C/D cell yet (e.g. a file converted from .xls) used
+        // to be skipped silently, leaving its shows out of the total.
+        sheetXml = xmlEnsureCell(sheetXml, 'C' + rNum);
+        sheetXml = xmlEnsureCell(sheetXml, 'D' + rNum);
         sheetXml = xmlSetCellValue(sheetXml, 'C' + rNum, shows || '');
         sheetXml = xmlSetCellValue(sheetXml, 'D' + rNum, comments);
         sheetXml = sheetXml.replace(new RegExp(`<row r="${rNum}"([^>]*)>`), (tag, attrs) =>
             /customHeight="1"/.test(attrs) ? tag : `<row r="${rNum}"${attrs.replace(/\s+ht="[\d.]+"/, '')}>`);
     });
+    // TOTAL: the exact count shown on screen, written as a plain number (not
+    // a formula), so it is right in every viewer, recalculated or not.
+    if (totalRow) {
+        const total = MMR_TRAFFIC_REASONS.reduce((sum, r) => sum + mmrTrafficShows(r), 0);
+        sheetXml = xmlEnsureCell(sheetXml, 'C' + totalRow);
+        sheetXml = xmlSetCellValue(sheetXml, 'C' + totalRow, total);
+    }
     return sheetXml;
 }
 
@@ -8537,23 +8587,83 @@ function mmrApplyReports(setDate) {
     renderMmrSuggested();
     return filled;
 }
+// Where each weekly report is found in Yardi: a starting description the
+// Owner can correct (✎); saved for the whole team.
+const MMR_REPORT_HELP_DEFAULT = {
+    box: 'Yardi › Reports › Box Score › Summary, last week (Sun–Sat), export to Excel',
+    vacancy: 'Yardi › Reports › Unit Vacancy, as of Sunday, export to Excel',
+    notices: 'Yardi › Notices grid, Export to Excel (DataGridExport)',
+    expiring: 'Yardi › Expiring Leases grid, Export to Excel (DataGridExport)',
+    renewals: 'Yardi › Scheduled Renewals grid, Export to Excel (DataGridExport)'
+};
+const MMR_REPORT_HELP_KEY = 'mmr-report-help';
+let MMR_REPORT_HELP = {};
+try { MMR_REPORT_HELP = JSON.parse(localStorage.getItem('reve-' + MMR_REPORT_HELP_KEY) || '{}') || {}; } catch (e) { MMR_REPORT_HELP = {}; }
+function mmrReportHelp(k) { return (MMR_REPORT_HELP[k] && MMR_REPORT_HELP[k].text) || MMR_REPORT_HELP_DEFAULT[k]; }
+async function mmrReportHelpPull() {
+    if (!BACKEND_URL || APP_MODE === 'test') return;
+    const r = await backendPull(MMR_REPORT_HELP_KEY);
+    if (!r || typeof r !== 'object') return;
+    let changed = false;
+    Object.keys(r).forEach(k => { if (r[k] && (!MMR_REPORT_HELP[k] || (r[k].t || 0) > (MMR_REPORT_HELP[k].t || 0))) { MMR_REPORT_HELP[k] = r[k]; changed = true; } });
+    if (changed) { try { localStorage.setItem('reve-' + MMR_REPORT_HELP_KEY, JSON.stringify(MMR_REPORT_HELP)); } catch (e) {} renderMmrReportsStatus(); }
+}
 function renderMmrReportsStatus() {
     const box = document.getElementById('mmrReportsStatus');
     if (!box) return;
     const R = MMR_REPORTS, d = s => s ? fmtMMRDate(new Date(s + 'T00:00:00')) : '';
     const w = mmrWindow();
-    const items = ['box', 'vacancy', 'notices', 'expiring', 'renewals'].map(k => {
-        if (!R[k]) return `<span class="mmr-rep missing">${MMR_REPORT_LABELS[k]}: not uploaded</span>`;
-        const extra = k === 'box' ? ` (${d(R.box.from)}\u2013${d(R.box.to)})` : k === 'vacancy' ? ` (as of ${d(R.vacancy.asOf)})` : ` (${R[k].rows.length} rows)`;
-        return `<span class="mmr-rep ok">✓ ${MMR_REPORT_LABELS[k]}${extra}</span>`;
+    const keys = ['box', 'vacancy', 'notices', 'expiring', 'renewals'];
+    const done = keys.filter(k => R[k]).length;
+    const canEdit = typeof agentIsOwner === 'function' && agentIsOwner();
+    const items = keys.map(k => {
+        const extra = !R[k] ? 'Not uploaded yet' : k === 'box' ? `${d(R.box.from)}–${d(R.box.to)}` : k === 'vacancy' ? `As of ${d(R.vacancy.asOf)}` : `${R[k].rows.length} rows`;
+        return `<div class="mmr-rep-row ${R[k] ? 'ok' : 'missing'}"><span class="mmr-rep-mark" aria-hidden="true">${R[k] ? '✓' : ''}</span>
+            <div class="mmr-rep-main"><b>${MMR_REPORT_LABELS[k]}</b><span class="mmr-rep-where">${escapeHtml(mmrReportHelp(k))}${canEdit ? ` <button type="button" class="mmr-rep-edit" data-mmr-help="${k}" title="Edit where to find this report in Yardi">✎</button>` : ''}</span></div>
+            <span class="mmr-rep-info">${escapeHtml(extra)}</span></div>`;
     });
-    box.innerHTML = items.join('') + (w ? `<span class="mmr-rep-note">Notices and expiring leases counted ${d(w.from)}–${d(w.to)}.</span>` : '');
+    box.innerHTML = items.join('') + (w ? `<div class="mmr-rep-note">Notices and expiring leases counted ${d(w.from)}–${d(w.to)}.</div>` : '');
+    // All five in: fold the list to its one-line summary (Show reports opens it).
+    const card = box.closest('.mmr-reports'), tog = document.getElementById('mmrReportsToggle');
+    if (card && tog) {
+        const all = done === keys.length;
+        if (!all) card.classList.remove('mmr-rep-folded');
+        else if (card.dataset.foldSet !== 'user') card.classList.add('mmr-rep-folded');
+        tog.style.display = all ? '' : 'none';
+        tog.textContent = card.classList.contains('mmr-rep-folded') ? 'Show reports' : 'Hide reports';
+    }
+    const cnt = document.getElementById('mmrReportsCount');
+    if (cnt) {
+        cnt.className = 'mmr-rep-count' + (done === keys.length ? ' all' : done ? ' some' : '');
+        cnt.textContent = done === keys.length ? `${done}/${keys.length} uploaded — proceed with review below` : `${done}/${keys.length} uploaded`;
+    }
     // Model / Down from the BoxScore, for reference (they stay manual).
     const md = document.getElementById('mmrBoxModelDown');
     if (md) md.textContent = R.box && (R.box.model !== null || R.box.down !== null) ? `BoxScore shows Model ${R.box.model ?? '—'} · Down ${R.box.down ?? '—'} (not filled in — manual only)` : '';
     renderMmrTrafficTotal();
     renderMmrNotes();
 }
+document.getElementById('mmrReportsToggle').addEventListener('click', () => {
+    const card = document.getElementById('mmrReportsStatus').closest('.mmr-reports');
+    card.classList.toggle('mmr-rep-folded'); card.dataset.foldSet = 'user';
+    renderMmrReportsStatus();
+});
+document.getElementById('mmrReportsStatus').addEventListener('click', async e => {
+    const b = e.target.closest('[data-mmr-help]');
+    if (!b) return;
+    const k = b.getAttribute('data-mmr-help');
+    const v = prompt(`Where to find "${MMR_REPORT_LABELS[k]}" in Yardi (leave blank to restore the default):`, mmrReportHelp(k));
+    if (v === null) return;
+    MMR_REPORT_HELP[k] = { text: v.trim(), t: Date.now() };
+    try { localStorage.setItem('reve-' + MMR_REPORT_HELP_KEY, JSON.stringify(MMR_REPORT_HELP)); } catch (e) {}
+    renderMmrReportsStatus();
+    if (BACKEND_URL && APP_MODE !== 'test') {
+        const remote = await backendPull(MMR_REPORT_HELP_KEY);
+        const merged = Object.assign({}, remote && typeof remote === 'object' ? remote : {}, MMR_REPORT_HELP);
+        backendPush(MMR_REPORT_HELP_KEY, merged);
+    }
+});
+setTimeout(() => { try { mmrReportHelpPull(); } catch (e) {} }, 0);
 // Prospect names counted as shows in Weekly Traffic Detail.
 function mmrTrafficNames() {
     const names = [];
@@ -9530,6 +9640,14 @@ document.getElementById('mmrExportBtn').addEventListener('click', async () => {
     XLSX.utils.book_append_sheet(wb, buildWeeklyStatsSheet(), 'Weekly Stats');
     XLSX.utils.book_append_sheet(wb, buildUnitLeasingDetailSheet(), 'Unit Leasing Detail');
     XLSX.utils.book_append_sheet(wb, buildUnitRenewalDetailSheet(), 'Unit Renewal Detail');
+    {
+        const rows = [['Weekly Traffic Detail'], [], ['Reason', '', 'Shows', 'Comments']];
+        MMR_TRAFFIC_REASONS.forEach(r => rows.push([r, '', mmrTrafficShows(r) || '', ((MMR_TRAFFIC[r] || {}).comments || '').trim()]));
+        rows.push(['TOTAL', '', MMR_TRAFFIC_REASONS.reduce((sum, r) => sum + mmrTrafficShows(r), 0)]);
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 30 }, { wch: 2 }, { wch: 8 }, { wch: 90 }];
+        XLSX.utils.book_append_sheet(wb, ws, 'Weekly Traffic Detail');
+    }
     XLSX.writeFile(wb, `MMR_-_${dateLabel}_-_REVE.xlsx`);
 });
 
@@ -19957,7 +20075,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.195';
+const APP_VERSION = '1.196';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -28427,4 +28545,77 @@ function agentLogRender() {
         }, { passive: true });
     }
     document.querySelectorAll('.editor-scroll').forEach(attach);
+})();
+
+/* Sub-tab icons (v1.196), app-wide: every sub-tab button gets a small line
+   icon picked from its label. Sub-tabs drawn later (e.g. Documents) get
+   theirs as they appear. */
+(function subtabIcons() {
+    const P = {
+        binder: '<rect x="5" y="3" width="14" height="18" rx="1.6"/><path d="M9 3v18M3.5 7.5H7M3.5 12H7M3.5 16.5H7M12 8h4M12 11.5h4"/>',
+        ledger: '<path d="M4 4.5h11a3 3 0 0 1 3 3V20H7a3 3 0 0 1-3-3z"/><path d="M4 17a3 3 0 0 1 3-3h11"/><path d="M11 6.5v6M12.8 7.6c-.4-.5-1-.7-1.8-.7-1 0-1.7.5-1.7 1.2 0 1.7 3.6.9 3.6 2.6 0 .7-.8 1.3-1.9 1.3-.8 0-1.5-.3-1.9-.8"/>',
+        card: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 9.5h19M6 15h4"/>',
+        laptop: '<rect x="5" y="5" width="14" height="10" rx="1.2"/><path d="M2.5 18.5h19l-1.5-3.5H4z"/>',
+        chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
+        docplus: '<path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V7.5z"/><path d="M14 3v4.5h4.5M12 11v6M9 14h6"/>',
+        renew: '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>',
+        people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.3 14.2A5 5 0 0 1 21.5 19"/>',
+        user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7 7 0 0 1 14 0"/>',
+        swap: '<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>',
+        xcircle: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+        key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2.5 2.5M14.5 8.5L16.5 10.5"/>',
+        list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/>',
+        box: '<path d="M3.5 7.5L12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5L12 12l8.5-4.5M12 12v9"/>',
+        lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="1.6"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+        clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+        exit: '<path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 16l-4-4 4-4M6 12h10"/>',
+        map: '<path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
+        door: '<path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M3.5 21h17"/><circle cx="14.5" cy="12.5" r=".9"/>',
+        layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+        clipboard: '<rect x="5" y="4.5" width="14" height="16.5" rx="1.5"/><rect x="9" y="2.8" width="6" height="3.4" rx=".8"/><path d="M9 16v-3M12 16v-6M15 16v-4"/>',
+        ruler: '<path d="M3.5 16.5L16.5 3.5l4 4-13 13z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>',
+        shop: '<path d="M4 9.5V20h16V9.5M3 9.5L5 4h14l2 5.5z"/><path d="M10 20v-5h4v5"/>',
+        wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="M14.5 6.5L17 4l3 3-2.5 2.5"/>',
+        cake: '<path d="M4 20.5h16V13a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M4 15.5c2 1 3 1 4 0s3-1 4 0 3 1 4 0 3-1 4 0M12 11V7.5M12 4.5v.5"/>',
+        leaf: '<path d="M5 19c0-8 6-14 15-14-1 9-6 15-14 15"/><path d="M5 19c3-4 6-6 9-7"/>',
+        boxes: '<rect x="3" y="12" width="8" height="8" rx="1"/><rect x="13" y="12" width="8" height="8" rx="1"/><rect x="8" y="3.5" width="8" height="8" rx="1"/>',
+        bed: '<path d="M3 18V7M3 13.5h18V18M21 13.5V12a3 3 0 0 0-3-3h-7v4.5"/><circle cx="7" cy="10.5" r="1.8"/>',
+        funnel: '<path d="M3.5 5h17l-6.5 8v6l-4 2v-8z"/>',
+        book: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/>',
+        help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.3-2.5 4M12 17.3h.01"/>',
+        bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3z"/>',
+        game: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7.5 10v4M5.5 12h4M15.5 11h.01M18 13h.01"/>',
+        folder: '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>',
+        check: '<circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.7 2.7L16.5 9"/>'
+    };
+    const RULES = [
+        [/^mmr$/, 'binder'], [/^commissions?/, 'ledger'], [/^pcard/, 'card'], [/^deposit/, 'laptop'],
+        [/^weekly stats/, 'chart'], [/^new leases?/, 'docplus'], [/renewals?$/, 'renew'], [/traffic/, 'people'],
+        [/^(prospects|active)/, 'user'], [/^transfers?/, 'swap'], [/^cancel/, 'xcircle'], [/^leased/, 'key'], [/^all\b/, 'list'],
+        [/^storage/, 'box'], [/^rented lockers|^lockers/, 'lock'], [/^pending/, 'clock'], [/^notice/, 'bell'], [/^move-?outs?/, 'exit'],
+        [/^site map/, 'map'], [/^door devices/, 'door'], [/^door accounts/, 'door'], [/^(\d)(st|nd|rd|th) floor|^p\d$/, 'layers'],
+        [/^info$/, 'info'], [/^reports/, 'clipboard'], [/^blueprints?/, 'ruler'], [/^retail/, 'shop'], [/^services/, 'wrench'],
+        [/^birthdays?/, 'cake'], [/^garden/, 'leaf'], [/^maintenance/, 'wrench'], [/^inventory/, 'boxes'], [/^guest suites?/, 'bed'],
+        [/^passwords?/, 'key'], [/^filters?/, 'funnel'], [/^how-?to/, 'book'], [/^questions?/, 'help'], [/^suggest/, 'bulb'],
+        [/^(snake|maze|chess)/, 'game'], [/floorplan/, 'layers']
+    ];
+    function iconFor(btn) {
+        const t = (btn.textContent || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        for (const [re, k] of RULES) if (re.test(t)) return k;
+        return btn.hasAttribute('data-docs-section') ? 'folder' : '';
+    }
+    function decorate(root) {
+        (root.querySelectorAll ? root.querySelectorAll('.wl-subtab') : []).forEach(btn => {
+            if (btn.querySelector(':scope > .st-ic')) return;
+            const k = iconFor(btn);
+            if (!k) return;
+            btn.insertAdjacentHTML('afterbegin', `<svg class="st-ic" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`);
+        });
+    }
+    decorate(document);
+    let queued = false;
+    new MutationObserver(() => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; decorate(document); }); })
+        .observe(document.body, { childList: true, subtree: true });
 })();

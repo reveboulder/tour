@@ -111,6 +111,15 @@ async function check(name, fn) {
             assert.equal(await activePanel(p), 'tab-home');
         });
 
+        await check('Leasing always opens on Tour; other sections reopen their last page', async () => {
+            await p.click('.nav-group[data-group="leasing"]'); await p.click('#navRow2 [data-tab="waitlist"]');
+            await p.click('.nav-group[data-group="residents"]'); await p.click('#navRow2 [data-tab="renewals"]');
+            await p.click('.nav-group[data-group="leasing"]');
+            assert.equal(await activePanel(p), 'tab-tour');
+            await p.click('.nav-group[data-group="residents"]');
+            assert.equal(await activePanel(p), 'tab-renewals');
+        });
+
         await check('Rented Lockers lives at Residents › Lockers; Waitlist button returns to the locker waitlist', async () => {
             await p.click('.nav-group[data-group="leasing"]'); await p.click('#navRow2 [data-tab="waitlist"]');
             await p.click('.wl-subtab[data-subtab="lockers"]');

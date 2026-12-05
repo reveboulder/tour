@@ -1,5 +1,18 @@
 [
  {
+  "v": "1.196",
+  "date": "2026-12-05",
+  "title": "New sub-tab style and icons, MMR and Reports clean-up",
+  "notes": [
+   "Sub-tabs across the app now look like the page header cards (section colour along the top when selected) with an icon each, so they no longer look like the orange upload buttons.",
+   "Change Password and Lock for Reports, Passwords and DOOR Accounts moved to Admin › Settings › Page Passwords & Locks.",
+   "Reports: slimmer file bars above the data on Commissions and PCard.",
+   "MMR: the Weekly reports card is narrower, lists each report with where to find it in Yardi (the Owner can edit those notes), shows e.g. \"5/5 uploaded, proceed with review below\" and folds away once all five are in.",
+   "MMR export: Weekly Traffic Detail now writes every row's shows and the exact on-screen TOTAL as a plain number.",
+   "Leasing always opens on Tour."
+  ]
+ },
+ {
   "v": "1.195",
   "date": "2026-12-05",
   "title": "Clearer Residents upload",
