@@ -7,9 +7,9 @@
      ("warm" message with the list of files), then served from the device.
    - The shared backend (Google Apps Script) is never cached: the app
      handles offline saving itself. */
-const CACHE = 'reve-office-1.196';   // follows APP_VERSION; a new version clears the old copies
+const CACHE = 'reve-office-1.197';   // follows APP_VERSION; a new version clears the old copies
 const CORE = [
-    './', './index.html', './app.js', './app.css', './suggestions.js', './versions.json', './manifest.webmanifest',
+    './', './index.html', './app.js', './app.css', './blueprints.js', './editors.js', './suggestions.js', './versions.json', './manifest.webmanifest',
     './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
     'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
@@ -68,7 +68,7 @@ self.addEventListener('fetch', e => {
     const same = url.origin === self.location.origin;
     // The page, its code (app.js / app.css) and the version list: network
     // first (never a cached copy, so page and code always match), device copy offline.
-    const pageCode = same && /\/(app\.js|app\.css)$/.test(url.pathname);
+    const pageCode = same && /\/(app\.js|app\.css|blueprints\.js|editors\.js)$/.test(url.pathname);
     if (r.mode === 'navigate' || (same && /\/(index\.html)?$/.test(url.pathname)) || (same && url.pathname.endsWith('/versions.json')) || pageCode) {
         const key = r.mode === 'navigate' ? './index.html' : url.pathname.endsWith('/versions.json') ? './versions.json' : pageCode ? './' + url.pathname.split('/').pop() : './index.html';
         e.respondWith((async () => {

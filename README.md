@@ -7,7 +7,7 @@ Blueprints, INFO). Live at <https://reveboulder.github.io/tour/>.
 
 ## How it's built
 
-- `index.html` — the page markup; `app.js` — all app code; `app.css` — all styles.
+- `index.html` — the page markup; `app.js` — the app code; `app.css` — all styles; `blueprints.js` and `editors.js` — Admin › Blueprints and the Documents editors, loaded the first time they are opened.
 - `suggestions.js` — storage, file format and copy tracking for
   Help › Suggest Improvements (kept separate so it can be unit tested).
 - `documents/`, `floorplans/`, `MEDIA_Floorplans/`, `stickers/` — static files.

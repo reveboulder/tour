@@ -1,10 +1,13 @@
 # REVE Office (reveboulder/tour)
 
 Single-page leasing office app for REVE Boulder (served by GitHub Pages from
-`main`): `index.html` (the page markup), `app.js` (all app code, one classic
+`main`): `index.html` (the page markup), `app.js` (the app code, one classic
 script loaded at the end of the page) and `app.css` (all styles), plus
-`suggestions.js`, `sw.js` (offline support) and the static `documents/`,
-`floorplans/`, `MEDIA_Floorplans/` and `stickers/` folders.
+`blueprints.js` and `editors.js` (Admin › Blueprints and the Documents
+editors, loaded on first use by `loadFeature()` with `?v=APP_VERSION`; list
+any new such file in `sw.js` too), `suggestions.js`, `sw.js` (offline
+support) and the static `documents/`, `floorplans/`, `MEDIA_Floorplans/` and
+`stickers/` folders.
 
 - Never commit confidential files, resident or prospect data, or uploaded reports.
   User files stay out of the repo.
