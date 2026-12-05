@@ -48,7 +48,8 @@ function serve() {
         });
         const page = await ctx.newPage();
         // Start from an empty list: mark the ideas an update adds (SUGG_SEEDS) as already added.
-        await page.addInitScript(() => { if (!localStorage.getItem('reve-suggestions-seeded')) localStorage.setItem('reve-suggestions-seeded', JSON.stringify(['sfuture-compare'])); });
+        const SEED_IDS = [...require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app.js'), 'utf8').matchAll(/\{ id: '(sfuture-[\w-]+)'/g)].map(m => m[1]);
+        await page.addInitScript(SEED_IDS => { if (!localStorage.getItem('reve-suggestions-seeded')) localStorage.setItem('reve-suggestions-seeded', JSON.stringify(SEED_IDS)); }, SEED_IDS);
         // Signed in as an agent so the Agent Login screen doesn't cover the page.
         await page.addInitScript(() => {
             if (localStorage.getItem('reve-agent-session')) return;

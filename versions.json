@@ -1,5 +1,17 @@
 [
  {
+  "v": "1.197",
+  "date": "2026-12-05",
+  "title": "Residents defaults and MTM, safer replace, faster start, Reports on phones",
+  "notes": [
+   "Residents: once Moved In is checked, a blank Pet or Parking becomes N/A. New MTM (month-to-month) status keeps a resident active with no set move-out date.",
+   "Residents › Upload data (replace) and Clear now download a backup of the current list first.",
+   "Two leftover non-resident entries were removed from the shared Residents list; Backend Health › Clean up can now remove the old carpet measurements data.",
+   "Faster start: Blueprints and the Documents editors load only when first opened.",
+   "Commissions and PCard: rows show as cards on phones, and dark mode is tidied up."
+  ]
+ },
+ {
   "v": "1.196",
   "date": "2026-12-05",
   "title": "New sub-tab style and icons, MMR and Reports clean-up",

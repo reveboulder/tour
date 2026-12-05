@@ -4243,3 +4243,34 @@ body.dark-mode #mmrPanel-weekly .mmr-reports { background: #232323; box-shadow: 
 .mmr-rep-toggle { border: 1px solid var(--line); background: #fff; border-radius: 999px; font: inherit; font-size: 11.5px; font-weight: 700; padding: 2px 10px; cursor: pointer; color: var(--ink-soft); }
 .mmr-reports.mmr-rep-folded .mmr-reports-status, .mmr-reports.mmr-rep-folded > .empty-note:not(#mmrReportsMsg) { display: none; }
 @media (max-width: 700px) { .mmr-io-bar.rp-grid { grid-template-columns: 1fr; } }
+
+/* Dark mode pass for Commissions / PCard (v1.197). */
+body.dark-mode .wl-remove { background: #2a2a2a; border-color: #444; color: #cfcac2; }
+body.dark-mode .wl-remove:hover { border-color: #e06a5a; color: #ff8a7a; }
+body.dark-mode .pay-period-horizontal input#ppCurrentStart { background: #3a3218; border-color: #8a7420; color: var(--ink); color-scheme: dark; }
+body.dark-mode .mmr-lease-field.mmr-next-field { background: #3a3218; border-color: #b8961a; }
+body.dark-mode .mmr-table input[type="date"], body.dark-mode .pcard-table input { color-scheme: dark; }
+
+/* Phones (v1.197): Commissions and PCard rows become cards, each field
+   labelled with its column name (filled in by labelReportTables). */
+@media (max-width: 700px) {
+  .comm-top-row { flex-direction: column; align-items: stretch; }
+  .comm-top-row .pay-period-card { width: 100%; box-sizing: border-box; }
+  .comm-top-row .rp-files { flex: none; flex-wrap: wrap; }
+  .comm-top-row #commExportBtn { margin-left: 0 !important; width: 100% !important; }
+  #adminPanel-commissions .mmr-table-wrap, #adminPanel-pcard .mmr-table-wrap { overflow: visible; border: 0; }
+  #adminPanel-commissions .mmr-lease-table, #adminPanel-pcard .pcard-table { display: block; min-width: 0 !important; width: 100%; border: 0; }
+  #adminPanel-commissions .mmr-lease-table thead, #adminPanel-pcard .pcard-table thead { display: none; }
+  #adminPanel-commissions .mmr-lease-table tbody, #adminPanel-pcard .pcard-table tbody { display: block; }
+  #adminPanel-commissions .mmr-lease-table tr, #adminPanel-pcard .pcard-table tr { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 12px 12px 10px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(20,15,5,0.04); }
+  #adminPanel-commissions .mmr-lease-table td, #adminPanel-pcard .pcard-table td { display: flex; flex-direction: column; gap: 3px; border: 0 !important; padding: 0 !important; background: none !important; min-width: 0; }
+  #adminPanel-commissions .mmr-lease-table td[data-label]::before, #adminPanel-pcard .pcard-table td[data-label]::before { content: attr(data-label); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); }
+  #adminPanel-commissions .mmr-lease-table td input, #adminPanel-commissions .mmr-lease-table td select, #adminPanel-pcard .pcard-table td input { width: 100% !important; min-width: 0; box-sizing: border-box; font-size: 16px; }
+  #adminPanel-commissions .mmr-lease-table td:last-child, #adminPanel-pcard .pcard-table td:last-child { position: absolute; top: 8px; right: 8px; }
+  #adminPanel-commissions .mmr-lease-table td:nth-child(2) { padding-right: 46px !important; }
+  #adminPanel-pcard .pcard-table td:first-child { padding-right: 46px !important; }
+  #adminPanel-commissions .mmr-lease-table td[colspan], #adminPanel-pcard .pcard-table td[colspan] { grid-column: 1 / -1; position: static; }
+  #adminPanel-commissions .mmr-lease-table td.wide, #adminPanel-pcard .pcard-table td.wide { grid-column: 1 / -1; }
+  body.dark-mode #adminPanel-commissions .mmr-lease-table tr, body.dark-mode #adminPanel-pcard .pcard-table tr { background: #232323; border-color: #3d3d3d; box-shadow: none; }
+  .pcard-actions { flex-wrap: wrap; }
+}
