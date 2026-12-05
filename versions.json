@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.198",
+  "date": "2026-12-05",
+  "title": "Automatic checks for the downloads",
+  "notes": [
+   "New automatic checks before every update: the MMR download (with and without last week's file), Commissions and PCard exports, the Deposit Accounting email, and Residents saving between two devices.",
+   "MMR download: Weekly Traffic Detail reads reason labels in every format Excel uses."
+  ]
+ },
+ {
   "v": "1.197",
   "date": "2026-12-05",
   "title": "Residents defaults and MTM, safer replace, faster start, Reports on phones",
