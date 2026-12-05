@@ -1343,32 +1343,34 @@ const LOCKER_DIRTY = new Set();
 const LOCKER_FIELDS = ['building', 'location', 'room', 'locker', 'keyCode', 'resident', 'keys', 'status'];
 const LOCKER_STATUSES = ['', 'FULL', 'EMPTY', '?'];
 function seedLockerRows() {
-    // [building, location, room, locker #, key cylinder code, resident placeholder, keys in HandyTrac, status]
+    // [building, location, room, locker #, key cylinder code (left blank here: codes are
+    // entered in the app and saved to the shared list, never kept in this public code),
+    // resident placeholder, keys in HandyTrac, status]
     const seed = [
-        ['1', '--', '--', '9', 'M1509', '', '1', 'FULL'],
-        ['1', '--', '--', '23', 'M1523', 'RENTED - Unknown', '1', 'FULL'],
-        ['1', '--', '--', '27', 'M1527', 'VACANT', '1', 'EMPTY'],
-        ['1', '--', '--', '31', 'M1531', 'RENTED - Unknown', '1', 'FULL'],
-        ['1', '--', '--', '40', 'M1540', '', '1', 'FULL'],
-        ['1', '--', '--', '46', 'M1546', '?', '0', '?'],
-        ['1', '--', '--', '50', 'M1550', '', '1', 'FULL'],
-        ['1', '--', '--', '53', 'M1553', '', '1', 'FULL'],
-        ['1', '--', '--', '54', 'M1554', '', '1', 'FULL'],
-        ['1', '--', '--', '55', 'M1555', '', '1', 'EMPTY'],
-        ['1', '--', '--', '56', 'M1556', '', '3', 'FULL'],
-        ['1', '--', '--', '57', 'M1557', '', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '--', 'M1552', '?', '0', '?'],
-        ['2', 'P2', 'P225B', '4', 'M1528', 'RENTED - Unknown', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '11', 'M1536', '', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '10', 'M1521', '', '1', 'EMPTY'],
-        ['2', 'P2', 'P225B', '9', 'M1543', 'RENTED - Unknown', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '8', 'M1537', '', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '7', 'M1546', '', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '6', 'M1518', '', '1', 'EMPTY'],
-        ['2', 'P2', 'P225B', '5', 'LJZ82458', 'VACANT', '0', 'EMPTY'],
-        ['2', 'P2', 'P225B', '3', 'M1538', '', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '2', 'M1526', '', '1', 'FULL'],
-        ['2', 'P2', 'P225B', '1', 'M1541', '', '1', 'FULL']
+        ['1', '--', '--', '9', '', '', '1', 'FULL'],
+        ['1', '--', '--', '23', '', 'RENTED - Unknown', '1', 'FULL'],
+        ['1', '--', '--', '27', '', 'VACANT', '1', 'EMPTY'],
+        ['1', '--', '--', '31', '', 'RENTED - Unknown', '1', 'FULL'],
+        ['1', '--', '--', '40', '', '', '1', 'FULL'],
+        ['1', '--', '--', '46', '', '?', '0', '?'],
+        ['1', '--', '--', '50', '', '', '1', 'FULL'],
+        ['1', '--', '--', '53', '', '', '1', 'FULL'],
+        ['1', '--', '--', '54', '', '', '1', 'FULL'],
+        ['1', '--', '--', '55', '', '', '1', 'EMPTY'],
+        ['1', '--', '--', '56', '', '', '3', 'FULL'],
+        ['1', '--', '--', '57', '', '', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '--', '', '?', '0', '?'],
+        ['2', 'P2', 'P225B', '4', '', 'RENTED - Unknown', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '11', '', '', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '10', '', '', '1', 'EMPTY'],
+        ['2', 'P2', 'P225B', '9', '', 'RENTED - Unknown', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '8', '', '', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '7', '', '', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '6', '', '', '1', 'EMPTY'],
+        ['2', 'P2', 'P225B', '5', '', 'VACANT', '0', 'EMPTY'],
+        ['2', 'P2', 'P225B', '3', '', '', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '2', '', '', '1', 'FULL'],
+        ['2', 'P2', 'P225B', '1', '', '', '1', 'FULL']
     ];
     const rows = {};
     seed.forEach((r, i) => {
@@ -19913,7 +19915,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.192';
+const APP_VERSION = '1.193';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }

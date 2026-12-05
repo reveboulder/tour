@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.193",
+  "date": "2026-12-05",
+  "title": "Locker key codes kept out of the public code",
+  "notes": [
+   "The starter Rented Lockers list no longer includes key cylinder codes; codes are entered in the app and live only in the team's shared list."
+  ]
+ },
+ {
   "v": "1.192",
   "date": "2026-12-05",
   "title": "Tour icon buttons, menu section stops, Measurements Needed, Residents › Lockers",
