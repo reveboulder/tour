@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.191",
+  "date": "2026-12-05",
+  "title": "Waitlist amenity preferences, Expiring status filter, Sitemap controls",
+  "notes": [
+   "Waitlist: each prospect can mark Corner, Mountain View and Floor Level preferences. Possible upcoming units that match more of them are listed first, and every unit shows small letter tags (C, M, floor) for its amenities.",
+   "Expiring: a new Status filter (Current, Notice, Renewed), for example to hide units that have already renewed.",
+   "Sitemap: the floor buttons and colour legend now sit in the map's upper-left corner, and a center button (upper right) fits the whole floor on screen."
+  ]
+ },
+ {
   "v": "1.190",
   "date": "2026-12-04",
   "title": "New page headers",

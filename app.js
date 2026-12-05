@@ -3963,7 +3963,10 @@ const EXPIRING_META_KEY = 'reve-expiring-meta';
 const EXPIRING_DATA_KEY = 'reve-expiring-data';
 let EXPIRING_UNITS = [];
 let EXPIRING_META = null;
-let activeExpType = [], activeExpFloorplan = [], activeExpFloor = [], activeExpBldg = [], activeExpAmenity = [];
+let activeExpType = [], activeExpFloorplan = [], activeExpFloor = [], activeExpBldg = [], activeExpAmenity = [], activeExpStatus = [];
+// Expiring › Status: Current, Notice, or Renewed (marked renewed on the Renewals tab).
+const EXP_STATUSES = ['Current', 'Notice', 'Renewed'];
+function expStatusOf(r) { return renewalRenewedFor(r.unit, r.leaseTo) ? 'Renewed' : (r.status === 'Notice' ? 'Notice' : 'Current'); }
 
 // Excel's epoch is 1899-12-30 (keeps the historical Feb 29 1900 bug intact).
 function excelSerialToDate(serial) {
@@ -4165,7 +4168,8 @@ function updateExpCaptionStates() {
         ['expNameFilters', activeExpFloorplan.length > 0, chipFilterLabel(activeExpFloorplan, c => c, 'Floorplan')],
         ['expFloorFilters', activeExpFloor.length > 0, chipFilterLabel(activeExpFloor, f => `Fl ${f}`, 'Floor')],
         ['expBldgFilters', activeExpBldg.length > 0, chipFilterLabel(activeExpBldg, b => b, 'Building')],
-        ['expAmenityFilters', activeExpAmenity.length > 0, chipFilterLabel(activeExpAmenity, a => a, 'Amenity')]
+        ['expAmenityFilters', activeExpAmenity.length > 0, chipFilterLabel(activeExpAmenity, a => a, 'Amenity')],
+        ['expStatusFilters', activeExpStatus.length > 0, chipFilterLabel(activeExpStatus, a => a, 'Status')]
     ];
     map.forEach(([id, isActive, labelText]) => {
         const cap = document.querySelector(`.filter-caption[data-target="${id}"]`);
@@ -4185,6 +4189,7 @@ function rebuildExpiringFilters() {
     activeExpBldg = activeExpBldg.filter(b => bldgCodes.includes(b));
 
     buildFilterChips(document.getElementById('expTypeFilters'), typeOrderPH, t => t, () => activeExpType, v => activeExpType = v, renderExpiringList, updateExpCaptionStates);
+    buildFilterChips(document.getElementById('expStatusFilters'), EXP_STATUSES, v => v, () => activeExpStatus, v => activeExpStatus = v, renderExpiringList, updateExpCaptionStates);
     buildFilterChips(document.getElementById('expAmenityFilters'), UNIT_AMENITIES, v => v, () => activeExpAmenity, v => activeExpAmenity = v, renderExpiringList, updateExpCaptionStates);
 
     const nameBox = document.getElementById('expNameFilters');
@@ -4217,7 +4222,7 @@ document.getElementById('expClearFiltersBtn').addEventListener('click', () => {
     document.getElementById('expiringMoveInDate').value = '';
     document.getElementById('expiringMoveInAfter').value = '';
     document.getElementById('expSqftMin').value = ''; document.getElementById('expSqftMax').value = '';
-    activeExpType = []; activeExpFloorplan = []; activeExpFloor = []; activeExpBldg = []; activeExpAmenity = [];
+    activeExpType = []; activeExpFloorplan = []; activeExpFloor = []; activeExpBldg = []; activeExpAmenity = []; activeExpStatus = [];
     rebuildExpiringFilters();
     renderExpiringList();
 });
@@ -4248,6 +4253,7 @@ function renderExpiringList() {
             if (!u || !activeExpType.includes(unitTypeCategoryPH(u))) return false;
         }
         if (activeExpAmenity.length && !activeExpAmenity.some(a => unitMatchesAmenity(byUnit[r.unit] || { unit: r.unit }, a))) return false;
+        if (activeExpStatus.length && !activeExpStatus.includes(expStatusOf(r))) return false;
         return true;
     });
 
@@ -5387,6 +5393,30 @@ function waitlistBedsMatchesUnit(bedsVal, u) {
 }
 function fmtShortDate(d) { return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`; }
 
+// Waitlist amenity preferences (per prospect): Corner, Mountain View and
+// Floor Level (any of floors 1-4). Units that meet more of them rank first;
+// units that meet none still show, after the others.
+function wlUnitFloor(u) { return String(u.floor || String(u.unit || '').charAt(1) || ''); }
+function wlPrefFloors(row) { return String(row.prefFloor || '').split(',').filter(Boolean); }
+function wlHasPrefs(row) { return !!(row.prefCorner || row.prefMv || wlPrefFloors(row).length); }
+function wlPrefScore(row, u) {
+    let n = 0;
+    if (row.prefCorner && CORNER_UNITS.has(u.unit)) n++;
+    if (row.prefMv && MOUNTAIN_VIEW_UNITS.has(u.unit)) n++;
+    const fl = wlPrefFloors(row);
+    if (fl.length && fl.includes(wlUnitFloor(u))) n++;
+    return n;
+}
+// Single-letter tags on a unit: C = corner, M = mountain view, plus its floor
+// number when the prospect picked floors. Filled = one the prospect asked for.
+function wlUnitTags(row, u) {
+    const t = [];
+    if (CORNER_UNITS.has(u.unit)) t.push(`<span class="wl-tag${row.prefCorner ? ' on' : ''}" title="Corner unit">C</span>`);
+    if (MOUNTAIN_VIEW_UNITS.has(u.unit)) t.push(`<span class="wl-tag${row.prefMv ? ' on' : ''}" title="Mountain view">M</span>`);
+    const fl = wlPrefFloors(row), f = wlUnitFloor(u);
+    if (fl.length && f) t.push(`<span class="wl-tag${fl.includes(f) ? ' on' : ''}" title="Floor ${escapeAttr(f)}">${escapeHtml(f)}</span>`);
+    return t.length ? `<span class="wl-tags">${t.join('')}</span>` : '';
+}
 function computePossibleUnits(row) {
     const window = parseWaitlistMoveInWindow(row.moveIn);
     const todayMidnight = new Date();
@@ -5397,7 +5427,7 @@ function computePossibleUnits(row) {
         if (u.leaseTo < todayMidnight) return false; // already past — not actually upcoming
         if (renewalRenewedFor(u.unit, u.leaseTo)) return false; // already renewing this lease — not actually coming up
         return true;
-    }).sort((a, b) => a.leaseTo - b.leaseTo).slice(0, 10);
+    }).sort((a, b) => (wlPrefScore(row, b) - wlPrefScore(row, a)) || (a.leaseTo - b.leaseTo)).slice(0, 10);
 }
 
 /* ---------- rendering ---------- */
@@ -5479,7 +5509,7 @@ function renderWaitlist() {
             : (r.transfer ? '<span class="wl-status-pill wl-status-transfer">Transfer</span>' : '');
         const matches = computePossibleUnits(r);
         const possibleHtml = matches.length
-            ? matches.map(u => `<button type="button" class="wl-unit-hit" data-unit="${escapeAttr(u.unit)}" title="Open Apt ${escapeAttr(u.unit)} in the Tour tab">Apt ${escapeHtml(u.unit)} (${escapeHtml(u.floorplan)} \u2014 ${fmtShortDate(u.leaseTo)})</button>`).join(' ')
+            ? matches.map(u => `<button type="button" class="wl-unit-hit${wlHasPrefs(r) && wlPrefScore(r, u) ? ' pref' : ''}" data-unit="${escapeAttr(u.unit)}" title="Open Apt ${escapeAttr(u.unit)} in the Tour tab">Apt ${escapeHtml(u.unit)} (${escapeHtml(u.floorplan)} \u2014 ${fmtShortDate(u.leaseTo)})${wlUnitTags(r, u)}</button>`).join(' ')
             : '\u2014';
         const isPreset = WAITLIST_AGENT_PRESETS.includes(r.agent);
         const agentOtherVisible = !isPreset && r.agent !== '';
@@ -5519,6 +5549,13 @@ function renderWaitlist() {
                 <label class="wl-checks"><input type="checkbox" data-field="cancel" ${r.cancel ? 'checked' : ''}> Cancel</label>
                 <label class="wl-checks"><input type="checkbox" data-field="leased" ${r.leased ? 'checked' : ''}> Leased</label>
                 <div class="wl-possible"><b>Possible upcoming units:</b> ${possibleHtml}</div>
+            </div>
+            <div class="wl-prefs" role="group" aria-label="Amenity preferences">
+                <span class="wl-prefs-lbl">Amenity preferences</span>
+                <button type="button" class="wl-pref${r.prefCorner ? ' on' : ''}" data-pref="prefCorner" aria-pressed="${!!r.prefCorner}"><span class="wl-tag">C</span> Corner</button>
+                <button type="button" class="wl-pref${r.prefMv ? ' on' : ''}" data-pref="prefMv" aria-pressed="${!!r.prefMv}"><span class="wl-tag">M</span> Mountain View</button>
+                <span class="wl-prefs-floor">Floor Level ${['1', '2', '3', '4'].map(f => `<button type="button" class="wl-pref wl-pref-fl${wlPrefFloors(r).includes(f) ? ' on' : ''}" data-pref-floor="${f}" aria-pressed="${wlPrefFloors(r).includes(f)}" title="Floor ${f}">${f}</button>`).join('')}</span>
+                ${wlHasPrefs(r) ? '<span class="wl-prefs-note">Best matches listed first</span>' : ''}
             </div>
         </div>`;
     }).join('');
@@ -5584,6 +5621,24 @@ function renderWaitlist() {
                 pushWaitlistDirtyDebounced();
                 renderWaitlist();
                 if (field === 'leased' && e.target.checked) residentFromWaitlist(id);
+            });
+        });
+        [...card.querySelectorAll('.wl-pref')].forEach(btn => {
+            btn.addEventListener('click', () => {
+                const r = WAITLIST_ROWS[id];
+                const fl = btn.getAttribute('data-pref-floor');
+                if (fl) {
+                    const set = new Set(wlPrefFloors(r));
+                    set.has(fl) ? set.delete(fl) : set.add(fl);
+                    r.prefFloor = [...set].sort().join(',');
+                } else {
+                    const k = btn.getAttribute('data-pref');
+                    r[k] = !r[k];
+                }
+                WAITLIST_DIRTY.add(id);
+                persistWaitlistLocal();
+                pushWaitlistDirtyDebounced();
+                renderWaitlist();
             });
         });
         [...card.querySelectorAll('.wl-unit-hit')].forEach(btn => {
@@ -20008,7 +20063,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.190';
+const APP_VERSION = '1.191';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -20773,7 +20828,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-review-renewals": {"title": "Review Monthly Renewals", "icon": "🔁", "category": "Renewals", "steps": ["Export the Renewal Offer Analysis report and upload it on the Renewals tab (\"Upload file\").", "The cards at the top show each month's Pending, Renewed and Notice counts.", "The list defaults to Status: Pending. Use the Month dropdown to focus on one month.", "For each unit, check \"Renewed?\" when the resident renews or \"Notice?\" when they give notice — only one can be checked.", "Add notes in the Notes column (the box grows as you type). Tip: start typing \"leas\" and press Tab to fill in \"lease is out for signature\".", "A 🚩 flag means the lease ends within 30 days (or has already ended) with no decision recorded — follow up on those first.", "Generate Renewal Offer PDF downloads the offer and also saves it to Documents › Renewal Offers and the \"Renewal Offers\" Google Drive folder as \"Renewal Offer - Apartment <unit>_<Last name>\" (a newer one replaces the older).", "Re-uploading a newer report keeps your checkboxes and notes for the same lease; only dates and rates refresh. If a unit comes back with a later lease end (e.g. after a short-term renewal), it starts fresh as Pending with blank notes, and the old decision and notes show in gray under the notes box. For older records made before this, click \"Start fresh for this lease\" under the notes.", "Renewed units also show as Renewed on the Expiring tab and stop being suggested on the Waitlist."], "rev": 3},
     "builtin-waitlist": {"title": "Add and Follow Up with Waitlist Prospects", "icon": "📝", "category": "Waitlist", "steps": ["Open the Waitlist tab and click \"+ Add Prospect\".", "Fill in Agent, Prospect name, Beds, Move-In Date, Phone and Email (Rent is optional).", "Use \"Prospect Details & Notes\" for preferences, and \"Agent Follow-Up Notes\" for each contact — include the date (e.g. \"Notified of 4420 on 7/2\").", "\"Possible upcoming units\" lists units from the Expiring tab that match the prospect's Beds and end before their Move-In Date.", "Check Cancel or Leased when they drop off or sign — they move to the Cancelled or Leased tab.", "Filter by Agent, Beds or Move-In Month; \"Clear filters\" resets them. The × button removes a prospect."]},
     "builtin-storage": {"title": "Track Storage Locker Interest", "icon": "📦", "category": "Waitlist", "steps": ["On the Waitlist tab, click the Storage tab on the right.", "Click \"+ Add Entry\" and fill in Name, Unit, and Email or phone.", "Check \"Contacted\" once you've reached out.", "Drag the ≡ handle at the left of a row to move it up or down (or focus it and use the arrow keys) — the order is shared with the team.", "Use the × button to remove an entry permanently."]},
-    "builtin-site-map": {"title": "Use the Interactive Site Map", "icon": "🗺️", "category": "Sitemap", "steps": ["Open the Sitemap tab and pick a floor: 1st, 2nd, 3rd or 4th.", "Orange units are available now (from today's pricing sheet); gray units aren't currently available.", "Hover (or tap) a unit for options: \"Load in Tour\" opens it in the Tour tab, \"Watch Video\" plays its video tour when one is on file, and \"See Floorplan\" opens its floorplan from Documents \u203a Floorplans (a Measurements version first, otherwise any matching floorplan).", "Retail suites and the Leasing Office are clickable when they have a website — they open it in a new tab.", "\"E\" boxes mark elevators; light corridors show the interior hallways.", "On the 2nd floor, gray outlined numbers mark the upper floor of the two-story townhomes below."]},
+    "builtin-site-map": {"title": "Use the Interactive Site Map", "icon": "🗺️", "category": "Sitemap", "rev": 2, "steps": ["Open the Sitemap tab and pick a floor with the 1–4 buttons in the map's upper-left corner (the colour legend sits just below them). Tap the round center button in the map's upper-right corner to fit the whole floor on screen.", "Orange units are available now (from today's pricing sheet); gray units aren't currently available.", "Hover (or tap) a unit for options: \"Load in Tour\" opens it in the Tour tab, \"Watch Video\" plays its video tour when one is on file, and \"See Floorplan\" opens its floorplan from Documents \u203a Floorplans (a Measurements version first, otherwise any matching floorplan).", "Retail suites and the Leasing Office are clickable when they have a website — they open it in a new tab.", "\"E\" boxes mark elevators; light corridors show the interior hallways.", "On the 2nd floor, gray outlined numbers mark the upper floor of the two-story townhomes below."]},
     "builtin-door-devices": {"title": "Find Door Devices and Keys (Sitemap › DOOR Devices)", "icon": "🔑", "category": "Sitemap", "steps": ["Open Sitemap and pick \"DOOR Devices\". Every door access device shows as a dot on the buildings and the P1 / P2 garage maps; hover a dot for its name.", "Search highlights matching devices. Named Keys (e.g. \"Common Doors\") highlight a saved set of doors together: \"+ Add New Key\", pick the doors and Save Key. Keys are shared with the team.", "Click a dot to see its photo; switch between the wide view, the standard view and the device close-up.", "Upload Images: name each photo after its device, e.g. \"DOOR-B1 Pearl - North Hallway Entry.jpg\", adding -wide or -device for those views. Photos are saved to Documents › Sitemaps › DOOR Devices and linked automatically; the newest photo of a view wins.", "\"Images Still Needed\" lists devices without photos.", "Admin Edit (Admin password) moves dots and adds, renames or deletes devices; click Save when done."], "rev": 2},
     "builtin-print-docs": {"title": "Print Move-in Documents and Signs", "icon": "🖨️", "category": "Documents", "steps": ["Open the Documents tab and pick a section: Move-in Docs, Building Signs, Forms or Bulletin.", "Click Print on a document. Most print two half-sheets per page, ready to cut; each card says \"Prints 2 per page\" or \"Prints full sheet\".", "Open shows the document in a new tab; Download saves the original file.", "Use Details (top right) for a compact list that fits everything on one screen, or Preview for page thumbnails."]},
     "builtin-floorplan-files": {"title": "Find and Download Floorplan Images", "icon": "📐", "category": "Documents", "steps": ["Open Documents and click the Floorplans sub-tab.", "Narrow the list with the bubbles at the top: Beds, Level, Building and Floorplan (pick several in a row to include any of them).", "Or type a floorplan (e.g. B5) or a unit number (e.g. 4334) in the search box to find the plan for that unit.", "Click Open to view a floorplan in a new tab, or Download to save it.", "Tags in the file name show as labels and get their own filters: Style (2D / 3D), Floors (Upper / Lower / Combined) and Tags (Mirror, Measurements, Balcony).", "To add or update floorplans, upload files to the MEDIA_Floorplans folder on GitHub, named floorplan-sqft-tags in any tag order (e.g. \"B5-1211-3D.jpg\", \"LW1-1732-upper-mirror-2D.jpg\"), then click \"Refresh list\"."]},
@@ -21011,7 +21066,9 @@ const SUGG_BUILT = [
     'smwzdjb8ki8ht',   // v1.173 Tour search above the pamphlet + unit setup step
     'smx99wuniynip',   // v1.181 Home page (2×2 section cards + Updates)
     'smx99yzbmq6pp',   // v1.181 R home button + Return Home banner
-    'smx9bjpps1w20'    // v1.181 Leasing › Prospects (lead email → pamphlets + reply draft)
+    'smx9bjpps1w20',   // v1.181 Leasing › Prospects (lead email → pamphlets + reply draft)
+    'smxap71hwyuwd',   // v1.191 Waitlist amenity preferences (Corner / Mountain View / Floor) + tags
+    'smxap3jghj9mm'    // v1.191 Expiring Status filter
 ];
 const SUGG_SEEDS = [
     { id: 'sfuture-compare', created: '2026-11-27T21:30:00.000Z',
@@ -22493,6 +22550,7 @@ function renderSitemap() {
     const svg = sitemapFloorSvg(sitemapCurrentFloor);
     const units = Object.keys(floor.units);
     wrap.innerHTML = `<svg viewBox="20 150 1120 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Level ${sitemapCurrentFloor} site map">${svg}</svg>`;
+    if (document.getElementById('sitemapStage')?.classList.contains('fit')) sitemapFitSize();
     note.textContent = `Level ${sitemapCurrentFloor} \u2014 ${units.length} units, laid out as on the approved site map. Live availability from the current pricing sheet. Hover a unit for options.`;
     [...wrap.querySelectorAll('[data-unit]')].forEach(el => {
         const unit = el.getAttribute('data-unit');
@@ -23511,17 +23569,61 @@ function doorSvgPoint(svgEl, e) {
         document.getElementById('doorKeyStatus').textContent = 'Door device changes saved for the team.';
     });
 })();
+// Sitemap: Site Map / DOOR Devices switch above the map; floor buttons
+// (1-4) and the colour legend sit in the map's upper-left corner.
+let sitemapLastFloor = 1;
 [...document.querySelectorAll('[data-sitemap-floor]')].forEach(btn => {
     btn.addEventListener('click', () => {
         const v = btn.getAttribute('data-sitemap-floor');
-        sitemapCurrentFloor = v === 'doors' ? 'doors' : parseInt(v, 10);
-        [...document.querySelectorAll('[data-sitemap-floor]')].forEach(b => b.classList.toggle('active', b === btn));
         const doors = v === 'doors';
-        ['sitemapSvgWrap', 'sitemapCoverageNote', 'sitemapLegend'].forEach(id => { document.getElementById(id).style.display = doors ? 'none' : ''; });
+        if (!doors && v !== 'site') sitemapLastFloor = parseInt(v, 10);
+        sitemapCurrentFloor = doors ? 'doors' : sitemapLastFloor;
+        document.querySelectorAll('.sitemap-toolbar [data-sitemap-floor]').forEach(b => b.classList.toggle('active', b.getAttribute('data-sitemap-floor') === (doors ? 'doors' : 'site')));
+        document.querySelectorAll('.sitemap-fl').forEach(b => b.classList.toggle('active', b.getAttribute('data-sitemap-floor') === String(sitemapLastFloor)));
+        ['sitemapStage', 'sitemapCoverageNote'].forEach(id => { document.getElementById(id).style.display = doors ? 'none' : ''; });
         document.getElementById('doorPanel').style.display = doors ? '' : 'none';
         if (doors) { renderDoors(); pullDoorData(); } else renderSitemap();
     });
 });
+// Center: fit the whole floor in the visible screen (below the top bar) and
+// scroll it into the middle; the map stays fitted until the page is resized.
+// Height of a top bar that stays on screen while scrolling (0 if none).
+function sitemapBarH() {
+    const el = document.querySelector('.top-tabs-wrap');
+    if (!el) return 0;
+    const p = getComputedStyle(el).position;
+    return p === 'sticky' || p === 'fixed' ? Math.max(0, el.getBoundingClientRect().bottom) : 0;
+}
+// Size the map so the whole floor fits on screen. Returns false if no map.
+function sitemapFitSize() {
+    const wrap = document.getElementById('sitemapSvgWrap'), stage = document.getElementById('sitemapStage');
+    const svg = wrap && wrap.querySelector('svg');
+    if (!svg) return false;
+    const barH = sitemapBarH();
+    const vb = svg.viewBox.baseVal, aspect = vb && vb.height ? vb.width / vb.height : 1120 / 760;
+    const availH = window.innerHeight - barH - 24 - 22; // margins + wrap padding/border
+    const availW = wrap.clientWidth - 20;
+    const w = Math.max(200, Math.min(availW, availH * aspect));
+    stage.classList.add('fit');
+    svg.style.width = w + 'px';
+    wrap.scrollLeft = 0;
+    return true;
+}
+function sitemapFit() {
+    if (!sitemapFitSize()) return;
+    const barH = sitemapBarH();
+    const r = document.getElementById('sitemapStage').getBoundingClientRect();
+    const top = window.scrollY + r.top - barH - Math.max(12, (window.innerHeight - barH - r.height) / 2);
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
+function sitemapUnfit() {
+    const stage = document.getElementById('sitemapStage');
+    if (!stage || !stage.classList.contains('fit')) return;
+    stage.classList.remove('fit');
+    const svg = document.querySelector('#sitemapSvgWrap svg'); if (svg) svg.style.width = '';
+}
+document.getElementById('sitemapCenterBtn').addEventListener('click', sitemapFit);
+window.addEventListener('resize', debounce(() => { if (document.getElementById('sitemapStage').classList.contains('fit')) sitemapFit(); }, 200));
 renderSitemap();
 
 try {
