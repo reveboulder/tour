@@ -40,7 +40,7 @@ async function check(name, fn) {
         const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
         await ctx.route('**/*', route => {
             const url = route.request().url();
-            const lib = process.env.LIB_DIR && (/xlsx\.full\.min\.js/.test(url) ? 'xlsx/dist/xlsx.full.min.js' : /jszip\.min\.js/.test(url) ? 'jszip/dist/jszip.min.js' : null);
+            const lib = process.env.LIB_DIR && (/xlsx\.full\.min\.js/.test(url) ? 'xlsx/dist/xlsx.full.min.js' : /jszip\.min\.js/.test(url) ? 'jszip/dist/jszip.min.js' : /jspdf\.umd\.min\.js/.test(url) ? 'jspdf/dist/jspdf.umd.min.js' : null);
             if (lib) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(process.env.LIB_DIR, lib)) });
             return url.startsWith(origin) ? route.continue() : route.abort();
         });
@@ -183,11 +183,48 @@ async function check(name, fn) {
         });
 
         // ---- Access ----
-        await check('Owner opens Admin and Reports without passwords', async () => {
+        await check('Any signed-in agent opens Admin and Reports, with no other passwords', async () => {
             await p.click('.nav-group[data-group="admin"]'); await p.waitForTimeout(300);
             assert.ok(await p.isVisible('#adminContent'));
             await p.click('[data-admin-subtab="reports"]'); await p.waitForTimeout(300);
             assert.ok(await p.isVisible('#reportsSubtabs'));
+            assert.ok(!(await p.isVisible('.sec-lock')), 'no Reports password screen');
+            assert.ok(!(await p.isVisible('#adminPasswordsCard')), 'no Admin/Owner password card');
+            const r = await p.evaluate(() => {
+                let asked = 0; const op = window.prompt; window.prompt = () => { asked++; return null; };
+                const ok = promptAdminPassword('upload Residents data');
+                window.prompt = op;
+                return { ok, asked, agent: agentCanReports('Someone New') };
+            });
+            assert.deepEqual(r, { ok: true, asked: 0, agent: true });
+            // Resetting another agent's sign-in password stays Owner-only.
+            const ownerOnly = await p.evaluate(() => { const was = AGENT; AGENT = 'Someone New'; agentAdminRender(); const html = document.getElementById('agentAdminBody').innerHTML; AGENT = was; agentAdminRender(); return { resetBtns: (html.match(/data-ag-reset/g) || []).length, note: /Only the Owner/.test(html) }; });
+            assert.deepEqual(ownerOnly, { resetBtns: 0, note: true });
+        });
+
+        // ---- DOOR Devices ----
+        await check('DOOR Devices: Device identifier finds the reader in a wider photo', async () => {
+            // Made-up pictures: a black round reader on a pale wall, drawn twice.
+            const box = await p.evaluate(async () => {
+                const pic = (w, h, draw) => new Promise(res => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g); const im = new Image(); im.onload = () => res(im); im.src = c.toDataURL('image/png'); });
+                const wall = (g, w, h) => { g.fillStyle = '#cfc8bb'; g.fillRect(0, 0, w, h); g.fillStyle = '#b9b1a3'; for (let y = 0; y < h; y += h / 9) g.fillRect(0, y, w, 2); };
+                const reader = (g, x, y, r) => { g.fillStyle = '#151515'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.fillRect(x - r, y, r * 2, r * 1.3); };
+                const close = await pic(300, 400, g => { wall(g, 300, 400); reader(g, 150, 180, 50); });
+                const wide = await pic(900, 1200, g => { wall(g, 900, 1200); g.fillStyle = '#2b2b2b'; g.fillRect(500, 300, 220, 700); reader(g, 300, 520, 12); });
+                return doorIdentify(wide, close);
+            });
+            assert.ok(box && !box.miss, 'found');
+            // The reader is at (300, 520) of 900x1200: its spot in the box matches the close-up (150/300, 180/400).
+            assert.ok(Math.abs(box.x + box.w * 0.5 - 300 / 900) < 0.03 && Math.abs(box.y + box.h * 0.45 - 520 / 1200) < 0.03, JSON.stringify(box));
+            assert.ok(Math.abs(box.w - (12 / 50) * (300 / 900)) < 0.03, 'sized by the two readers: ' + box.w);
+        });
+        await check('DOOR Devices: still-needed PDF downloads (one page)', async () => {
+            await p.evaluate(() => switchTab('media')); await p.waitForTimeout(300);
+            await p.click('[data-sitemap-floor="doors"]'); await p.waitForTimeout(400);
+            const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#doorNeededPdfBtn')]);
+            assert.match(dl.suggestedFilename(), /^DOOR photos still needed .*\.pdf$/);
+            const buf = fs.readFileSync(await dl.path());
+            assert.equal((buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1, 'one page');
         });
 
         // ---- Phones ----
