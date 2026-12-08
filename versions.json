@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.199",
+  "date": "2026-12-08",
+  "title": "DOOR Devices: Download Page",
+  "notes": [
+   "Property › Sitemap › DOOR Devices has a temporary Download Page button: it saves the map, device list, search and photos as a small resident-facing website (.zip) ready to publish. Staff-only parts (editing, keys) are left out."
+  ]
+ },
+ {
   "v": "1.198",
   "date": "2026-12-05",
   "title": "Automatic checks for the downloads",
