@@ -18720,7 +18720,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.198';
+const APP_VERSION = '1.199';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21872,6 +21872,246 @@ function doorCloseView() {
     doorView = null;
     setTimeout(() => { if (!view.classList.contains('open')) view.style.display = 'none'; }, 330);
 }
+/* Temporary (v1.199): DOOR Devices › Download Page. Builds a stand-alone,
+   resident-facing copy of this map as a small website (.zip): index.html with
+   every level's map, the device list, search and the photo zoom, plus a
+   photos/ folder (scaled to 1600px, loaded only when a device is opened).
+   Leaves out everything staff-only: Admin Edit, key groups, the backend
+   address, upload hints. Unzip and publish as-is (e.g. GitHub Pages). */
+async function doorExportSite() {
+    const btn = document.getElementById('doorDownloadBtn');
+    if (typeof JSZip === 'undefined') { alert('The zip library isn’t loaded — check the connection and try again.'); return; }
+    const label = btn.textContent;
+    btn.disabled = true;
+    try {
+        if (typeof docsLoadUploads === 'function') { try { await docsLoadUploads(); } catch (e) {} }
+        const devices = doorDevices();
+        const docs = docsForSection('door-devices');
+        const zip = new JSZip();
+        const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'device';
+        const used = new Set();
+        const toJpeg = url => new Promise(res => {
+            const im = new Image();
+            im.onload = () => {
+                const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+                const c = document.createElement('canvas');
+                c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+                c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                c.toBlob(b => res(b ? { blob: b, w: c.width, h: c.height } : null), 'image/jpeg', 0.82);
+            };
+            im.onerror = () => res(null);
+            im.src = url;
+        });
+        const todo = [];
+        devices.forEach(d => DOOR_VIEWS.forEach(v => { const doc = doorPhoto(d, docs, v.kind); if (doc) todo.push({ d, v, doc }); }));
+        const photos = {};
+        let done = 0, failed = 0;
+        for (const t of todo) {
+            btn.textContent = `Preparing photos ${++done}/${todo.length}…`;
+            let url = null;
+            try { url = await docsUrlFor(t.doc); } catch (e) { url = null; }
+            const img = url ? await toJpeg(url) : null;
+            if (!img) { failed++; continue; }
+            let name = `${slug(t.d.name)}-${t.v.kind || 'standard'}`;
+            while (used.has(name)) name += '-2';
+            used.add(name);
+            zip.file(`photos/${name}.jpg`, img.blob);
+            (photos[t.d.id] = photos[t.d.id] || []).push({ kind: t.v.kind, label: t.v.label, src: `photos/${name}.jpg`, w: img.w, h: img.h });
+        }
+        btn.textContent = 'Building page…';
+        // Map drawings: the app's own renderer, every unit gray, plus the dots.
+        const levels = Object.keys(DOOR_LEVEL_NAMES).map(lv => {
+            let svg = DOOR_GARAGE_MAPS[lv] ? doorGarageSvg(lv) : sitemapFloorSvg(lv, '\u0000');
+            svg = svg.replace(/<a [^>]*>|<\/a>/g, '');   // no outside links on the public page
+            devices.filter(d => d.level === lv).forEach(d => {
+                const [x, y] = doorXY(d);
+                svg += `<g class="door-dot${photos[d.id] ? ' has-photo' : ''}" data-door="${escapeAttr(d.id)}" tabindex="0" role="button" aria-label="${escapeAttr(d.name)}"><circle class="door-dot-halo" cx="${x}" cy="${y}" r="13"></circle><circle class="door-dot-core" cx="${x}" cy="${y}" r="6"></circle></g>`;
+            });
+            return { id: lv, name: DOOR_LEVEL_NAMES[lv], svg };
+        });
+        // Only the map's own styles (light theme).
+        const css = [];
+        for (const sh of document.styleSheets) {
+            let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+            for (const r of rules) {
+                const sel = r.selectorText || '';
+                if (sel && /sitemap|door-garage|door-dot/.test(sel) && !/dark-mode|door-editing|door-placing|door-picking/.test(sel)) css.push(r.cssText);
+            }
+        }
+        const data = {
+            updated: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
+            levels,
+            groups: DOOR_GROUPS.map(g => ({ id: g.id, label: g.label })),
+            devices: devices.map(d => ({ id: d.id, name: d.name, group: d.group, level: d.level, photos: photos[d.id] || [], zoom: DOOR_DATA.zoom[d.id] || {} }))
+        };
+        zip.file('index.html', doorSiteHtml(data, css.join('\n')));
+        zip.file('README.txt', `REVE Boulder — Door Devices (resident map)\nExported ${data.updated} from REVE Office.\n\nPublish the whole folder as-is (index.html and photos/). Opening index.html directly also works.\n`);
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'doordevices-site.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        const withPhotos = Object.keys(photos).length;
+        alert(`Downloaded doordevices-site.zip: ${devices.length} devices on ${levels.length} levels, ${withPhotos} with photos (${done - failed} photo${done - failed === 1 ? '' : 's'}).${failed ? ` ${failed} photo${failed === 1 ? '' : 's'} couldn’t be loaded — check the connection and download again to include them.` : ''}`);
+    } catch (e) {
+        console.error(e);
+        alert('Couldn’t build the page: ' + (e && e.message || e));
+    } finally { btn.disabled = false; btn.textContent = label; }
+}
+// The stand-alone page: plain HTML/CSS/JS, no outside files except photos/.
+function doorSiteHtml(data, mapCss) {
+    const json = JSON.stringify(data).replace(/</g, '\\u003c');
+    return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REVE Boulder — Door Devices</title>
+<meta name="description" content="Where the door access devices are at REVE Boulder, by floor and garage level, with photos.">
+<style>
+:root { --ink: #2f2d2f; --ink-soft: #6b6762; --line: #e3ddd2; --paper: #f6f3ee; --accent: #de5426; --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+header { background: #2f2d2f; color: #fff; padding: 14px 16px; }
+header h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
+header p { margin: 4px 0 0; font-size: 13px; color: #d8d2c8; }
+main { max-width: 1240px; margin: 0 auto; padding: 14px 16px 40px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.lv { border: 1px solid var(--line); background: #fbfaf7; color: var(--ink-soft); border-radius: 10px; padding: 8px 14px; font: 700 13px var(--sans); cursor: pointer; position: relative; overflow: hidden; }
+.lv.active { background: #fff; color: var(--ink); box-shadow: 0 3px 12px rgba(20,15,5,.07); }
+.lv.active::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); }
+#q { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: 16px var(--sans); }
+#note { font-size: 12.5px; color: var(--ink-soft); width: 100%; min-height: 1em; }
+.layout { display: grid; grid-template-columns: 1fr 300px; gap: 14px; align-items: start; }
+.map { background: #f7f4ec; border: 1px solid var(--line); border-radius: 12px; padding: 8px; overflow-x: auto; }
+.map svg { width: 100%; min-width: 640px; height: auto; display: block; }
+.side { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; max-height: 78vh; overflow-y: auto; }
+.grp { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); margin: 10px 0 4px; }
+.item { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 6px; border-radius: 8px; font: 13px var(--sans); color: var(--ink); cursor: pointer; }
+.item:hover, .item.match { background: #fbeee8; }
+.item .cam { margin-left: auto; color: var(--accent); font-size: 12px; }
+.item .lvl { font-size: 11px; color: var(--ink-soft); }
+.door-dot { cursor: pointer; }
+.door-dot.dim { opacity: .25; }
+.door-dot.match .door-dot-halo { fill: rgba(222,84,38,.35); }
+.view { position: fixed; inset: 0; background: rgba(20,18,16,.6); display: none; align-items: center; justify-content: center; padding: 12px; z-index: 10; }
+.view.open { display: flex; }
+.card { background: #fff; border-radius: 14px; width: min(920px, 100%); max-height: 96vh; overflow: hidden; display: flex; flex-direction: column; }
+.card-h { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.card-h b { font-size: 16px; } .card-h span { font-size: 12.5px; color: var(--ink-soft); }
+.card-h button { margin-left: auto; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 12px; font: 700 13px var(--sans); cursor: pointer; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 14px 0; }
+.chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; font: 700 12px var(--sans); cursor: pointer; }
+.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.body { padding: 10px 14px 14px; }
+.stage { position: relative; overflow: hidden; margin: 0 auto; border-radius: 8px; background: #f1ede6; }
+.stage img { position: absolute; display: block; user-select: none; }
+.na { padding: 40px 10px; text-align: center; color: var(--ink-soft); }
+footer { text-align: center; font-size: 12px; color: var(--ink-soft); padding: 10px 16px 24px; }
+@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .side { max-height: none; } }
+${mapCss}
+</style></head>
+<body>
+<header><h1>REVE Boulder — Door Devices</h1><p>Where the door access devices are, by floor and garage level. Tap a dot or a name to see photos.</p></header>
+<main>
+  <div class="bar" id="levels"></div>
+  <div class="bar"><input type="search" id="q" placeholder="Search devices (e.g. mailroom, garage, B1)" aria-label="Search devices"><div id="note"></div></div>
+  <div class="layout"><div class="map" id="map"></div><aside class="side" id="list"></aside></div>
+</main>
+<footer>Updated <span id="upd"></span></footer>
+<div class="view" id="view" aria-hidden="true"><div class="card" role="dialog" aria-modal="true" aria-labelledby="vName">
+  <div class="card-h"><div><b id="vName"></b><br><span id="vWhere"></span></div><button type="button" id="vClose">Close</button></div>
+  <div class="chips" id="vChips"></div><div class="body" id="vBody"></div>
+</div></div>
+<script>
+const DATA = ${json};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let level = DATA.levels[0].id, query = '';
+const byId = Object.fromEntries(DATA.devices.map(d => [d.id, d]));
+const lvName = Object.fromEntries(DATA.levels.map(l => [l.id, l.name]));
+const matches = d => !!query && d.name.toLowerCase().includes(query);
+function render() {
+  $('levels').innerHTML = DATA.levels.map(l => '<button type="button" class="lv' + (l.id === level ? ' active' : '') + '" data-lv="' + l.id + '">' + esc(l.name) + '</button>').join('');
+  const L = DATA.levels.find(l => l.id === level);
+  $('map').innerHTML = '<svg viewBox="20 150 1120 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(L.name) + '">' + L.svg + '</svg>';
+  $('map').querySelectorAll('[data-door]').forEach(g => { const d = byId[g.dataset.door]; if (!d) return; if (query) g.classList.add(matches(d) ? 'match' : 'dim'); g.insertAdjacentHTML('beforeend', '<title>' + esc(d.name) + '</title>'); });
+  const hits = DATA.devices.filter(matches);
+  $('note').innerHTML = query ? hits.length + ' match' + (hits.length === 1 ? '' : 'es') + DATA.levels.filter(l => l.id !== level && hits.some(d => d.level === l.id)).map(l => ' · <button type="button" class="chip" data-lv="' + l.id + '">' + hits.filter(d => d.level === l.id).length + ' on ' + esc(l.name) + '</button>').join('') : '';
+  $('list').innerHTML = DATA.groups.map(g => {
+    const items = DATA.devices.filter(d => d.group === g.id && (!query || matches(d)));
+    if (!items.length) return '';
+    return '<div class="grp">' + esc(g.label) + '</div>' + items.map(d => '<button type="button" class="item' + (matches(d) ? ' match' : '') + '" data-dev="' + esc(d.id) + '">' + esc(d.name) + (d.level !== level ? ' <span class="lvl">' + esc(lvName[d.level]) + '</span>' : '') + (d.photos.length ? '<span class="cam" aria-label="Has photos">\u{1F4F7}</span>' : '') + '</button>').join('');
+  }).join('') || '<div class="na">No devices match.</div>';
+}
+document.addEventListener('click', e => {
+  const lv = e.target.closest('[data-lv]'); if (lv) { level = lv.dataset.lv; render(); return; }
+  const dot = e.target.closest('[data-door]'); if (dot) { openView(dot.dataset.door); return; }
+  const it = e.target.closest('[data-dev]'); if (it) { const d = byId[it.dataset.dev]; if (d.level !== level) { level = d.level; render(); } openView(d.id); return; }
+  const ch = e.target.closest('[data-stage]'); if (ch && V) { goTo(+ch.dataset.stage); return; }
+  if (e.target.closest('[data-replay]') && V) { replay(); return; }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeView(); if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-door]')) { e.preventDefault(); openView(e.target.closest('[data-door]').dataset.door); } });
+$('q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); render(); });
+$('vClose').onclick = () => closeView();
+$('view').addEventListener('click', e => { if (e.target.id === 'view') closeView(); });
+// Photo zoom: Wide -> Standard -> Device, each step zooming into the box where the next photo sits.
+let V = null, token = 0;
+const fit = (w, h, W, H) => { const s = Math.min(W / w, H / h); return { x: (W - w * s) / 2, y: (H - h * s) / 2, w: w * s, h: h * s }; };
+function box(d, A, B) {
+  const k = (A.kind || 'std') + '>' + (B.kind || 'std'), s = (d.zoom || {})[k];
+  if (s) return { x: s[0], y: s[1], w: s[2], h: s[3] };
+  const aspect = (B.w / B.h) / (A.w / A.h); let w = 0.45, h = w / aspect; if (h > 0.9) { h = 0.9; w = h * aspect; }
+  return { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+}
+function layout() {
+  if (!V) return;
+  const body = $('vBody'), ref = V.st.find(s => s.kind === '') || V.st[V.st.length - 1];
+  const W = body.clientWidth - 28, H = Math.max(220, Math.min(W * ref.h / ref.w, innerHeight - 190));
+  const stage = body.querySelector('.stage'); stage.style.width = W + 'px'; stage.style.height = H + 'px';
+  V.st.forEach((s, i) => { s.r = fit(s.w, s.h, W, H); Object.assign(s.el.style, { left: s.r.x + 'px', top: s.r.y + 'px', width: s.r.w + 'px', height: s.r.h + 'px', transform: 'none', opacity: i === V.cur ? 1 : 0 }); s.el.getAnimations().forEach(a => a.cancel()); });
+  chips();
+}
+function chips() {
+  $('vChips').innerHTML = V && V.st.length > 1 ? V.st.map((s, i) => '<button type="button" class="chip' + (i === V.cur ? ' active' : '') + '" data-stage="' + i + '">' + esc(s.label) + '</button>').join('') + '<button type="button" class="chip" data-replay="1">↻ Replay</button>' : '';
+}
+async function step(from, to) {
+  const A = V.st[from], B = V.st[to], fwd = to > from, outer = fwd ? A : B, inner = fwd ? B : A, bx = box(V.d, outer, inner);
+  const s = inner.r.w / (bx.w * outer.r.w), tx = inner.r.x - outer.r.x - s * bx.x * outer.r.w, ty = inner.r.y - outer.r.y - s * bx.y * outer.r.h;
+  const t = 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')';
+  const quick = matchMedia('(prefers-reduced-motion: reduce)').matches, zm = quick ? 1 : 1400, fd = quick ? 1 : 520;
+  outer.el.style.transformOrigin = '0 0'; outer.el.style.opacity = 1;
+  let z, f;
+  if (fwd) { z = outer.el.animate([{ transform: 'none' }, { transform: t }], { duration: zm, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' }); f = inner.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fd, delay: Math.max(0, zm - fd * .8), easing: 'ease-out', fill: 'forwards' }); }
+  else { f = inner.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fd, easing: 'ease-in', fill: 'forwards' }); z = outer.el.animate([{ transform: t }, { transform: 'none' }], { duration: zm, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' }); }
+  await Promise.all([z.finished, f.finished]).catch(() => {});
+  V.cur = to; V.st.forEach((x, i) => { x.el.getAnimations().forEach(a => a.cancel()); x.el.style.transform = 'none'; x.el.style.opacity = i === to ? 1 : 0; });
+  chips();
+}
+async function goTo(target, tk) {
+  if (!V || V.busy) return; V.busy = true; const my = tk || token;
+  try { while (V && V.cur !== target && my === token) { await step(V.cur, V.cur + (target > V.cur ? 1 : -1)); if (V && V.cur !== target) await new Promise(r => setTimeout(r, 350)); } } finally { if (V) V.busy = false; }
+}
+async function replay() { if (!V || V.busy) return; const last = V.st.length - 1; await goTo(0); setTimeout(() => goTo(last), 300); }
+function openView(id) {
+  const d = byId[id]; if (!d) return;
+  const g = DATA.groups.find(x => x.id === d.group);
+  $('vName').textContent = d.name; $('vWhere').textContent = g && g.label.indexOf(lvName[d.level]) >= 0 ? g.label : (g ? g.label + ' · ' : '') + lvName[d.level];
+  $('view').classList.add('open'); $('view').setAttribute('aria-hidden', 'false'); $('vClose').focus();
+  const my = ++token; V = null; $('vChips').innerHTML = '';
+  if (!d.photos.length) { $('vBody').innerHTML = '<div class="na">No photo for this device yet. Its location is shown on the map.</div>'; return; }
+  $('vBody').innerHTML = '<div class="stage"></div>';
+  const stage = $('vBody').querySelector('.stage');
+  const st = d.photos.map(p => Object.assign({}, p));
+  let left = st.length;
+  st.forEach(s => { s.el = new Image(); s.el.alt = d.name + ' — ' + s.label; s.el.onload = s.el.onerror = () => { if (--left === 0 && my === token) start(); }; s.el.src = s.src; stage.appendChild(s.el); });
+  function start() { V = { d, st, cur: 0, busy: false }; layout(); setTimeout(() => goTo(st.length - 1, my), 500); }
+}
+function closeView() { token++; V = null; $('view').classList.remove('open'); $('view').setAttribute('aria-hidden', 'true'); }
+addEventListener('resize', () => layout());
+$('upd').textContent = DATA.updated;
+render();
+</script>
+</body></html>`;
+}
+document.getElementById('doorDownloadBtn').addEventListener('click', doorExportSite);
 // Admin: Zoom Boxes — for each step (e.g. Wide -> Standard) drag/resize a
 // box on the outer photo over where the closer photo sits; the closer
 // photo shows faintly inside the box to line it up. The box keeps the
