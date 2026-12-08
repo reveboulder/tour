@@ -18720,7 +18720,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.199';
+const APP_VERSION = '1.200';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21945,7 +21945,7 @@ async function doorExportSite() {
             devices: devices.map(d => ({ id: d.id, name: d.name, group: d.group, level: d.level, photos: photos[d.id] || [], zoom: DOOR_DATA.zoom[d.id] || {} }))
         };
         zip.file('index.html', doorSiteHtml(data, css.join('\n')));
-        zip.file('README.txt', `REVE Boulder — Door Devices (resident map)\nExported ${data.updated} from REVE Office.\n\nPublish the whole folder as-is (index.html and photos/). Opening index.html directly also works.\n`);
+        zip.file('README.txt', `REVE Boulder — Door Devices (resident map)\nExported ${data.updated} from REVE Office.\n\nPublish the whole folder as-is (index.html and photos/). It links to how-to.html (How to Use DOOR), which lives in the published site and isn't in this download, so keep it when updating.\n`);
         const blob = await zip.generateAsync({ type: 'blob' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob); a.download = 'doordevices-site.zip';
@@ -21972,6 +21972,11 @@ body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(
 header { background: #2f2d2f; color: #fff; padding: 14px 16px; }
 header h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
 header p { margin: 4px 0 0; font-size: 13px; color: #d8d2c8; }
+.hd { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hd > div { flex: 1 1 260px; }
+.howto { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 800; font-size: 14px; border-radius: 999px; padding: 9px 16px; white-space: nowrap; }
+.howto svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.howto:hover { filter: brightness(1.08); }
 main { max-width: 1240px; margin: 0 auto; padding: 14px 16px 40px; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
 .lv { border: 1px solid var(--line); background: #fbfaf7; color: var(--ink-soft); border-radius: 10px; padding: 8px 14px; font: 700 13px var(--sans); cursor: pointer; position: relative; overflow: hidden; }
@@ -22009,7 +22014,7 @@ footer { text-align: center; font-size: 12px; color: var(--ink-soft); padding: 1
 ${mapCss}
 </style></head>
 <body>
-<header><h1>REVE Boulder — Door Devices</h1><p>Where the door access devices are, by floor and garage level. Tap a dot or a name to see photos.</p></header>
+<header><div class="hd"><div><h1>REVE Boulder — Door Devices</h1><p>Where the door access devices are, by floor and garage level. Tap a dot or a name to see photos.</p></div><a class="howto" href="how-to.html"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>How to use the DOOR app</a></div></header>
 <main>
   <div class="bar" id="levels"></div>
   <div class="bar"><input type="search" id="q" placeholder="Search devices (e.g. mailroom, garage, B1)" aria-label="Search devices"><div id="note"></div></div>

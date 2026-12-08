@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.200",
+  "date": "2026-12-08",
+  "title": "DOOR Devices page: How to Use DOOR link",
+  "notes": [
+   "The resident Door Devices page (Download Page) now has a \"How to use the DOOR app\" button that opens the step-by-step instructions page on the published site."
+  ]
+ },
+ {
   "v": "1.199",
   "date": "2026-12-08",
   "title": "DOOR Devices: Download Page",
