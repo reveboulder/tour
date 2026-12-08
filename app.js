@@ -6644,13 +6644,11 @@ function pwDialog(title, note, fields, submitLabel, submit) {
     document.body.appendChild(m);
     const first = m.querySelector('[data-pw]'); if (first) first.focus();
 }
-// Every "Change password": current password + the Owner password + the new one twice.
+// Every "Change password": current password + the new one twice.
 function pwChangeFlow(what, curLabel, minLen, checkCurrent, apply) {
-    if (OWNER_AUTH.state !== 'ready') { alert('Set the Owner password first (Admin \u203a Set Owner Password). It\u2019s required to change any password.'); return; }
-    pwDialog(`Change ${what}`, 'Changing it needs the current one and the Owner password. The new one applies to everyone.',
-        [{ k: 'cur', label: curLabel }, { k: 'owner', label: 'Owner password' }, { k: 'new1', label: 'New ' + (curLabel.toLowerCase().includes('passphrase') ? 'passphrase' : 'password'), minLen }, { k: 'new2', label: 'Type it again', confirmOf: 'new1' }],
+    pwDialog(`Change ${what}`, 'Changing it needs the current one. The new one applies to everyone.',
+        [{ k: 'cur', label: curLabel }, { k: 'new1', label: 'New ' + (curLabel.toLowerCase().includes('passphrase') ? 'passphrase' : 'password'), minLen }, { k: 'new2', label: 'Type it again', confirmOf: 'new1' }],
         'Change', async v => {
-            if (!OWNER_AUTH.check(v.owner)) return 'The Owner password is incorrect.';
             if (!(await checkCurrent(v.cur))) return `The ${curLabel.toLowerCase()} is incorrect.`;
             return apply(v.new1);
         });
@@ -6784,7 +6782,7 @@ function makeVault(cfg) {
         const isNew = mode === 'new', busy = mode === 'loading' || mode === 'offline';
         $('.vault-lock-title').textContent = isNew ? `Set up ${cfg.title}` : `${cfg.title} are locked`;
         $('.vault-lock-note').textContent = note || (isNew
-            ? `Choose a passphrase for this table. It is encrypted with the passphrase before it is saved or shared, and everyone who needs the table will need the passphrase too. It is not the Admin password${cfg.otherVaults ? ' or the ' + cfg.otherVaults + ' passphrase' : ''}, and it cannot be recovered if lost. If you already set this table up on another device, don’t create a new one here — open Admin › INFO on that device first so it can share the table.`
+            ? `Choose a passphrase for this table. It is encrypted with the passphrase before it is saved or shared, and everyone who needs the table will need the passphrase too. It is separate from your Agent Login password${cfg.otherVaults ? ' and the ' + cfg.otherVaults + ' passphrase' : ''}, and it cannot be recovered if lost. If you already set this table up on another device, don’t create a new one here — open Admin › INFO on that device first so it can share the table.`
             : `Enter the ${cfg.title} passphrase to view and edit this table.`);
         $('.vault-pass').style.display = mode === 'offline' ? 'none' : '';
         $('.vault-pass').disabled = mode === 'loading';
@@ -7162,6 +7160,7 @@ function makeSectionLock(cfg) {
     const bar = document.createElement('div'); bar.className = 'sec-pw-bar';
     bar.innerHTML = '<button type="button" class="btn small sec-changepw">Change Password</button><button type="button" class="btn small sec-lockbtn">Lock</button>';
     content.prepend(bar);
+    bar.style.display = 'none';   // no page password any more: Agent Login is the gate
     const lockEl = document.createElement('div');
     lockEl.className = 'settings-card info-lock sec-lock';
     lockEl.innerHTML = `<div class="section-label" style="margin-top:0;"><span class="dot"></span><span class="sec-title"></span></div>
@@ -7196,7 +7195,7 @@ function makeSectionLock(cfg) {
     });
     function setView() { lockEl.style.display = L.unlocked ? 'none' : ''; content.style.display = L.unlocked ? '' : 'none'; }
     L.show = () => {
-        if (!L.unlocked && cfg.id === 'reports' && typeof agentCanReports === 'function' && agentCanReports(agentSignedIn())) L.unlocked = true;
+        if (!L.unlocked && typeof agentCanReports === 'function' && agentCanReports(agentSignedIn())) L.unlocked = true;   // any signed-in agent
         setView();
         if (L.unlocked) { if (cfg.onUnlock) cfg.onUnlock(); return; }
         $('.sec-err').style.display = 'none'; renderLock();
@@ -7245,7 +7244,7 @@ function pkRenderSettings() {
     if (!box) return;
     const all = pkAll(), areas = Object.keys(all);
     const st = document.getElementById('pkSettingsState');
-    if (st) st.textContent = PK_AVAILABLE ? `This device supports ${PK_WORD}. Agent Login, Admin and Reports: sign in or unlock with the password, keeping \u201cUse ${PK_WORD} next time\u201d checked. Passwords and DOOR Accounts: unlock with the passphrase, then tap \u201cSet up ${PK_WORD}\u201d.`
+    if (st) st.textContent = PK_AVAILABLE ? `This device supports ${PK_WORD}. Agent Login: sign in with your password, keeping \u201cUse ${PK_WORD} next time\u201d checked. Passwords and DOOR Accounts: unlock with the passphrase, then tap \u201cSet up ${PK_WORD}\u201d.`
         : !PK_MOBILE ? 'Face ID unlock is for phones and tablets; on a computer the passwords are used.'
         : 'This device or browser doesn\u2019t offer Face ID / passkeys for web apps, so the passwords are used.';
     box.innerHTML = areas.length ? areas.map(a => `<div class="pk-row"><span><b>${escapeHtml(all[a].label || a)}</b> <span class="muted-line">set up ${escapeHtml(new Date(all[a].created).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</span></span><button type="button" class="btn small" data-pk-remove="${escapeAttr(a)}">Remove</button></div>`).join('')
@@ -7281,7 +7280,6 @@ makeSectionLock({ id: 'reports', title: 'Reports', key: 'comm-auth', localKey: '
 // Password and Lock live here (their in-page buttons are hidden and driven
 // from these rows, so the logic is unchanged).
 const PAGE_LOCKS = [
-    { label: 'Admin › Reports', sub: 'MMR, Commissions, PCard, Deposit Accounting', panel: '#adminPanel-reports', change: '.sec-changepw', lock: '.sec-lockbtn', open: '.sec-content' },
     { label: 'Admin › INFO › Passwords', sub: 'Encrypted website logins', panel: '#infoPanel-passwords', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true },
     { label: 'Admin › INFO › DOOR Accounts', sub: 'Encrypted door codes and logins', panel: '#infoPanel-door', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true }
 ];
@@ -12983,18 +12981,12 @@ async function residentAddOnly(rows) {
     return { added: add.length, skipped: skipped.length };
 }
 
+// Agent Login is the gate: a signed-in agent can do everything. Actions that
+// remove or revert something for everyone still ask "Are you sure?".
 function promptAdminPassword(actionLabel, message) {
-    if (agentIsOwner()) return true;   // the Owner, signed in, needs no other password
-    if (!ADMIN_AUTH) {
-        alert(adminAuthState === 'loading' ? 'Still checking the Admin password settings \u2014 try again in a moment.'
-            : adminAuthState === 'connect' ? 'This device isn\u2019t connected to the shared backend yet. Open the Admin tab to connect it, then try again.'
-            : 'No Admin password has been set yet. Open the Admin tab to set one first.');
-        if (adminAuthState !== 'ready') adminAuthLoad();
-        return false;
-    }
-    const pw = prompt(message || `Enter the Admin password to ${actionLabel}:`);
-    if (pw === null) return false;
-    if (!adminCheck(pw)) { alert('Incorrect password.'); return false; }
+    if (!agentSignedIn()) { alert('Sign in first.'); return false; }
+    const what = (message ? message.replace(/^Enter Admin Password( to)?\s*/i, '').replace(/:\s*$/, '') : actionLabel || '').trim();
+    if (/\b(remove|revert)\b/i.test(what)) return confirm(`Are you sure you want to ${what}?`);
     return true;
 }
 
@@ -18720,7 +18712,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.201';
+const APP_VERSION = '1.202';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19468,8 +19460,8 @@ function seedHowToGuides() {
 // guides still gets them, and nothing existing is overwritten. Deleting a
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
-    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (password-protected: INFO, Reports — MMR, Commissions, PCard and Deposit Accounting behind one more password — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health, passwords and property profile) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 8},
-    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Admin opens without the Admin password for any signed-in agent. Reports opens without its password for the Owner and anyone titled Assistant Business Manager, Business Manager or Senior Business Manager. The Owner needs no other passwords (the Passwords and DOOR Accounts tables still use their passphrase, since it unlocks their encryption).", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 4},
+    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Turns (the unit turn tracker) is its own section. Click a section to see its pages in the second row (it opens the page you used last there).", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data) and Renewals (renewal decisions & offers).", "Property: Sitemap (site map, videos and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for the shared backend, Backend Health and property profile; open to every signed-in agent) and Settings (no password: Light/Dark, Refresh, Live/Test mode, Offline Use, Market Rent Schedule).", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 9},
+    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin › INFO still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 5},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 3},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 5},
@@ -19485,15 +19477,15 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-waitlist": {"title": "Add and Follow Up with Waitlist Prospects", "icon": "📝", "category": "Waitlist", "steps": ["Open the Waitlist tab and click \"+ Add Prospect\".", "Fill in Agent, Prospect name, Beds, Move-In Date, Phone and Email (Rent is optional).", "Use \"Prospect Details & Notes\" for preferences, and \"Agent Follow-Up Notes\" for each contact — include the date (e.g. \"Notified of 4420 on 7/2\").", "\"Possible upcoming units\" lists units from the Expiring tab that match the prospect's Beds and end before their Move-In Date.", "Check Cancel or Leased when they drop off or sign — they move to the Cancelled or Leased tab.", "Filter by Agent, Beds or Move-In Month; \"Clear filters\" resets them. The × button removes a prospect."]},
     "builtin-storage": {"title": "Track Storage Locker Interest", "icon": "📦", "category": "Waitlist", "steps": ["On the Waitlist tab, click the Storage tab on the right.", "Click \"+ Add Entry\" and fill in Name, Unit, and Email or phone.", "Check \"Contacted\" once you've reached out.", "Drag the ≡ handle at the left of a row to move it up or down (or focus it and use the arrow keys) — the order is shared with the team.", "Use the × button to remove an entry permanently."]},
     "builtin-site-map": {"title": "Use the Interactive Site Map", "icon": "🗺️", "category": "Sitemap", "rev": 2, "steps": ["Open the Sitemap tab and pick a floor with the 1–4 buttons in the map's upper-left corner (the colour legend sits just below them). Tap the round center button in the map's upper-right corner to fit the whole floor on screen.", "Orange units are available now (from today's pricing sheet); gray units aren't currently available.", "Hover (or tap) a unit for options: \"Load in Tour\" opens it in the Tour tab, \"Watch Video\" plays its video tour when one is on file, and \"See Floorplan\" opens its floorplan from Documents \u203a Floorplans (a Measurements version first, otherwise any matching floorplan).", "Retail suites and the Leasing Office are clickable when they have a website — they open it in a new tab.", "\"E\" boxes mark elevators; light corridors show the interior hallways.", "On the 2nd floor, gray outlined numbers mark the upper floor of the two-story townhomes below."]},
-    "builtin-door-devices": {"title": "Find Door Devices and Keys (Sitemap › DOOR Devices)", "icon": "🔑", "category": "Sitemap", "steps": ["Open Sitemap and pick \"DOOR Devices\". Every door access device shows as a dot on the buildings and the P1 / P2 garage maps; hover a dot for its name.", "Search highlights matching devices. Named Keys (e.g. \"Common Doors\") highlight a saved set of doors together: \"+ Add New Key\", pick the doors and Save Key. Keys are shared with the team.", "Click a dot to see its photo; switch between the wide view, the standard view and the device close-up.", "Upload Images: name each photo after its device, e.g. \"DOOR-B1 Pearl - North Hallway Entry.jpg\", adding -wide or -device for those views. Photos are saved to Documents › Sitemaps › DOOR Devices and linked automatically; the newest photo of a view wins.", "\"Images Still Needed\" lists devices without photos.", "Admin Edit (Admin password) moves dots and adds, renames or deletes devices; click Save when done."], "rev": 2},
+    "builtin-door-devices": {"title": "Find Door Devices and Keys (Sitemap › DOOR Devices)", "icon": "🔑", "category": "Sitemap", "steps": ["Open Sitemap and pick \"DOOR Devices\". Every door access device shows as a dot on the buildings and the P1 / P2 garage maps; hover a dot for its name.", "Search highlights matching devices. Named Keys (e.g. \"Common Doors\") highlight a saved set of doors together: \"+ Add New Key\", pick the doors and Save Key. Keys are shared with the team.", "Click a dot to see its photo; switch between the wide view, the standard view and the device close-up.", "Upload Images: name each photo after its device, e.g. \"DOOR-B1 Pearl - North Hallway Entry.jpg\", adding -wide or -device for those views. Photos are saved to Documents › Sitemaps › DOOR Devices and linked automatically; the newest photo of a view wins.", "\"Images Still Needed\" lists devices without photos.", "Admin Edit moves dots and adds, renames or deletes devices; click Save when done."], "rev": 3},
     "builtin-print-docs": {"title": "Print Move-in Documents and Signs", "icon": "🖨️", "category": "Documents", "steps": ["Open the Documents tab and pick a section: Move-in Docs, Building Signs, Forms or Bulletin.", "Click Print on a document. Most print two half-sheets per page, ready to cut; each card says \"Prints 2 per page\" or \"Prints full sheet\".", "Open shows the document in a new tab; Download saves the original file.", "Use Details (top right) for a compact list that fits everything on one screen, or Preview for page thumbnails."]},
     "builtin-floorplan-files": {"title": "Find and Download Floorplan Images", "icon": "📐", "category": "Documents", "steps": ["Open Documents and click the Floorplans sub-tab.", "Narrow the list with the bubbles at the top: Beds, Level, Building and Floorplan (pick several in a row to include any of them).", "Or type a floorplan (e.g. B5) or a unit number (e.g. 4334) in the search box to find the plan for that unit.", "Click Open to view a floorplan in a new tab, or Download to save it.", "Tags in the file name show as labels and get their own filters: Style (2D / 3D), Floors (Upper / Lower / Combined) and Tags (Mirror, Measurements, Balcony).", "To add or update floorplans, upload files to the MEDIA_Floorplans folder on GitHub, named floorplan-sqft-tags in any tag order (e.g. \"B5-1211-3D.jpg\", \"LW1-1732-upper-mirror-2D.jpg\"), then click \"Refresh list\"."]},
     "builtin-rent-lookup": {"title": "Look Up a Unit's Rent (Documents › Pricing)", "icon": "💵", "category": "Documents", "steps": ["Open Documents › Pricing. The Rent lookup is on the right.", "Enter a Unit #, and optionally a Lease term (3–15 months) and a Move-in date.", "Pricing sheet: the latest sheet, or All sheets to see how the rent changed over time.", "Click Search to see the matching rents."], "rev": 2},
-    "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both need the Admin password.", "Uploads, order and replacements are shared with the whole team."]},
+    "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both ask you to confirm first.", "Uploads, order and replacements are shared with the whole team."], "rev": 2},
     "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open the Residents tab and click \"+ New Resident\".", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Applied → Screening → Approved → ↑ Uploaded.", "Work through the checklist (ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In, Latch).", "Once Screen is Approved or Uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when all 8 checklist boxes are checked. Use Status for Notice, Renewed, Transfer, Early Term or Eviction.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 2},
     "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Measurements Needed lists floorplans (type + sq ft) that still need a measurements file, with their vacant and upcoming units.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 4},
     "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 2, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents.", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
-    "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "rev": 2, "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" and enter the Admin password — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and also needs the Admin password. Export a backup first.", "An add-only file (one marked \"mode\": \"add\") only adds residents who aren't already listed (same unit and name) and never changes or removes anyone; uploading it twice adds nothing the second time."]},
+    "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "rev": 3, "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and asks you to confirm twice. Export a backup first.", "An add-only file (one marked \"mode\": \"add\") only adds residents who aren't already listed (same unit and name) and never changes or removes anyone; uploading it twice adds nothing the second time."]},
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."]},
     "builtin-lease-questions": {"title": "Ask Questions About the Sample Lease", "icon": "\u2753", "category": "Lease", "steps": ["Open the Lease tab and click \"Upload sample lease\" to load the current lease PDF (only needed when a new version comes out).", "The lease text is shared with the team, so everyone can ask questions after one upload; the PDF itself stays in the browser that uploaded it.", "Type a question in the bar (e.g. \"What is the late fee?\", \"How long can guests stay?\") and press Enter, or click an example.", "The answer quotes the matching sentences with the section and page. \"Read the whole section\" shows the full paragraph, and \"Open page\" opens the PDF there.", "\"Also see\" lists other sections that mention the same thing \u2014 click one to see its answer."]},
     "builtin-new-lease": {"title": "Fill Out a New Lease", "icon": "🖊️", "category": "Lease", "steps": ["Complete the resident's Welcome Letter first — the Lease tab pulls from it and from Residents.", "Open the Lease tab and search for the resident by unit or name.", "Each section (Lease Terms, Cover Sheet, Animal, Buyout, Inventory, Parking, Rent Concession, Special Provisions) shows the values to enter.", "Click the copy button next to any value to copy it, then paste it into the lease.", "For a renewal, check \"Select if Renewal Lease\" — the new dates start the day after the current lease ends.", "Click × next to the search to clear the selection."]},
@@ -19508,8 +19500,8 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-offline": {"title": "Use the App Offline (Tours Without a Connection)", "icon": "📶", "category": "Settings", "steps": ["Open the app once while online: it stores itself, the web libraries, floorplans and built-in documents on the device. Settings › Offline Use shows \"Ready offline\" when everything is stored (or click Download for offline).", "Optional: install it — Settings › Offline Use › Install app, or on iPhone/iPad: Safari › Share › Add to Home Screen.", "Offline, the app opens with the last synced data: pricing sheet, units, concession, Today's Tours, flyers and PDF downloads all work.", "The dot in the top banner turns gray (Offline). Edits are kept on the device and sent when you're back online; if a teammate changed the same thing meanwhile, their newer copy is kept and the dot's panel says so.", "Uploading reports, Google Drive filing and new data from the team need a connection."], "rev": 5},
     "builtin-face-id": {"title": "Unlock Admin and Reports with Face ID", "icon": "🔑", "category": "Admin", "steps": ["Open Admin (or Admin › Reports) and enter the password as usual, leaving \"Use Face ID next time on this device\" checked. Your phone asks for Face ID once to set it up.", "Next time, tap \"Unlock with Face ID\" instead of typing the password. On other devices it says \"Unlock with passkey\" and uses that device's fingerprint, face or screen lock.", "It's set up per device and per area. If the team changes that password, Face ID stops working there until the new password is entered once (with the box checked).", "See or remove what's set up on this device in Admin › Settings › Face ID Unlock.", "Passwords and DOOR Accounts (Admin › INFO): unlock with the passphrase, then tap \"Set up Face ID\" in the table's bar (some phones ask for Face ID twice). Next time tap \"Unlock with Face ID\". This needs iOS 18 or a recent Android; if the passphrase changes, set it up again.", "Face ID unlock is only offered on phones and tablets; computers keep using the passwords."], "rev": 2},
     "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Admin", "steps": ["Open the Info tab (top right, next to Help).", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap tab's map."], "rev": 2},
-    "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Go to Admin (enter the Admin password), open INFO, then the \"Retail\" sub-tab.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."]},
-    "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 2, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a device that isn't connected yet, open Admin: it asks for the Google Apps Script \"Web App URL\" first. Paste it and click Connect, then enter the Admin password.", "To change it later: Admin (password) › Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
+    "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Go to Admin, open INFO, then the \"Retail\" sub-tab.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 2},
+    "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 3, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a device that isn't connected yet, open Admin: it asks for the Google Apps Script \"Web App URL\" first. Paste it and click Connect.", "To change it later: Admin › Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 2, "steps": ["Go to Admin › Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in the Info tab (Unit Info).", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 3},
     "builtin-questions": {"title": "Ask the Questions Assistant", "icon": "💬", "category": "Help", "steps": ["Open Help and click the Questions sub-tab.", "Type a question and press Enter (or click Ask). Ask several at once by separating them with a question mark.", "It answers from the app's own data: a unit number (e.g. \"Tell me about 4334\"), a floorplan (\"B5\"), availability (\"2-beds available under $3000\"), fees (\"pet deposit\"), move-ins/move-outs (\"who is moving in this week\"), expiring leases, residents or prospects by name, retail suites, documents, and how to do things.", "Use the buttons under an answer to open the unit in Tour, jump to the right tab, or open the full guide.", "Answers are only as current as the uploaded reports — upload today's pricing sheet and lease expiration report for the best results.", "\"Clear chat\" empties the conversation. Nothing you ask leaves your browser."]},
@@ -20042,7 +20034,7 @@ const QA_GLOSSARY = [
     ['Test mode', 'Settings > Test switches every tab to sample data; nothing you do touches real data. Click Live to return.', 'settings', 'practice sample demo sandbox'],
     ['Refresh Site to Update', 'Settings > "Refresh Site to Update" (or a hard refresh, Cmd/Ctrl+Shift+R) loads the newest version of the app. Do this after a new feature is deployed.', 'settings', 'update reload new version cache hard refresh'],
     ['Admin password', 'The Admin password isn\u2019t shown anywhere in the app \u2014 ask your manager. It unlocks the Admin tab and confirms Residents Upload/Clear, removing documents, and Games.', 'admin', 'password passcode unlock login locked'],
-    ['Games', 'Games (Snake, Chess and Maze) are hidden: click the RÊVE logo on the Settings tab and enter the Admin password.', 'settings', 'snake chess fun hidden logo'],
+    ['Games', 'Games (Snake, Chess and Maze) are hidden: click the RÊVE logo on the Settings tab.', 'settings', 'snake chess fun hidden logo'],
     ['Concession', 'The current concession is set from Tour > Current Concession > Update Concession: up to 3 rules, each Weeks free or $ Off, for unit numbers (1204, 1338), floorplan types or All else. It applies automatically to matching units’ flyers.', 'tour', 'special promo discount weeks free deal dollars off']
 ];
 const QA_STOP = new Set('a an the is are was were be been am do does did to of in on at for from by with and or but if then than so as it its this that these those there here what whats which who whom whose how when where why can could should would will shall may might must i me my we our you your they them their he she his her us about into over under up out any some all please tell show give find know need want get got let lets im ive youre dont doesnt isnt one ones also just like much many'.split(' '));
@@ -21560,6 +21552,91 @@ function renderDoorPhotos(devices, docs) {
             + '</div></details>';
     }).join('');
 }
+/* One-page PDF of the photos still needed, built from the uploads as they
+   are right now: devices missing anything, by building and floor, each with a
+   tag per missing view (Standard / Wide / Device) and a box to tick. */
+function doorNeededPdf() {
+    if (!window.jspdf || !window.jspdf.jsPDF) { alert('The PDF library isn’t loaded — check the connection and try again.'); return; }
+    const devices = doorDevices(), docs = docsForSection('door-devices');
+    const VIEWS = [{ kind: '', label: 'Standard', color: [222, 84, 38] }, { kind: 'wide', label: 'Wide', color: [46, 109, 180] }, { kind: 'device', label: 'Device', color: [47, 45, 47] }];
+    const need = d => VIEWS.filter(v => !doorPhoto(d, docs, v.kind));
+    const counts = VIEWS.map(v => devices.filter(d => !doorPhoto(d, docs, v.kind)).length);
+    const missing = devices.filter(d => need(d).length);
+    const groups = DOOR_GROUPS.map(g => ({ label: g.label, list: missing.filter(d => d.group === g.id) }));
+    const other = missing.filter(d => !DOOR_GROUPS.some(g => g.id === d.group));
+    if (other.length) groups.push({ label: 'Other', list: other });
+    const items = [];
+    groups.filter(g => g.list.length).forEach(g => { items.push({ h: g.label + ` (${g.list.length})` }); g.list.forEach(d => items.push({ d, tags: need(d) })); });
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+    const PW = 612, PH = 792, M = 36, ink = [47, 45, 47], soft = [107, 103, 98];
+    // Header
+    try { doc.addImage(WATERMARK_IMG_SRC, 'PNG', M - 4, M - 6, 34, 34); } catch (e) {}
+    doc.setTextColor(...ink); doc.setFont('helvetica', 'bold'); doc.setFontSize(17);
+    doc.text('DOOR Devices — Photos Still Needed', M + 36, M + 9);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...soft);
+    const now = new Date();
+    doc.text(`As of ${now.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}, ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} · ${devices.length - missing.length} of ${devices.length} devices have every photo`, M + 36, M + 23);
+    // Totals as tags
+    let tx = M, ty = M + 44;
+    const tag = (x, y, v, fs, text) => {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(fs);
+        const w = doc.getTextWidth(text) + fs * 1.1, h = fs * 1.45;
+        doc.setFillColor(...v.color); doc.roundedRect(x, y - h * 0.74, w, h, h / 2, h / 2, 'F');
+        doc.setTextColor(255, 255, 255); doc.text(text, x + fs * 0.55, y);
+        return w;
+    };
+    VIEWS.forEach((v, i) => { tx += tag(tx, ty, v, 9.5, `${v.label}: ${counts[i]} needed`) + 8; });
+    doc.setDrawColor(227, 221, 210); doc.setLineWidth(0.8); doc.line(M, ty + 10, PW - M, ty + 10);
+    const top = ty + 26, bottom = PH - M - 22;
+    if (!items.length) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...ink);
+        doc.text('All photos are in — nothing still needed.', M, top + 10);
+    } else {
+        // Pick the largest type size (and 2 or 3 columns) that fits on one page.
+        const flow = (cols, fs) => {
+            const rowH = fs * 1.8, headH = fs * 2.3, colH = bottom - top;
+            let col = 0, y = 0; const placed = [];
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i], hgt = it.h ? headH : rowH;
+                const keep = it.h && items[i + 1] ? rowH : 0;    // no heading alone at a column's foot
+                if (y + hgt + keep > colH && y > 0) { col++; y = 0; }
+                if (col >= cols) return null;
+                placed.push({ it, col, y: y + (it.h && y === 0 ? -fs * 0.4 : 0) }); y += hgt;
+            }
+            return placed;
+        };
+        let cols = 2, fs = 10, placed = null;
+        for (const c of [2, 3]) { for (let f = 10.5; f >= 6; f -= 0.5) { placed = flow(c, f); if (placed) { cols = c; fs = f; break; } } if (placed) break; }
+        if (!placed) { cols = 3; fs = 6; placed = flow(3, 6) || []; }
+        const gap = 18, cw = (PW - 2 * M - gap * (cols - 1)) / cols;
+        placed.forEach(({ it, col, y }) => {
+            const x = M + col * (cw + gap), base = top + y + fs * 1.2;
+            if (it.h) {
+                doc.setFont('helvetica', 'bold'); doc.setFontSize(fs * 0.92); doc.setTextColor(...soft);
+                doc.text(it.h.toUpperCase(), x, base + fs * 0.35, { charSpace: 0.4 });
+                return;
+            }
+            // Tick box, name, tags on the right.
+            doc.setDrawColor(...soft); doc.setLineWidth(0.7); doc.rect(x, base - fs * 0.78, fs * 0.9, fs * 0.9);
+            doc.setFont('helvetica', 'bold');
+            const tagFs = fs * 0.78, tagW = it.tags.reduce((a, v) => { doc.setFontSize(tagFs); return a + doc.getTextWidth(v.label) + tagFs * 1.1 + 3; }, 0);
+            doc.setFont('helvetica', 'normal'); doc.setFontSize(fs); doc.setTextColor(...ink);
+            const room = cw - fs * 1.4 - tagW - fs * 1.4;
+            let name = it.d.name;
+            while (name.length > 4 && doc.getTextWidth(name) > room) name = name.slice(0, -2);
+            if (name !== it.d.name) name = name.replace(/\s+$/, '') + '…';
+            doc.text(name, x + fs * 1.4, base);
+            let rx = x + cw - tagW + 3;
+            it.tags.forEach(v => { rx += tag(rx, base, v, tagFs, v.label) + 3; });
+        });
+    }
+    // Footer
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...soft);
+    doc.text(doc.splitTextToSize('Name each photo after its device: DOOR-<device name>.jpg (Standard), add -wide or -device. Upload in REVE Office › Property › Sitemap › DOOR Devices › Upload Images.', PW - 2 * M), M, PH - M - 9);
+    doc.save(`DOOR photos still needed ${now.toISOString().slice(0, 10)}.pdf`);
+}
 function renderDoors() {
     const wrap = document.getElementById('doorMapWrap');
     if (!wrap) return;
@@ -21745,13 +21822,149 @@ function doorLoadImg(url) {
 // Box (fractions of image `from`) framing image `to`; stored per device as
 // "wide>std", "std>device" or "wide>device". Unset: centred, at 45% width.
 function doorZoomBoxKey(a, b) { return `${a || 'std'}>${b || 'std'}`; }
+// Order: a box set by hand in Zoom boxes (saved with a 5th value, 1) > the
+// Device identifier's match > an older saved box (position only) > centred.
 function doorZoomBox(d, A, B) {
-    const saved = (DOOR_DATA.zoom[d.id] || {})[doorZoomBoxKey(A.kind, B.kind)];
+    const key = doorZoomBoxKey(A.kind, B.kind);
+    const saved = (DOOR_DATA.zoom[d.id] || {})[key];
+    if (saved && saved[4]) return { x: saved[0], y: saved[1], w: saved[2], h: saved[3], saved: true };
+    const auto = doorView && doorView.d === d && doorView.auto && doorView.auto[key];
+    if (auto) return { x: auto.x, y: auto.y, w: auto.w, h: auto.h, saved: false, auto: true };
     if (saved) return { x: saved[0], y: saved[1], w: saved[2], h: saved[3], saved: true };
     const aspect = (B.w / B.h) / (A.w / A.h);   // box w/h in fractions
     let w = 0.45, h = w / aspect;
     if (h > 0.9) { h = 0.9; w = h * aspect; }
     return { x: (1 - w) / 2, y: (1 - h) / 2, w, h, saved: false };
+}
+/* Device identifier: finds the black DOOR reader (its round touchpad) in a
+   wider photo, so the zoom heads straight for it. Dark, compact blobs are
+   found in both photos; each pairing implies a box (the two touchpads lined
+   up, sized by their ratio), and the box whose patch of the wider photo
+   looks most like the close-up wins (normalised cross-correlation on a small
+   grayscale copy), then it's fine-tuned. Returns {x,y,w,h} in fractions of
+   the wider photo, {miss:true} when nothing matches well, or null. */
+function doorGray(img, maxDim) {
+    const k = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+    const px = g.getImageData(0, 0, w, h).data, lum = new Float32Array(w * h), sat = new Float32Array(w * h);
+    for (let i = 0, j = 0; i < lum.length; i++, j += 4) {
+        const r = px[j], gg = px[j + 1], b = px[j + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        lum[i] = 0.299 * r + 0.587 * gg + 0.114 * b; sat[i] = mx - mn;
+    }
+    return { w, h, lum, sat };
+}
+// Dark, compact blobs (the black touchpad / reader), as fractions of the image.
+function doorDarkBlobs(G, opts) {
+    return [38, 56, 76].flatMap(thr => doorDarkBlobsAt(G, opts, thr));
+}
+function doorDarkBlobsAt(G, opts, thr) {
+    const { w, h, lum, sat } = G, n = w * h;
+    const mask = new Uint8Array(n);
+    for (let i = 0; i < n; i++) mask[i] = lum[i] < thr && sat[i] < 60 ? 1 : 0;
+    const seen = new Int32Array(n).fill(-1), out = [], stack = [];
+    for (let s = 0; s < n; s++) {
+        if (!mask[s] || seen[s] >= 0) continue;
+        let area = 0, x0 = w, y0 = h, x1 = 0, y1 = 0, sx = 0, sy = 0, dark = 0;
+        stack.push(s); seen[s] = s;
+        while (stack.length) {
+            const p = stack.pop(), x = p % w, y = (p - x) / w;
+            area++; sx += x; sy += y; dark += lum[p];
+            if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+            const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1];
+            for (const q of nb) if (q >= 0 && mask[q] && seen[q] < 0) { seen[q] = s; stack.push(q); }
+        }
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1, fill = area / (bw * bh), asp = bw / bh;
+        const size = Math.sqrt(area) / w;
+        if (size < opts.minSize || size > opts.maxSize || fill < 0.45 || asp < 0.35 || asp > 2.8) continue;
+        if (opts.noEdge && (x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1)) continue;
+        // Roundness: a circle fills pi/4 of its box with a ~1:1 aspect.
+        const round = 1 - Math.min(1, Math.abs(fill - 0.785) * 1.5) * 0.5 - Math.min(1, Math.abs(Math.log(asp))) * 0.5;
+        out.push({ cx: (sx / area + 0.5) / w, cy: (sy / area + 0.5) / h, d: Math.sqrt(area / Math.PI) * 2 / w, area, fill, asp, round, dark: dark / area });
+    }
+    return out;
+}
+// Normalised cross-correlation between the device photo (small) and a box of the standard photo.
+function doorPatch(G, bx, by, bw, bh, tw, th) {
+    const out = new Float32Array(tw * th);
+    for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) {
+        const fx = (bx + (x + 0.5) / tw * bw) * G.w - 0.5, fy = (by + (y + 0.5) / th * bh) * G.h - 0.5;
+        const ix = Math.max(0, Math.min(G.w - 2, Math.floor(fx))), iy = Math.max(0, Math.min(G.h - 2, Math.floor(fy)));
+        const ax = Math.max(0, Math.min(1, fx - ix)), ay = Math.max(0, Math.min(1, fy - iy)), L = G.lum, i = iy * G.w + ix;
+        out[y * tw + x] = (L[i] * (1 - ax) + L[i + 1] * ax) * (1 - ay) + (L[i + G.w] * (1 - ax) + L[i + G.w + 1] * ax) * ay;
+    }
+    return out;
+}
+function doorNcc(a, b) {
+    const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n;
+    let s = 0, sa = 0, sb = 0; for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; s += x * y; sa += x * x; sb += y * y; }
+    return sa && sb ? s / Math.sqrt(sa * sb) : 0;
+}
+// Where the device photo sits in the standard photo: {x,y,w,h} fractions of the
+// standard image, or null when nothing matches well enough.
+function doorIdentify(stdImg, devImg) {
+    const S = doorGray(stdImg, 480), D = doorGray(devImg, 240);
+    const dAsp = (D.w / D.h) / (S.w / S.h);              // box w/h, in fractions
+    const devBlobs = doorDarkBlobs(D, { minSize: 0.04, maxSize: 0.7, noEdge: true })
+        .map(b => Object.assign(b, { score: Math.sqrt(b.area) * (0.5 + b.round) * Math.max(0.15, 1 - Math.hypot(b.cx - 0.5, b.cy - 0.5) * 1.3) }))
+        .sort((a, b) => b.score - a.score).slice(0, 3);
+    const stdBlobs = doorDarkBlobs(S, { minSize: 0.004, maxSize: 0.2, noEdge: false });
+    if (!devBlobs.length || !stdBlobs.length) return null;
+    const tw = 28, th = Math.max(8, Math.round(tw * D.h / D.w));
+    const tpl = doorPatch(D, 0, 0, 1, 1, tw, th);
+    let best = null;
+    for (const db of devBlobs) for (const sb of stdBlobs) {
+        const f0 = sb.d / db.d;                              // box width implied by the two touchpads
+        for (const m of [0.7, 0.8, 0.9, 1, 1.12, 1.25, 1.4]) {
+            const w = f0 * m, h = w / dAsp;
+            if (w < 0.03 || w > 0.95 || h > 0.98) continue;
+            const x = sb.cx - db.cx * w, y = sb.cy - db.cy * h;
+            if (x < -0.05 || y < -0.05 || x + w > 1.05 || y + h > 1.05) continue;
+            const ncc = doorNcc(tpl, doorPatch(S, x, y, w, h, tw, th));
+            if (!best || ncc > best.ncc) best = { x, y, w, h, ncc, db, sb };
+        }
+    }
+    if (!best) return null;
+    // Fine-tune: small nudges of position and size around the best match.
+    for (const step of [0.04, 0.02, 0.01]) {
+        let moved = true;
+        while (moved) {
+            moved = false;
+            for (const [dx, dy, ds] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+                const w = best.w * (1 + ds * step * 2), h = w / dAsp;
+                const x = best.x + dx * step * best.w - (w - best.w) * best.db.cx, y = best.y + dy * step * best.h - (h - best.h) * best.db.cy;
+                if (w < 0.03 || w > 0.95 || h > 0.98) continue;
+                const ncc = doorNcc(tpl, doorPatch(S, x, y, w, h, tw, th));
+                if (ncc > best.ncc + 0.002) { best = Object.assign({}, best, { x, y, w, h, ncc }); moved = true; }
+            }
+        }
+    }
+    if (best.ncc < 0.4) return { miss: true, ncc: best.ncc };
+    // Keep the box inside the photo.
+    const w = Math.min(best.w, 1), h = Math.min(best.h, 1);
+    return { x: Math.max(0, Math.min(1 - w, best.x)), y: Math.max(0, Math.min(1 - h, best.y)), w, h, ncc: best.ncc, pad: [best.sb.cx, best.sb.cy] };
+}
+const DOOR_IDENT_CACHE = {};
+function doorIdentifyCached(d, A, B) {
+    const k = d.id + '|' + A.url + '|' + B.url;
+    if (!(k in DOOR_IDENT_CACHE)) {
+        let r = null;
+        try { r = doorIdentify(A.el, B.el); } catch (e) { r = null; }   // e.g. a photo the browser won't let us read
+        DOOR_IDENT_CACHE[k] = r && !r.miss ? r : null;
+    }
+    return DOOR_IDENT_CACHE[k];
+}
+// Runs the identifier for each step that ends on the Device photo.
+function doorIdentifyView() {
+    if (!doorView) return;
+    doorView.auto = {};
+    const st = doorView.stages;
+    for (let i = 1; i < st.length; i++) {
+        if (st[i].kind !== 'device') continue;
+        const box = doorIdentifyCached(doorView.d, st[i - 1], st[i]);
+        if (box) doorView.auto[doorZoomBoxKey(st[i - 1].kind, st[i].kind)] = box;
+    }
 }
 function doorFit(w, h, W, H) { const s = Math.min(W / w, H / h); return { x: (W - w * s) / 2, y: (H - h * s) / 2, w: w * s, h: h * s }; }
 function doorStageSize() {
@@ -21779,7 +21992,7 @@ function doorZoomTransform(A, B, box) {
     const tx = B.rect.x - A.rect.x - s * box.x * A.rect.w, ty = B.rect.y - A.rect.y - s * box.y * A.rect.h;
     return `translate(${tx}px, ${ty}px) scale(${s})`;
 }
-const DOOR_ZOOM_MS = 1400, DOOR_FADE_MS = 520;
+const DOOR_ZOOM_MS = 1400, DOOR_FADE_MS = 520, DOOR_CLOSE_ZOOM_MS = 1800, DOOR_CLOSE_FADE_MS = 320;
 function doorReducedMotion() { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
 async function doorZoomStep(from, to) {
     const A = doorView.stages[from], B = doorView.stages[to];
@@ -21787,13 +22000,19 @@ async function doorZoomStep(from, to) {
     const [outer, inner] = forward ? [A, B] : [B, A];
     const t = doorZoomTransform(outer, inner, doorZoomBox(doorView.d, outer, inner));
     const quick = doorReducedMotion();
-    const zoomMs = quick ? 1 : DOOR_ZOOM_MS, fadeMs = quick ? 1 : DOOR_FADE_MS;
+    // Into the Device photo: a longer zoom on the wider photo, centred on the
+    // reader, then a quick swap to the close-up at the last moment.
+    const close = inner.kind === 'device';
+    const zoomMs = quick ? 1 : close ? DOOR_CLOSE_ZOOM_MS : DOOR_ZOOM_MS, fadeMs = quick ? 1 : close ? DOOR_CLOSE_FADE_MS : DOOR_FADE_MS;
     outer.el.style.transformOrigin = '0 0';
     outer.el.style.opacity = 1;
     let zoom, fade;
     if (forward) {
-        zoom = outer.el.animate([{ transform: 'none' }, { transform: t }], { duration: zoomMs, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
-        fade = inner.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeMs, delay: Math.max(0, zoomMs - fadeMs * 0.8), easing: 'ease-out', fill: 'forwards' });
+        zoom = outer.el.animate([{ transform: 'none' }, { transform: t }], { duration: zoomMs, easing: close ? 'cubic-bezier(.4,0,.25,1)' : 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+        fade = inner.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeMs, delay: Math.max(0, zoomMs - fadeMs * (close ? 1 : 0.8)), easing: 'ease-out', fill: 'forwards' });
+        // The close-up may not fill the stage the way the zoomed photo does:
+        // fade the zoomed photo out with it so any side bars ease in.
+        if (close) outer.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, delay: Math.max(0, zoomMs - fadeMs), easing: 'ease-in', fill: 'forwards' });
     } else {
         fade = outer.el.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 1, fill: 'forwards' });
         inner.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, easing: 'ease-in', fill: 'forwards' });
@@ -21862,6 +22081,7 @@ async function doorOpenView(id, fromEl) {
     stages.forEach(s => { s.el = document.createElement('img'); s.el.src = s.url; s.el.alt = `${d.name} \u2014 ${s.label}`; s.el.className = 'door-zoom-img'; stage.appendChild(s.el); });
     doorView = { d, stages, cur: 0, busy: false, editing: false };
     doorLayoutStage();
+    doorIdentifyView();
     // Let the card finish opening, then zoom all the way in.
     setTimeout(() => doorGoTo(stages.length - 1, token), 700);
 }
@@ -21916,8 +22136,27 @@ async function doorExportSite() {
             while (used.has(name)) name += '-2';
             used.add(name);
             zip.file(`photos/${name}.jpg`, img.blob);
-            (photos[t.d.id] = photos[t.d.id] || []).push({ kind: t.v.kind, label: t.v.label, src: `photos/${name}.jpg`, w: img.w, h: img.h });
+            (photos[t.d.id] = photos[t.d.id] || []).push({ kind: t.v.kind, label: t.v.label, src: `photos/${name}.jpg`, w: img.w, h: img.h, blob: img.blob });
         }
+        // Device identifier: line up each close-up with the photo before it
+        // (unless a box was set by hand), so the resident page zooms the same way.
+        const autoZoom = {};
+        for (const d of devices) {
+            const ps = photos[d.id] || [];
+            for (let i = 1; i < ps.length; i++) {
+                if (ps[i].kind !== 'device') continue;
+                const key = doorZoomBoxKey(ps[i - 1].kind, ps[i].kind), saved = (DOOR_DATA.zoom[d.id] || {})[key];
+                if (saved && saved[4]) continue;
+                btn.textContent = 'Finding devices in photos\u2026';
+                const urls = [ps[i - 1].blob, ps[i].blob].map(b => URL.createObjectURL(b));
+                const [a, b] = await Promise.all(urls.map(doorLoadImg));
+                let r = null;
+                try { r = a && b ? doorIdentify(a, b) : null; } catch (e) { r = null; }
+                urls.forEach(u => URL.revokeObjectURL(u));
+                if (r && !r.miss) (autoZoom[d.id] = autoZoom[d.id] || {})[key] = [r.x, r.y, r.w, r.h].map(v => Math.round(v * 10000) / 10000);
+            }
+        }
+        Object.values(photos).forEach(ps => ps.forEach(p => { delete p.blob; }));
         btn.textContent = 'Building page…';
         // Map drawings: the app's own renderer, every unit gray, plus the dots.
         const levels = Object.keys(DOOR_LEVEL_NAMES).map(lv => {
@@ -21942,7 +22181,7 @@ async function doorExportSite() {
             updated: new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),
             levels,
             groups: DOOR_GROUPS.map(g => ({ id: g.id, label: g.label })),
-            devices: devices.map(d => ({ id: d.id, name: d.name, group: d.group, level: d.level, photos: photos[d.id] || [], zoom: DOOR_DATA.zoom[d.id] || {} }))
+            devices: devices.map(d => ({ id: d.id, name: d.name, group: d.group, level: d.level, photos: photos[d.id] || [], zoom: Object.assign({}, DOOR_DATA.zoom[d.id], autoZoom[d.id]) }))
         };
         // The published site (reveboulder/doordevices) has its own page, styles, script
         // and Admin files; this download only refreshes its map, devices and photos.
@@ -21962,6 +22201,7 @@ async function doorExportSite() {
     } finally { btn.disabled = false; btn.textContent = label; }
 }
 document.getElementById('doorDownloadBtn').addEventListener('click', doorExportSite);
+document.getElementById('doorNeededPdfBtn').addEventListener('click', doorNeededPdf);
 // Admin: Zoom Boxes — for each step (e.g. Wide -> Standard) drag/resize a
 // box on the outer photo over where the closer photo sits; the closer
 // photo shows faintly inside the box to line it up. The box keeps the
@@ -21982,6 +22222,7 @@ function doorOpenBoxEditor() {
         const key = doorZoomBoxKey(A.kind, B.kind);
         const box = edits[key] ? { x: edits[key][0], y: edits[key][1], w: edits[key][2], h: edits[key][3] } : doorZoomBox(d, A, B);
         body.innerHTML = `<div class="door-box-bar">${pairs.map((p, i) => `<button type="button" class="door-view-chip${i === pi ? ' active' : ''}" data-box-pair="${i}">${escapeHtml(p[0].label)} \u2192 ${escapeHtml(p[1].label)}</button>`).join('')}
+            ${B.kind === 'device' ? '<button type="button" class="door-view-chip" data-box-ident="1" title="Find the black DOOR reader in this photo and fit the box to it">Device identifier</button>' : ''}
             <span class="door-box-hint">Drag the box over where the ${escapeHtml(B.label.toLowerCase())} photo sits; drag its corner to resize.</span>
             <span style="margin-left:auto;display:flex;gap:6px;"><button type="button" class="door-view-chip" data-box-cancel="1">Cancel</button><button type="button" class="door-view-chip active" data-box-save="1">Save boxes</button></span></div>
             <div class="door-zoom-stage door-box-stage" id="doorBoxStage"><img class="door-zoom-img" src="${escapeAttr(A.url)}" alt=""><div class="door-box" id="doorBox"><img src="${escapeAttr(B.url)}" alt=""><span class="door-box-handle" id="doorBoxHandle"></span></div></div>`;
@@ -22013,13 +22254,25 @@ function doorOpenBoxEditor() {
             }
             place();
         });
-        const end = () => { if (drag) { drag = null; edits[key] = [box.x, box.y, box.w, box.h].map(v => Math.round(v * 10000) / 10000); } };
+        const end = () => { if (drag) { drag = null; edits[key] = [box.x, box.y, box.w, box.h].map(v => Math.round(v * 10000) / 10000).concat(1); } };
         el.addEventListener('pointerup', end);
         el.addEventListener('pointercancel', end);
     };
     body.onclick = async e => {
         const p = e.target.closest('[data-box-pair]');
         if (p) { pi = +p.getAttribute('data-box-pair'); draw(); return; }
+        if (e.target.closest('[data-box-ident]')) {
+            const [A, B] = pairs[pi];
+            const hint = body.querySelector('.door-box-hint');
+            hint.textContent = 'Looking for the device\u2026';
+            await new Promise(r => setTimeout(r, 30));
+            const found = doorIdentifyCached(d, A, B);
+            if (!found) { hint.textContent = 'Couldn\u2019t find the device in this photo \u2014 drag the box over it instead.'; return; }
+            edits[doorZoomBoxKey(A.kind, B.kind)] = [found.x, found.y, found.w, found.h].map(v => Math.round(v * 10000) / 10000).concat(1);
+            draw();
+            body.querySelector('.door-box-hint').textContent = 'Found it. Adjust if needed, then Save boxes.';
+            return;
+        }
         if (e.target.closest('[data-box-cancel]')) { finish(); return; }
         if (e.target.closest('[data-box-save]')) {
             const bar = body.querySelector('.door-box-hint');
@@ -23483,7 +23736,7 @@ async function agentAuthPut(name, rec) {
 }
 // Title set by the Owner (used in emails and for Reports access).
 function agentTitle(n) { const r = (AGENT_LIST.roles || {})[n]; return AGENT_TITLES.includes(r) ? r : (n === AGENT_OWNER ? 'Leasing Manager' : 'Leasing Consultant'); }
-function agentCanReports(n) { return !!n && (n === AGENT_OWNER || AGENT_REPORTS_TITLES.includes(agentTitle(n))); }
+function agentCanReports(n) { return !!n; }   // every signed-in agent
 function agentHasPassword(name) { const r = AGENT_AUTH[name]; return !!(r && r.hash && !r.reset); }
 function agentCheck(name, pw) { const r = AGENT_AUTH[name]; return !!(r && r.hash && !r.reset) && adminHash(pw, r.salt, r.iter) === r.hash; }
 function agentSession() { try { return JSON.parse(localStorage.getItem(AGENT_SESSION_KEY) || 'null'); } catch (e) { return null; } }
@@ -23819,7 +24072,7 @@ async function agentAdminRender(refresh) {
     const box = document.getElementById('agentAdminBody');
     if (!box) return;
     if (refresh && AGENT === AGENT_OWNER && box.dataset.built) { await agentFlush(); await agentAuthPull(); agentAdminAgents(); agentAdminFilterOptions(); agentLogLoad(); return; }
-    if (AGENT !== AGENT_OWNER) { box.innerHTML = `<p class="empty-note">Only the Owner (${escapeHtml(AGENT_OWNER)}) can see agent activity and reset passwords. You are signed in as ${escapeHtml(AGENT || 'no one')}.</p>`; return; }
+    if (AGENT !== AGENT_OWNER) { box.innerHTML = `<p class="empty-note">Only the Owner (${escapeHtml(AGENT_OWNER)}) can see agent activity and reset passwords. You are signed in as ${escapeHtml(AGENT || 'no one')}.</p>`; delete box.dataset.built; return; }
     if (box.dataset.built) { agentAdminAgents(); return; }
     box.dataset.built = '1';
     box.innerHTML = `<div class="ag-agents" id="agentAdminAgents"></div>
@@ -23846,6 +24099,7 @@ async function agentAdminRender(refresh) {
     });
     box.querySelector('#agentAdminAgents').addEventListener('keydown', e => { if (e.target.id === 'agentAddName' && e.key === 'Enter') document.getElementById('agentAddBtn').click(); });
     box.querySelector('#agentAdminAgents').addEventListener('click', async e => {
+        if (AGENT !== AGENT_OWNER) return;   // only the Owner adds/removes agents or resets their sign-in passwords
         if (e.target.closest('#agentAddBtn')) {
             const inp = document.getElementById('agentAddName');
             const name = inp.value.replace(/\s+/g, ' ').trim();
@@ -23890,7 +24144,7 @@ function agentAdminAgents() {
     box.innerHTML = AGENTS.map(n => {
         const r = AGENT_AUTH[n];
         const st = r && r.reset ? 'Reset — sets a new password at next sign-in' : r && r.hash ? 'Password set ' + new Date(r.t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No password yet';
-        return `<div class="ag-agent"><span class="agent-chip ag-static">${escapeHtml(agentInitials(n))}</span><span class="ag-agent-main"><b>${escapeHtml(n)}</b>${n === AGENT_OWNER ? ' <span class="vh-cur">Owner</span>' : ''}<span class="muted-line">${escapeHtml(st)}${agentCanReports(n) ? ' \u00b7 Reports without a password' : ''}</span></span>
+        return `<div class="ag-agent"><span class="agent-chip ag-static">${escapeHtml(agentInitials(n))}</span><span class="ag-agent-main"><b>${escapeHtml(n)}</b>${n === AGENT_OWNER ? ' <span class="vh-cur">Owner</span>' : ''}<span class="muted-line">${escapeHtml(st)}</span></span>
             <select class="ag-title" data-ag-title="${escapeAttr(n)}" aria-label="${escapeAttr(n)}'s title">${AGENT_TITLES.map(t => `<option${t === agentTitle(n) ? ' selected' : ''}>${t}</option>`).join('')}</select>${n !== AGENT_OWNER && r && r.hash && !r.reset ? `<button type="button" class="btn small" data-ag-reset="${escapeAttr(n)}">Reset password</button>` : ''}${n !== AGENT_OWNER ? `<button type="button" class="btn small" data-ag-remove="${escapeAttr(n)}" title="Remove from the agent list">Remove</button>` : ''}</div>`;
     }).join('') + `<div class="ag-add"><input type="text" id="agentAddName" placeholder="New agent's full name" autocomplete="off" aria-label="New agent's full name"><button type="button" class="btn small primary" id="agentAddBtn">+ Add agent</button></div>
         <p class="empty-note" style="font-size:11.5px;margin:4px 0 0;">The list is shared with every device and also fills the Agent dropdowns on Waitlist and Residents. A new agent sets their own password the first time they sign in.</p>`;

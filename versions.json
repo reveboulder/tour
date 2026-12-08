@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.202",
+  "date": "2026-12-08",
+  "title": "Smoother DOOR zoom, photos-needed PDF, one sign-in for everything",
+  "notes": [
+   "DOOR Devices: a Device identifier finds the black reader in the Standard photo, so the zoom heads straight for it and swaps to the close-up at the very end. Zoom boxes has a Device identifier button too, and Download Page uses it for the resident site.",
+   "DOOR Devices: Download still-needed PDF gives a one-page checklist of devices still missing a Standard, Wide or Device photo, tagged per device and built from the current uploads.",
+   "Agent Login is now the only password: every signed-in agent can use all of Admin, including Reports, without the Admin, Reports or Owner passwords. Remove and Revert still ask to confirm. Only the Owner can add or remove agents and reset their sign-in passwords. The encrypted Passwords and DOOR Accounts tables keep their passphrase."
+  ]
+ },
+ {
   "v": "1.201",
   "date": "2026-12-08",
   "title": "DOOR Devices download: data for the resident site",
