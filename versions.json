@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.201",
+  "date": "2026-12-08",
+  "title": "DOOR Devices download: data for the resident site",
+  "notes": [
+   "Download Page now saves the map, devices and photos as data.json plus photos/ for the resident Door Devices site, so updating it keeps the site's own page, floor buttons, Center button and Admin photo uploads."
+  ]
+ },
+ {
   "v": "1.200",
   "date": "2026-12-08",
   "title": "DOOR Devices page: How to Use DOOR link",
