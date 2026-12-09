@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.206",
+  "date": "2026-12-09",
+  "title": "Custom Map: email or print front/back; landscape pamphlets",
+  "notes": [
+   "Custom Map: the whole map now fits the window. Picks on other floors stay selected and show with an arrow and \"Available on 3rd floor\".",
+   "Custom Map has two options: Include with email (its own file on the Complete Tour email) or Print front/back (up to 3 pamphlets on the front of each sheet, the map with them on the back).",
+   "Download PDF and Printable put 2–3 pamphlets on a landscape page that they fill; more than 3 continue on the next page."
+  ]
+ },
+ {
   "v": "1.205",
   "date": "2026-12-09",
   "title": "Tour: Custom Map",
