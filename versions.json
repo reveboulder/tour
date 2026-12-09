@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.205",
+  "date": "2026-12-09",
+  "title": "Tour: Custom Map",
+  "notes": [
+   "Tour: \"Custom Map\" (next to + Add unit) highlights several apartments in orange on a floor of the site map, with the streets, a compass pointing north and the mountain side marked, and a line per unit (floorplan, beds/baths, sq ft, view).",
+   "Pick units by tapping, from the pamphlet, or by type for the whole floor. The map shows under the pamphlet, is added as its own page to Download PDF and Printable, and can be saved as a PNG.",
+   "New How-To guide: Make a Custom Map of Several Apartments."
+  ]
+ },
+ {
   "v": "1.204",
   "date": "2026-12-09",
   "title": "Clickable page links in How-To guides",
