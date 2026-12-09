@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.204",
+  "date": "2026-12-09",
+  "title": "Clickable page links in How-To guides",
+  "notes": [
+   "Help › How-To: page paths in guides are now links — e.g. in \"Open Residents › Lockers\", Residents and Lockers each open that page. Sub-tabs (Admin › Reports › MMR, Admin › INFO › Garden Beds, Documents › Floorplans) open directly, and section names (Admin › Settings › Offline Use, Admin Settings › Backend Health) scroll to that section.",
+   "Works for guides the team writes or edits too, and in the Questions assistant's guide answers."
+  ]
+ },
+ {
   "v": "1.203",
   "date": "2026-12-09",
   "title": "Resident Site link, Reports without a lock, refreshed How-To guides",

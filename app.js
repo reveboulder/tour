@@ -18712,7 +18712,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.203';
+const APP_VERSION = '1.204';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19623,13 +19623,165 @@ function renderHowTo() {
     });
 }
 
+/* How-To links: page paths in a guide ("Residents › Lockers", "Admin › Reports
+   › MMR", "Admin › Settings › Offline Use") become links, one per part, and a
+   lone name written as "the Expiring tab" or "the Questions sub-tab" links too.
+   Each link carries the steps to get there: open a page or section, click a
+   sub-tab by its label, or scroll to a section heading. Works for guides the
+   team writes as well, since it reads the text when the guide is shown. */
+const HT_PAGE = { 'Turns': 'turns', 'Tour': 'tour', 'Availability': 'availability', 'Expiring': 'expiring', 'Waitlist': 'waitlist', 'Prospects': 'prospects',
+    'Residents': 'residents', 'WL': 'wl', 'Lease': 'lease', 'Renewals': 'renewals', 'Lockers': 'lockers', 'Sitemap': 'media', 'Documents': 'documents', 'Info': 'info',
+    'Help': 'howto', 'Admin': 'admin', 'Settings': 'settings' };
+const HT_GROUP_PAGES = { 'Leasing': ['Tour', 'Availability', 'Expiring', 'Waitlist', 'Prospects'], 'Residents': ['Residents', 'WL', 'Lease', 'Renewals', 'Lockers'], 'Property': ['Sitemap', 'Documents', 'Info'] };
+// Sub-tab buttons whose own panel holds the next level.
+const HT_SUBPANEL = [['data-admin-subtab', 'adminPanel-'], ['data-reports-sub', 'adminPanel-'], ['data-info-subtab', 'infoPanel-'], ['data-mmr-subtab', 'mmrPanel-']];
+const HT_SUB_ALONE = { 'How-To': ['Help', 'How-To'], 'Questions': ['Help', 'Questions'], 'Suggest Improvements': ['Help', 'Suggest Improvements'], 'Storage': ['Waitlist', 'Storage'],
+    'INFO': ['Admin', 'INFO'], 'Reports': ['Admin', 'Reports'], 'Blueprints': ['Admin', 'Blueprints'], 'MMR': ['Admin', 'Reports', 'MMR'], 'Commissions': ['Admin', 'Reports', 'Commissions'],
+    'PCard': ['Admin', 'Reports', 'PCard'], 'Deposit Accounting': ['Admin', 'Reports', 'Deposit Accounting'], 'Retail': ['Admin', 'INFO', 'Retail'],
+    'Floorplans': ['Documents', 'Floorplans'], 'Pricing': ['Documents', 'Pricing'], 'Email Templates': ['Documents', 'Email Templates'], 'Renewal Offers': ['Documents', 'Renewal Offers'],
+    'DOOR Devices': ['Sitemap', 'DOOR Devices'], 'Weekly Traffic Detail': ['Admin', 'Reports', 'MMR', 'Weekly Traffic Detail'], 'Admin Settings': ['Admin Settings'],
+    'Services': ['Admin', 'INFO', 'Services'], 'DOOR Accounts': ['Admin', 'INFO', 'DOOR Accounts'], 'Passwords': ['Admin', 'INFO', 'Passwords'], 'Birthdays': ['Admin', 'INFO', 'Birthdays'],
+    'Garden Beds': ['Admin', 'INFO', 'Garden Beds'], 'Maintenance': ['Admin', 'INFO', 'Maintenance'], 'Inventory': ['Admin', 'INFO', 'Inventory'] };
+// A sub-tab name on its own links when written "X tab" / "X sub-tab", or as a
+// label leading a sentence: "Birthdays: …", "DOOR Accounts and Passwords: …".
+function htAloneOk(src, i, name) {
+    const after = src.slice(i + name.length);
+    if (/^\s+(tab|sub-tab)\b/.test(after)) return true;
+    const lead = i === 0 || /(^|[.:]\s|\band\s)$/.test(src.slice(Math.max(0, i - 5), i));
+    if (!lead) return false;
+    if (after.startsWith(':')) return true;
+    const m = /^ and ([A-Za-z -]+?):/.exec(after);
+    return !!(m && HT_SUB_ALONE[m[1]]);
+}
+const htClean = el => { const c = el.cloneNode(true); c.querySelectorAll('.hint, .wl-subtab-count, svg').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+// What can follow a node: [{ name, step, node }]. Nodes: { panel, kind, id }.
+function htChildren(node) {
+    const out = [];
+    const docsKids = parent => DOC_SECTIONS.filter(x => (x.parent || '') === parent).map(x => ({ name: x.label, step: { t: 'docs', id: x.id }, node: { kind: 'docs', id: x.id } }));
+    if (node.kind === 'group') (HT_GROUP_PAGES[node.id] || []).forEach(n => out.push({ name: n, step: { t: 'tab', id: HT_PAGE[n] }, node: htPageNode(n) }));
+    if (node.kind === 'page' && node.id === 'documents') {
+        out.push({ name: 'Floorplans', step: { t: 'docs', id: 'floorplans' }, node: { kind: 'docs', id: 'floorplans' } }, { name: 'Email Templates', step: { t: 'docs', id: 'email-templates' }, node: { kind: 'docs', id: 'email-templates' } });
+        return out.concat(docsKids(''));
+    }
+    if (node.kind === 'docs') return docsKids(node.id);
+    if (node.kind === 'page' && node.id === 'admin') {
+        out.push({ name: 'Settings', step: { t: 'tab', id: 'settings' }, node: htPageNode('Settings') });
+        ['⚙ Admin Settings', 'Admin Settings'].forEach(n => out.push({ name: n, step: { t: 'adminSettings' }, node: { kind: 'panel', panel: '#adminPanel-settings' } }));
+    }
+    const panel = node.panel && document.querySelector(node.panel);
+    if (!panel) return out;
+    panel.querySelectorAll('button.wl-subtab').forEach(b => {
+        const name = htClean(b); if (!name) return;
+        const sub = HT_SUBPANEL.find(([a]) => b.hasAttribute(a));
+        out.push({ name, step: { t: 'btn', p: node.panel, x: name }, node: sub ? { kind: 'panel', panel: '#' + sub[1] + b.getAttribute(sub[0]) } : { kind: 'panel', panel: node.panel } });
+    });
+    panel.querySelectorAll('.dot').forEach(d => {
+        const h = d.parentElement; const name = h && htClean(h);
+        if (!name || name.length < 3 || name.length > 50) return;
+        out.push({ name, step: { t: 'sec', p: node.panel, x: name }, node: null, loose: true });
+        const short = name.replace(/\s*\(.*$/, '');   // "Shared Backend (Google Sheet)" also matches "Shared Backend"
+        if (short !== name && short.length > 2) out.push({ name: short, step: { t: 'sec', p: node.panel, x: short }, node: null, loose: true });
+    });
+    return out;
+}
+function htPageNode(n) { return n === 'Leasing' || n === 'Property' ? { kind: 'group', id: n } : { kind: 'page', id: HT_PAGE[n], panel: '#tab-' + HT_PAGE[n] }; }
+function htTop(name) {
+    if (name === 'Leasing' || name === 'Property') return { step: { t: 'group', g: name.toLowerCase() }, node: { kind: 'group', id: name } };
+    if (name === 'Admin Settings' || name === '⚙ Admin Settings') return { step: { t: 'adminSettings' }, node: { kind: 'panel', panel: '#adminPanel-settings' } };
+    if (!HT_PAGE[name]) return null;
+    const node = htPageNode(name);
+    if (name === 'Residents') node.kind = 'page', node.groupKids = true;
+    return { step: { t: 'tab', id: HT_PAGE[name] }, node };
+}
+// Longest child name the text starts with (labels ignore case; pages don't).
+function htMatchChild(node, text) {
+    let kids = htChildren(node);
+    if (node.groupKids) kids = htChildren({ kind: 'group', id: 'Residents' }).concat(kids);
+    let best = null;
+    for (const k of kids) {
+        const n = k.name, head = text.slice(0, n.length);
+        const ok = k.loose ? head.toLowerCase() === n.toLowerCase() : head === n;
+        if (ok && !/[A-Za-z0-9]/.test(text.charAt(n.length) || '') && (!best || n.length > best.name.length)) best = k;
+    }
+    return best;
+}
+const HT_TOP_NAMES = ['⚙ Admin Settings', 'Admin Settings', 'Leasing', 'Property'].concat(Object.keys(HT_PAGE)).sort((a, b) => b.length - a.length);
+const HT_SEP = /^\s*(›|>)\s*/;
+function howtoLinkify(text) {
+    const src = String(text || '');
+    const link = (label, steps) => `<a href="#" class="howto-link" data-howto-go="${escapeAttr(JSON.stringify(steps))}">${escapeHtml(label)}</a>`;
+    let out = '', i = 0;
+    const word = c => /[A-Za-z0-9]/.test(c || '');
+    while (i < src.length) {
+        if (word(src[i - 1]) && word(src[i])) { out += escapeHtml(src[i]); i++; continue; }
+        const rest = src.slice(i);
+        const top = HT_TOP_NAMES.find(n => rest.startsWith(n) && !word(rest.charAt(n.length)));
+        let handled = false;
+        if (top) {
+            const t = htTop(top);
+            // A path: Top › child › child…
+            let j = top.length, node = t.node, steps = [t.step], parts = [{ label: top, steps: steps.slice() }], seps = [];
+            while (node) {
+                const m = HT_SEP.exec(src.slice(i + j));
+                if (!m) break;
+                const kid = htMatchChild(node, src.slice(i + j + m[0].length));
+                if (!kid) break;
+                seps.push(m[0]); steps = steps.concat([kid.step]);
+                parts.push({ label: src.substr(i + j + m[0].length, kid.name.length), steps: steps.slice() });
+                j += m[0].length + kid.name.length; node = kid.node;
+            }
+            const alone = parts.length === 1 && /^\s+(tab|sub-tab|page)\b/.test(src.slice(i + top.length));
+            if (parts.length > 1 || alone) {
+                parts.forEach((p, k) => { out += link(p.label, p.steps) + (k < seps.length ? escapeHtml(seps[k]) : ''); });
+                i += j; handled = true;
+            }
+        }
+        if (!handled) {
+            const sub = Object.keys(HT_SUB_ALONE).sort((a, b) => b.length - a.length).find(n => rest.startsWith(n) && !word(rest.charAt(n.length)) && htAloneOk(src, i, n));
+            if (sub) {
+                const path = HT_SUB_ALONE[sub];
+                const linked = howtoLinkify(path.join(' › '));
+                const all = [...linked.matchAll(/data-howto-go="([^"]*)"/g)];
+                if (all.length === path.length) { out += `<a href="#" class="howto-link" data-howto-go="${all[all.length - 1][1]}">${escapeHtml(sub)}</a>`; i += sub.length; continue; }
+            }
+            out += escapeHtml(src[i]); i++;
+        }
+    }
+    return out;
+}
+async function howtoGo(steps) {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const findIn = (p, sel, x) => [...document.querySelectorAll(p + ' ' + sel)].find(el => htClean(el).toLowerCase().startsWith(x.toLowerCase()));
+    for (const st of steps) {
+        if (st.t === 'tab') switchTab(st.id);
+        else if (st.t === 'group') { const g = document.querySelector(`.nav-group[data-group="${st.g}"]`); if (g) g.click(); }
+        else if (st.t === 'adminSettings') { switchTab('admin'); await wait(30); const b = document.getElementById('adminSettingsBtn'); if (b && !b.classList.contains('active')) b.click(); }
+        else if (st.t === 'docs') { docsCurrentSection = st.id; switchTab('documents'); if (typeof renderDocuments === 'function') renderDocuments(); }
+        else if (st.t === 'btn') { const b = findIn(st.p, 'button.wl-subtab', st.x); if (b) b.click(); }
+        else if (st.t === 'sec') {
+            await wait(60);
+            const d = [...document.querySelectorAll(st.p + ' .dot')].map(x => x.parentElement).find(h => htClean(h).toLowerCase().startsWith(st.x.toLowerCase()));
+            if (d) { d.scrollIntoView({ behavior: 'smooth', block: 'start' }); d.classList.add('howto-flash'); setTimeout(() => d.classList.remove('howto-flash'), 1600); }
+            return;
+        }
+        await wait(40);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+document.addEventListener('click', e => {
+    const a = e.target.closest('[data-howto-go]');
+    if (!a) return;
+    e.preventDefault();
+    let steps = null; try { steps = JSON.parse(a.getAttribute('data-howto-go')); } catch (x) { steps = null; }
+    if (steps) howtoGo(steps);
+});
 function showHowToDetail(id) {
     const g = HOWTO_GUIDES[id];
     if (!howtoVisible(g)) return;
     document.getElementById('howtoDetailIcon').textContent = g.icon || '\ud83d\udcc4';
     document.getElementById('howtoDetailTitle').textContent = g.title;
     document.getElementById('howtoDetailCategory').textContent = g.category || '';
-    document.getElementById('howtoDetailSteps').innerHTML = (g.steps || []).map(s => `<li>${escapeHtml(s)}</li>`).join('');
+    document.getElementById('howtoDetailSteps').innerHTML = (g.steps || []).map(s => `<li>${howtoLinkify(s)}</li>`).join('');
     document.getElementById('howtoDetailEditBtn').setAttribute('data-id', id);
     document.getElementById('howtoDetailOverlay').style.display = 'flex';
 }
@@ -20822,7 +20974,7 @@ function qaGuideAnswer(p, qToks, wantsSteps) {
     }
     return {
         title: p.title,
-        html: `<ol class="qa-steps">${steps.map(x => `<li value="${x.i + 1}">${escapeHtml(x.s)}</li>`).join('')}</ol>`,
+        html: `<ol class="qa-steps">${steps.map(x => `<li value="${x.i + 1}">${howtoLinkify(x.s)}</li>`).join('')}</ol>`,
         actions: [{ label: 'Open guide', act: 'guide:' + p.id }], source: 'How-To › ' + escapeHtml(p.category || 'Guide')
     };
 }
