@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.203",
+  "date": "2026-12-09",
+  "title": "Resident Site link, Reports without a lock, refreshed How-To guides",
+  "notes": [
+   "DOOR Devices: a Resident Site button opens the public Door Devices page for residents.",
+   "Reports no longer shows a lock icon, and the Admin header and Settings descriptions no longer mention passwords.",
+   "Help › How-To: guides reviewed and updated for the current app (navigation, DOOR Devices photos and zoom, Waitlist preferences, Residents MTM and N/A defaults, MMR weekly reports, Face ID, Settings locations). New guides: Track Rented Storage Lockers, Work Out Move-Out Charges (Deposit Accounting) and Use the Admin › INFO Tables.",
+   "Home: the Residents card links to Lockers."
+  ]
+ },
+ {
   "v": "1.202",
   "date": "2026-12-08",
   "title": "Smoother DOOR zoom, photos-needed PDF, one sign-in for everything",
