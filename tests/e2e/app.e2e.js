@@ -222,20 +222,26 @@ async function check(name, fn) {
             assert.ok(await p.isVisible('#infoPanel-garden'), 'Garden Beds table open');
         });
 
-        await check('Tour: Custom Map highlights picked units and adds a map page to the PDF', async () => {
-            await p.evaluate(() => { localStorage.removeItem('reve-tour-custom-map'); switchTab('tour'); }); await p.waitForTimeout(200);
+        await check('Tour: Custom Map picks across floors, Print front/back and 3 pamphlets on a landscape page', async () => {
+            await p.evaluate(() => { localStorage.removeItem('reve-tour-custom-map'); CMAP = null; switchTab('tour'); selectedUnits.length = 0; ['1429', '1435', '1335'].forEach(u => selectedUnits.push(u)); currentUnit = '1429'; renderPreview(); });
+            await p.waitForTimeout(500);
             await p.click('#cmapBtn'); await p.waitForTimeout(200);
-            await p.click('#cmapFloors [data-cmap-floor="4"]');
-            for (const u of ['1429', '1435', '1443']) await p.click(`#cmapMap [data-unit="${u}"]`, { force: true });
-            assert.equal(await p.$$eval('#cmapMap .sitemap-unit-box.available', e => e.length), 3, 'three units in orange');
+            assert.equal(await p.locator('.cmap-chip').count(), 3, 'pamphlet units picked to start');
+            assert.equal(await p.$eval('#cmapFloors .active', e => e.textContent), '4', 'shows the floor most of them are on');
+            assert.equal(await p.$$eval('#cmapMap .sitemap-unit-box.available', e => e.length), 2, 'two in orange on the 4th floor');
+            assert.match(await p.$eval('#cmapMap .cmap-other', e => e.textContent), /1335 . Available on 3rd floor/);
             assert.ok(await p.$('#cmapMap .cmap-compass'), 'compass on the map');
-            assert.equal(await p.inputValue('#cmapTitle'), '4th Floor \u00b7 1-Bed Apartments');
-            await p.click('#cmapMap [data-unit="1435"]', { force: true });
-            assert.equal(await p.locator('.cmap-chip').count(), 2, 'tapping again unselects');
-            await p.click('[data-cmap="save"]'); await p.waitForTimeout(300);
-            assert.ok(await p.isVisible('#cmapMount .cmap-preview img'), 'map shown under the pamphlet');
-            const pages = await p.evaluate(async () => { selectUnit('1429'); await new Promise(r => setTimeout(r, 400)); const pdf = await buildFlyerPdf(['1429'], false); await cmapAddToPdf(pdf); return pdf.getNumberOfPages(); });
-            assert.equal(pages, 2, 'pamphlet page + map page');
+            assert.equal(await p.inputValue('#cmapTitle'), '3rd & 4th Floors \u00b7 1-Bed Apartments');
+            const box = await p.evaluate(() => { const m = document.getElementById('cmapMap').getBoundingClientRect(), f = document.querySelector('.cmap-foot').getBoundingClientRect(); return { h: m.height, fits: f.bottom <= innerHeight }; });
+            assert.ok(box.h > 200 && box.fits, 'map and buttons fit the window');
+            const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-cmap="save-print"]')]);
+            assert.match(dl.suggestedFilename(), /front-back-printable\.pdf$/);
+            const fb = fs.readFileSync(await dl.path()).toString('latin1');
+            assert.equal((fb.match(/\/Type\s*\/Page[^s]/g) || []).length, 2, 'front + back');
+            const pages = await p.evaluate(async () => { const pdf = await buildFlyerPdf(['1429', '1435', '1335', '1443'], true); pdf.setPage(1); const w1 = pdf.internal.pageSize.getWidth(); pdf.setPage(2); return [pdf.getNumberOfPages(), w1, pdf.internal.pageSize.getWidth()]; });
+            assert.deepEqual(pages, [2, 792, 612], '3 per landscape page, the 4th alone on a portrait page');
+            await p.evaluate(() => { CMAP.use = 'email'; });
+            assert.match(await p.evaluate(async () => (await cmapEmailFile()).name), /^Map - .*\.png$/);
             await p.evaluate(() => { localStorage.removeItem('reve-tour-custom-map'); CMAP = null; cmapRenderCard(); });
         });
 

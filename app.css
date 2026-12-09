@@ -4286,7 +4286,7 @@ body.dark-mode .mmr-table input[type="date"], body.dark-mode .pcard-table input 
 .pv-toolbar .cmap-btn { display: inline-flex; align-items: center; gap: 6px; }
 .cmap-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .cmap-modal { position: fixed; inset: 0; z-index: 3000; background: rgba(20, 18, 16, .55); display: none; align-items: center; justify-content: center; padding: 12px; }
-.cmap-dialog { background: var(--panel, #fff); color: var(--ink); border-radius: 14px; width: min(1100px, 100%); max-height: 96vh; overflow: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+.cmap-dialog { background: var(--panel, #fff); color: var(--ink); border-radius: 14px; width: min(1100px, 100%); height: min(96vh, 980px); overflow: hidden; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.3); }
 .cmap-head { display: flex; align-items: baseline; gap: 12px; }
 .cmap-head h3 { margin: 0; font-size: 18px; }
 .cmap-x { margin-left: auto; border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; color: var(--ink-soft); }
@@ -4295,8 +4295,10 @@ body.dark-mode .mmr-table input[type="date"], body.dark-mode .pcard-table input 
 .cmap-floors { display: inline-flex; gap: 4px; }
 .cmap-floors .wl-subtab { min-width: 34px; justify-content: center; }
 .cmap-tools select { width: auto; max-width: 240px; flex: none; font: inherit; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel, #fff); color: var(--ink); }
-.cmap-map { border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; }
-.cmap-map svg { display: block; width: 100%; height: auto; }
+.cmap-dialog > * { flex: none; }
+.cmap-dialog > .cmap-map { flex: 1 1 auto; min-height: 140px; }
+.cmap-map { border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; display: flex; }
+.cmap-map svg { display: block; width: 100%; height: 100%; }
 .cmap-map [data-unit] { cursor: pointer; }
 .cmap-map [data-unit]:hover .sitemap-unit-box, .cmap-map [data-unit]:focus .sitemap-unit-box { stroke: #de5426; stroke-width: 2.5; }
 .cmap-map [data-unit]:focus { outline: none; }
@@ -4304,10 +4306,10 @@ body.dark-mode .mmr-table input[type="date"], body.dark-mode .pcard-table input 
 .cmap-field { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; flex: 1 1 320px; }
 .cmap-field input { flex: 1; font: inherit; font-weight: 400; font-size: 14px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel, #fff); color: var(--ink); }
 .cmap-check { font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
-.cmap-chips { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+.cmap-chips { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; max-height: 64px; overflow: auto; }
 .cmap-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; background: rgba(222, 84, 38, .1); border: 1px solid rgba(222, 84, 38, .35); border-radius: 999px; padding: 3px 4px 3px 10px; }
 .cmap-chip button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: var(--ink-soft); padding: 0 4px; }
-.cmap-foot { display: flex; gap: 8px; align-items: center; }
+.cmap-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cmap-preview { margin: 18px auto 0; max-width: 820px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
 .cmap-preview-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; background: var(--panel, #fff); border-bottom: 1px solid var(--line); font-size: 13px; }
 .cmap-preview-acts { margin-left: auto; display: flex; gap: 6px; }

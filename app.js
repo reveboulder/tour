@@ -2209,7 +2209,11 @@ function pamMakeCurrent(unit) {
    latest draft, not just whichever one is currently being edited. */
 // One pamphlet PDF (jsPDF) for these units: side by side on one page
 // when there are several. Used by Download PDF and by Complete Tour.
-async function buildFlyerPdf(units, printable) {
+// Pamphlet pages (jsPDF): up to 3 units side by side per page. One unit keeps
+// its portrait page; 2-3 go on a landscape page and are scaled to fill it.
+// Used by Download PDF / Printable, Complete Tour and Print front/back.
+const FLYERS_PER_PAGE = 3;
+async function flyerCapture(units, printable) {
     const multi = units.length > 1;
     // Documents floorplans (and PDF pages) must be ready before capture.
     await Promise.all(units.map(unit => {
@@ -2220,91 +2224,60 @@ async function buildFlyerPdf(units, printable) {
         const u = byUnit[unit];
         const d = unit === currentUnit ? draft : loadDraft(unit);
         const card = flyerHTML(u, d, { printable });
-        return multi ? `<div class="flyer-card-cell">${card}</div>` : card;
+        return multi ? `<div class="flyer-card-cell" style="box-shadow:none;">${card}</div>` : card;
     }).join('');
     const wrapperHtml = multi
         ? `<div class="multi-flyer-row" id="pdfCaptureRow">${cardsHtml}</div>`
         : `<div class="flyer-body" style="padding:0;" id="pdfCaptureRow">${cardsHtml}</div>`;
-
     const holder = document.createElement('div');
     holder.style.position = 'fixed';
     holder.style.left = '-10000px';
     holder.style.top = '0';
     holder.innerHTML = `<style>${FLYER_STYLE}</style>${wrapperHtml}`;
     document.body.appendChild(holder);
-
     try {
-        const captureNode = multi
-            ? holder.querySelector('#pdfCaptureRow')
-            : holder.querySelector('.flyer-card');
-        const nodeRect = captureNode.getBoundingClientRect();
-
-        // Capture link positions (relative to the captured node) before
-        // rasterizing, so the PDF can carry real clickable link
-        // annotations on top of the flat image. Skipped entirely for the
-        // printable version, which has no links to begin with.
-        const linkTargets = [];
-        if (!printable) {
-            captureNode.querySelectorAll('a[href]').forEach(a => {
-                const href = a.getAttribute('href');
-                if (!href || href === '#') return; // disabled/placeholder link
-                const r = a.getBoundingClientRect();
-                linkTargets.push({
-                    href,
-                    left: r.left - nodeRect.left,
-                    top: r.top - nodeRect.top,
-                    width: r.width,
-                    height: r.height
-                });
-            });
-        }
-
+        const node = multi ? holder.querySelector('#pdfCaptureRow') : holder.querySelector('.flyer-card');
+        const nodeRect = node.getBoundingClientRect();
+        // Link positions (relative to the captured node), so the PDF can carry
+        // real clickable links over the flat image. None in the printable version.
+        const links = [];
+        if (!printable) node.querySelectorAll('a[href]').forEach(a => {
+            const href = a.getAttribute('href');
+            if (!href || href === '#') return;
+            const r = a.getBoundingClientRect();
+            links.push({ href, left: r.left - nodeRect.left, top: r.top - nodeRect.top, width: r.width, height: r.height });
+        });
         if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
-        const canvas = await html2canvas(captureNode, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-        // JPEG, not PNG — the watermark's earlier invisibility turned out
-        // to be an unrelated SVG rendering bug (since fixed by rasterizing
-        // it ahead of time), not JPEG compression, so JPEG is safe again
-        // here and cuts file size dramatically for photo-heavy floorplans.
-        const imgData = canvas.toDataURL('image/jpeg', 0.88);
-
-        const { jsPDF } = window.jspdf;
-        const pageW = 612, pageH = 792; // US Letter, points
-        const margin = 24;
-        const maxW = pageW - margin * 2;
-        const maxH = pageH - margin * 2;
-
-        // offsetWidth/Height are CSS px; 1 CSS px = 0.75pt at 96dpi
-        let wPt = captureNode.offsetWidth * 0.75;
-        let hPt = captureNode.offsetHeight * 0.75;
-        const fitScale = Math.min(maxW / wPt, maxH / hPt, 1); // shrink to fit one page, never enlarge — however wide the side-by-side row gets
-        wPt *= fitScale;
-        hPt *= fitScale;
-
-        const x = (pageW - wPt) / 2;
-        const y = margin;
-
-        const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: [pageW, pageH], compress: true });
-        pdf.addImage(imgData, 'JPEG', x, y, wPt, hPt);
-
-        if (!printable) {
-            // Overlay real clickable link annotations on top of the flat
-            // image, scaled by the same CSS-px -> PDF-pt factor used for it.
-            const linkScale = 0.75 * fitScale;
-            linkTargets.forEach(t => {
-                pdf.link(
-                    x + t.left * linkScale,
-                    y + t.top * linkScale,
-                    t.width * linkScale,
-                    t.height * linkScale,
-                    { url: t.href }
-                );
-            });
-        }
-
-        return pdf;
-    } finally {
-        document.body.removeChild(holder);
-    }
+        const canvas = await html2canvas(node, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        return { canvas, wCss: node.offsetWidth, hCss: node.offsetHeight, links, multi };
+    } finally { document.body.removeChild(holder); }
+}
+// Adds one page of pamphlets (creating the PDF when pdf is null); returns the PDF.
+async function flyerAddPage(pdf, units, printable) {
+    const cap = await flyerCapture(units, printable);
+    // JPEG keeps photo-heavy floorplans small.
+    const imgData = cap.canvas.toDataURL('image/jpeg', 0.88);
+    const landscape = cap.multi;
+    const pageW = landscape ? 792 : 612, pageH = landscape ? 612 : 792, margin = landscape ? 18 : 24;
+    const maxW = pageW - margin * 2, maxH = pageH - margin * 2;
+    let wPt = cap.wCss * 0.75, hPt = cap.hCss * 0.75;    // 1 CSS px = 0.75pt
+    // Several pamphlets fill the page; a single one is never enlarged.
+    const fit = landscape ? Math.min(maxW / wPt, maxH / hPt) : Math.min(maxW / wPt, maxH / hPt, 1);
+    wPt *= fit; hPt *= fit;
+    const x = (pageW - wPt) / 2, y = landscape ? (pageH - hPt) / 2 : margin;
+    const orient = landscape ? 'landscape' : 'portrait';
+    if (!pdf) pdf = new window.jspdf.jsPDF({ orientation: orient, unit: 'pt', format: [pageW, pageH], compress: true });
+    else pdf.addPage([pageW, pageH], orient);
+    pdf.addImage(imgData, 'JPEG', x, y, wPt, hPt);
+    const k = 0.75 * fit;
+    cap.links.forEach(t => pdf.link(x + t.left * k, y + t.top * k, t.width * k, t.height * k, { url: t.href }));
+    return pdf;
+}
+const flyerChunks = units => { const out = []; for (let i = 0; i < units.length; i += FLYERS_PER_PAGE) out.push(units.slice(i, i + FLYERS_PER_PAGE)); return out; };
+async function buildFlyerPdf(units, printable) {
+    let pdf = null;
+    for (const chunk of flyerChunks(units)) pdf = await flyerAddPage(pdf, chunk, printable);
+    return pdf;
 }
 async function exportPdf(printable) {
     if (!selectedUnits.length) return;
@@ -2319,7 +2292,6 @@ async function exportPdf(printable) {
         const groups = TOUR_ACTIVE ? selectedUnits.map(u => [u]) : [selectedUnits.slice()];
         for (const units of groups) {
             const pdf = await buildFlyerPdf(units, printable);
-            await cmapAddToPdf(pdf);   // Custom Map, when one is set, as the last page
             const nameBase = units.length > 1 ? `apt-${units.join('-')}` : `apt-${units[0]}`;
             pdf.save(`${nameBase}-pamphlet${printable ? '-printable' : ''}.pdf`);
         }
@@ -2599,6 +2571,8 @@ async function tourComplete() {
             const pdf = await buildFlyerPdf([units[i]], false);
             files.push({ name: tourPdfName(units[i]), blob: pdf.output('blob') });
         }
+        const mapFile = await cmapEmailFile();   // Custom Map › Include with email
+        if (mapFile) files.push(mapFile);
         btn.textContent = 'Creating email draft…';
         const tpl = Object.assign({}, ET_BUILTIN.find(b => b.id === 'tour'), etFor('tour') || {});
         const fees = tourFeesDoc();
@@ -18713,7 +18687,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.205';
+const APP_VERSION = '1.206';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19468,7 +19442,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony. Status (Expiring only): Notice, Current or Renewed.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 6},
     "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on select units or $1500 free on all else\"). Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units: unit numbers separated by commas (e.g. 1204, 1338, 1239), floorplan types or codes (LW, 2-Bed, A9), \"All Immediate\" for units available now, or \"All else\" for every unit not covered by an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 3},
     "builtin-compare-units": {"title": "Put Several Units on One Flyer", "icon": "🗂️", "category": "Tour", "rev": 4, "steps": ["Open the first unit on the Tour tab as usual.", "Click \"+ Add unit\" next to the search bar (or \"+ Add a unit\" in the left menu): the full unit list opens, narrowed by the filters on the left. Pick the next unit, then Continue on its setup page.", "Each pamphlet has a header bar (on screen only, never printed): click Apt to edit that unit, toggle Concession, Lease terms (reopens the setup page with every 3–15 month rate), or download just that unit's PDF / Printable.", "Drag a pamphlet's bar (☰) onto another to change the order, or use ◀ ▶. The order is used in the downloads.", "The PDF and Printable icons at the bottom of the left menu (next to Reset) download every unit, in that order. Remove a unit under \"Units in this pamphlet\"."]},
-    "builtin-custom-map": {"title": "Make a Custom Map of Several Apartments", "icon": "🗺️", "category": "Tour", "rev": 1, "steps": ["On the Tour tab, click \"Custom Map\" next to \"+ Add unit\" above the pamphlet.", "Pick the floor (1–4), then tap apartments on the map to highlight them in orange; tap again to unselect. \"Use pamphlet units\" highlights this pamphlet's units on that floor, and \"Select all of a type…\" picks every Studio, 1-Bed, 2-Bed and so on on the floor.", "The title fills in from your picks (e.g. \"4th Floor · 1-Bed Apartments\"); type your own if you like. Leave \"List each apartment under the map\" checked to show each unit's floorplan, beds/baths, sq ft and view (Mountain View, Corner).", "The map shows the whole site with the streets for location, a compass pointing north, and the mountain side (west) marked for the view.", "Click \"Add to pamphlet\": the map shows under the pamphlet and is added as its own last page to Download PDF and Printable. \"Download PNG\" saves just the map image (e.g. to attach to an email).", "Edit or Remove it from the bar above the map under the pamphlet. It's kept on this device until you remove it."]},
+    "builtin-custom-map": {"title": "Make a Custom Map of Several Apartments", "icon": "🗺️", "category": "Tour", "rev": 2, "steps": ["On the Tour tab, click \"Custom Map\" next to \"+ Add unit\" above the pamphlet. The pamphlet's units are picked to start with.", "Pick the floor to show (1–4), then tap apartments to highlight them in orange; tap again to unselect. \"Use pamphlet units\" adds the pamphlet's units, and \"Select all of a type…\" picks every Studio, 1-Bed, 2-Bed and so on on the floor.", "Picks on another floor stay selected: on the map they show with an arrow and a note such as \"1335 · Available on 3rd floor\".", "The title fills in from your picks (e.g. \"4th Floor · 1-Bed Apartments\"); type your own if you like. Leave \"List each apartment under the map\" checked to show each unit's floorplan, beds/baths, sq ft and view.", "The map shows the whole site with the streets for location, a compass pointing north, and the mountain side (west) marked for the view.", "Include with email: the map is attached as its own file to the tour follow-up email (Today's Tours › Complete Tour).", "Print front/back: downloads a printable PDF with up to 3 pamphlets on the front of each sheet and the map with those apartments on the back — print it double-sided. More than 3 pamphlets make more sheets.", "Download PNG saves just the map. Edit, Print front/back or Remove it from the bar above the map under the pamphlet; it's kept on this device until you remove it."]},
     "builtin-todays-tours": {"title": "Run Today's Tours", "icon": "🚪", "category": "Tour", "steps": ["On the Tour tab, under the pricing sheet, click \"+ Add\" next to Today's Tours and enter the prospect's name. The list is kept on this device and starts empty each day.", "Click \"Edit Tour\" next to a name: the Tour tab switches to that person's own filters, units and flyer edits.", "Pick units as usual, or click \"+ Add a unit\" to add more — each unit is its own pamphlet.", "Click \"Done\" to go back to the regular Tour view; the tour is kept.", "Click \"Complete Tour\", enter their email (and any Specific Notes) and the app builds an email draft with one pamphlet PDF per unit, the fee sheet and the \"Tour follow-up\" template from Documents › Email Templates.", "Each completed tour is added once to MMR › Weekly Traffic Detail."], "rev": 2},
     "builtin-lease-terms": {"title": "Fill Prices and Lease Terms from the Pricing Sheet", "icon": "💲", "category": "Tour", "steps": ["Make sure today's pricing sheet is uploaded: Get Pricing (Tour › Daily pricing sheet, or the reminder banner) opens the RealPage sign-in to export it, then Upload CSV.", "Pick a unit in the search bar above the pamphlet. The unit setup page shows its details and every lease term from 3 to 15 months, with the default best rates highlighted (Best price plus the next four).", "Click Continue to build the pamphlet with the defaults, or click up to four other terms (e.g. 3, 6, 9 and 12) and click Build pamphlet: Best price always stays the sheet's best rate, and your picks fill the four other lease term slots. \"Lease terms\" on the pamphlet's header bar reopens this page.", "Its earliest availability and best price fill in automatically, with the next four best rates in the four \"Other lease terms\" slots.", "Use \"Autofill best price from a term…\" to set the best price and term from a specific lease length.", "To change a slot, pick a term from its dropdown (each shows that term's rent) — it replaces that slot's term and price. You can still type over a price.", "Click \"Reset to default\" to go back to the best price and the next four best rates.", "From Availability › Search by Lease Term, Open in Tour fills the slots with that term and its three nearest.", "If the per-term options are missing, re-upload today's pricing sheet."], "rev": 5},
     "builtin-price-history": {"title": "See a Unit's Price History", "icon": "📈", "category": "Tour", "rev": 2, "steps": ["On the Tour tab, open a unit and click \"View price history\" under Best price.", "The page reads every pricing sheet saved in Documents › Pricing (each sheet uploaded on the Tour tab is kept there).", "The chart shows the unit's best price (cheapest 11–15 month rent) on each sheet; use Show to switch to any lease term from 3 to 15 months. Hover a point for its date and price; gaps mean the unit wasn't on that sheet.", "The tiles show the latest price and the change since the previous sheet, the first price on file, the overall change, lowest and highest, and how long it's been listed.", "The table lists every sheet (newest first) with the move-in date used, best price, change, and every term's rent."]},
@@ -21511,9 +21485,11 @@ async function sitemapUnitMapFile(unit) {
    Pick several apartments on one floor of the site map; they show in orange
    on the whole site (streets and buildings for location), with a compass
    pointing north and the mountain side marked for the view, plus a line per
-   unit (floorplan, beds/baths, sq ft, view). Shown under the pamphlet, added
-   as its own page to Download PDF / Printable, and downloadable as a PNG.
-   Kept on this device. On this map west (30th Street, the mountains) is at
+   unit (floorplan, beds/baths, sq ft, view). Units on another floor get an
+   arrow and "Available on 3rd floor". Two uses: Include with email (its own
+   file on the Complete Tour email) or Print front/back (pamphlets on the
+   front of each sheet, up to 3, and the map with them on the back); a PNG
+   can always be downloaded. Kept on this device. On this map west (30th Street, the mountains) is at
    the bottom and north (Pearl Parkway) to the left, tilted with 30th Street. */
 const CMAP_KEY = 'reve-tour-custom-map';
 const CMAP_NORTH_DEG = -92;            // north arrow: from straight up, clockwise
@@ -21526,7 +21502,9 @@ const CMAP_TYPE_NAMES = { 'Studio': 'Studio', '1-Bed': '1-Bed', '2-Bed': '2-Bed'
 function cmapAutoTitle(m) {
     const types = [...new Set(m.units.map(x => byUnit[x]).filter(Boolean).map(unitTypeCategory))];
     const what = types.length === 1 ? `${CMAP_TYPE_NAMES[types[0]] || types[0]} Apartment${m.units.length === 1 ? '' : 's'}` : 'Selected Apartments';
-    return `${cmapOrdinal(+m.floor)} Floor · ${what}`;
+    const lvls = [...new Set(m.units.map(sitemapLevelOf).filter(Boolean))].sort();
+    const where = lvls.length > 1 ? `${lvls.map(cmapOrdinal).join(' & ')} Floors` : `${cmapOrdinal(lvls[0] || +m.floor)} Floor`;
+    return `${where} \u00b7 ${what}`;
 }
 function cmapUnitLine(unit) {
     const u = byUnit[unit];
@@ -21555,6 +21533,41 @@ function cmapMountainsSvg(x, y) {
         <path d="M${x + 31},${y - 22} l4,6 l-6,0 z" fill="#fff"></path>
         <text x="${x + 54}" y="${y - 3}" font-size="14" font-weight="700" fill="#4d5a4f" stroke="#fff" stroke-width="3" paint-order="stroke">Mountain views face west (this side)</text></g>`;
 }
+// Units picked on another floor: their outline (same spot on the site map),
+// dashed, with an arrow and "1335 · Available on 3rd floor".
+function cmapOtherFloorSvg(m, top) {
+    const lv = +m.floor, fl = SITEMAP_FLOORS[lv] || {};
+    const blocks = Object.values(fl.units || {}).concat((fl.amenities || []).map(a => a.poly)).map(p => { const q = sitemapPolyBox(p); return { x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1 }; });
+    blocks.push({ x0: 1150, y0: top, x1: 1260, y1: top + 110 });   // the compass
+    return m.units.filter(x => sitemapLevelOf(x) && sitemapLevelOf(x) !== lv).map((x, i) => {
+        const ol = sitemapLevelOf(x), poly = ((SITEMAP_FLOORS[ol] || {}).units || {})[x];
+        if (!poly) return '';
+        const b = sitemapPolyBox(poly);
+        const text = `${x} \u00b7 Available on ${cmapOrdinal(ol)} floor`, tw = text.length * 8.4 + 20, th = 28;
+        // Label in the nearest clear spot (not over apartments, suites or other labels).
+        const free = r => !blocks.some(o => r.x < o.x1 && r.x + tw > o.x0 && r.y < o.y1 && r.y + th > o.y0);
+        let best = null, fallback = null;
+        for (const d of [70, 110, 160, 220]) {
+            for (const [ux, uy] of [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+                const r = { x: b.cx + ux * (d + (ux ? tw / 2 : 0)) - tw / 2, y: b.cy + uy * d - th / 2 };
+                if (r.x < 30 || r.x + tw > 1250 || r.y < top + 60 || r.y + th > 905) continue;
+                if (free(r)) { best = r; break; }
+                if (!fallback) fallback = r;
+            }
+            if (best) break;
+        }
+        const pos = best || fallback || { x: b.cx - tw / 2, y: b.cy - 70 };
+        const lx = pos.x, ly = pos.y;
+        blocks.push({ x0: lx - 6, y0: ly - 6, x1: lx + tw + 6, y1: ly + th + 6 });
+        const sx = Math.max(lx, Math.min(lx + tw, b.cx)), sy = b.cy < ly ? ly : b.cy > ly + th ? ly + th : ly + th / 2;
+        const ang = Math.atan2(b.cy - sy, b.cx - sx), ex = b.cx - Math.cos(ang) * 6, ey = b.cy - Math.sin(ang) * 6;
+        const head = [[ex, ey], [ex - 13 * Math.cos(ang - 0.45), ey - 13 * Math.sin(ang - 0.45)], [ex - 13 * Math.cos(ang + 0.45), ey - 13 * Math.sin(ang + 0.45)]].map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+        return `<g class="cmap-other"><polygon points="${sitemapPolyPoints(poly)}" fill="rgba(222,84,38,.16)" stroke="#de5426" stroke-width="2.4" stroke-dasharray="6 4"></polygon>
+            <line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#de5426" stroke-width="2.4"></line><polygon points="${head}" fill="#de5426"></polygon>
+            <rect x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" width="${tw.toFixed(1)}" height="${th}" rx="7" fill="#fff" stroke="#de5426" stroke-width="2"></rect>
+            <text x="${(lx + 10).toFixed(1)}" y="${(ly + 19).toFixed(1)}" font-size="15" font-weight="700" fill="#b23f17">${escapeHtml(text)}</text></g>`;
+    }).join('');
+}
 // The whole picture as SVG. interactive: for the picker (no title/list, units clickable).
 function cmapSvg(m, interactive) {
     const sel = new Set(m.units), lv = +m.floor;
@@ -21573,11 +21586,11 @@ function cmapSvg(m, interactive) {
     }
     const head = interactive ? '' : `<text x="40" y="134" font-size="28" font-weight="800" fill="#24211d">${escapeHtml(m.title || cmapAutoTitle(m))}</text>
         <text x="40" y="160" font-size="15" fill="#6b6762">REVE Boulder · ${m.units.length} apartment${m.units.length === 1 ? '' : 's'} highlighted</text>`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 ${top} 1240 ${H}"${interactive ? '' : ` width="2480" height="${H * 2}"`} class="cmap-svg">
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 ${top} 1240 ${H}"${interactive ? ' preserveAspectRatio="xMidYMid meet"' : ` width="2480" height="${H * 2}"`} class="cmap-svg">
         ${interactive ? '' : `<style>${sitemapExportCss()} text { font-family: Arial, Helvetica, sans-serif; }</style>`}
         <rect x="20" y="${top}" width="1240" height="${H}" fill="#ffffff"></rect>
         ${head}${sitemapRoadsSvg()}${sitemapFloorSvg(lv, sel)}
-        ${cmapCompassSvg(1205, interactive ? 190 : 150)}${cmapMountainsSvg(600, 926)}${list}</svg>`;
+        ${cmapOtherFloorSvg(m, top)}${cmapCompassSvg(1205, interactive ? 190 : 150)}${cmapMountainsSvg(600, 926)}${list}</svg>`;
 }
 async function cmapPng(m) {
     const text = cmapSvg(m, false), H = +/height="(\d+)"/.exec(text.slice(0, 400))[1];
@@ -21597,22 +21610,53 @@ async function cmapDownload(m) {
     a.href = URL.createObjectURL(blob); a.download = `custom-map-${cmapOrdinal(+m.floor)}-floor-${m.units.join('-')}.png`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-// A page of its own at the end of a pamphlet PDF.
-async function cmapAddToPdf(pdf) {
-    if (!CMAP || !CMAP.units.length) return;
+// The map for one printed sheet: that sheet's pamphlet units plus any picks
+// that aren't pamphlet units, on the chosen floor (or the sheet's own floor
+// when none of its units are on it).
+function cmapForSheet(units) {
+    const extra = CMAP.units.filter(x => !selectedUnits.includes(x));
+    const all = [...new Set(units.concat(extra))];
+    const lvls = all.map(sitemapLevelOf).filter(Boolean);
+    let floor = String(CMAP.floor);
+    if (lvls.length && !lvls.includes(+floor)) {
+        const n = {}; lvls.forEach(l => { n[l] = (n[l] || 0) + 1; });
+        floor = String(Object.keys(n).sort((a, b) => n[b] - n[a])[0]);
+    }
+    const m = { floor, units: all, details: CMAP.details, titleEdited: CMAP.titleEdited };
+    m.title = CMAP.titleEdited ? CMAP.title : cmapAutoTitle(m);
+    return m;
+}
+// Print front/back: every sheet has up to 3 pamphlets (printable) on the
+// front and the map with those apartments on the back, same orientation.
+async function cmapPrintPdf() {
+    if (!selectedUnits.length) { alert('Add the pamphlet units on the Tour tab first, then Print front/back.'); return false; }
+    let pdf = null;
+    for (const chunk of flyerChunks(selectedUnits.slice())) {
+        pdf = await flyerAddPage(pdf, chunk, true);
+        const c = await cmapPng(cmapForSheet(chunk));
+        const landscape = chunk.length > 1, pageW = landscape ? 792 : 612, pageH = landscape ? 612 : 792, margin = 24;
+        const k = Math.min((pageW - margin * 2) / c.width, (pageH - margin * 2) / c.height), w = c.width * k, h = c.height * k;
+        pdf.addPage([pageW, pageH], landscape ? 'landscape' : 'portrait');
+        pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', (pageW - w) / 2, (pageH - h) / 2, w, h);
+    }
+    pdf.save(`apt-${selectedUnits.join('-')}-front-back-printable.pdf`);
+    return true;
+}
+// Include with email: the map as its own PNG on the tour follow-up email.
+async function cmapEmailFile() {
+    if (!CMAP || CMAP.use !== 'email' || !CMAP.units.length) return null;
     const c = await cmapPng(CMAP);
-    const pageW = 612, pageH = 792, margin = 30;
-    const k = Math.min((pageW - margin * 2) / c.width, (pageH - margin * 2) / c.height), w = c.width * k, h = c.height * k;
-    pdf.addPage([pageW, pageH], 'portrait');
-    pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', (pageW - w) / 2, margin, w, h);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    return { name: `Map - ${(CMAP.title || cmapAutoTitle(CMAP)).replace(/[\\/:*?"<>|]+/g, '-')}.png`, blob };
 }
 function cmapRenderCard() {
     const mount = document.getElementById('cmapMount');
     if (!mount) return;
     if (!CMAP || !CMAP.units.length) { mount.innerHTML = ''; return; }
     const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cmapSvg(CMAP, false));
-    mount.innerHTML = `<div class="cmap-preview"><div class="cmap-preview-bar"><b>Custom Map</b><span class="muted-line">Added to Download PDF and Printable as its own page</span>
-        <span class="cmap-preview-acts"><button type="button" class="btn small" data-cmap="edit">Edit</button><button type="button" class="btn small" data-cmap="png">Download PNG</button><button type="button" class="btn small" data-cmap="remove">Remove</button></span></div>
+    const note = CMAP.use === 'print' ? 'Printed on the back of the pamphlets (Print front/back)' : 'Attached as its own file to the tour follow-up email (Today\u2019s Tours \u203a Complete Tour)';
+    mount.innerHTML = `<div class="cmap-preview"><div class="cmap-preview-bar"><b>Custom Map</b><span class="muted-line">${note}</span>
+        <span class="cmap-preview-acts"><button type="button" class="btn small" data-cmap="edit">Edit</button>${CMAP.use === 'print' ? '<button type="button" class="btn small" data-cmap="print">Print front/back</button>' : ''}<button type="button" class="btn small" data-cmap="png">Download PNG</button><button type="button" class="btn small" data-cmap="remove">Remove</button></span></div>
         <img src="${src}" alt="${escapeAttr(CMAP.title || cmapAutoTitle(CMAP))}"></div>`;
 }
 function cmapFloorUnits(lv) { return Object.keys((SITEMAP_FLOORS[lv] || {}).units || {}).filter(x => byUnit[x]); }
@@ -21622,10 +21666,10 @@ function cmapOpen() {
         modal = document.createElement('div');
         modal.id = 'cmapModal'; modal.className = 'cmap-modal';
         modal.innerHTML = `<div class="cmap-dialog" role="dialog" aria-modal="true" aria-labelledby="cmapTitleH">
-            <div class="cmap-head"><h3 id="cmapTitleH">Create Custom Map</h3><span class="muted-line">Tap apartments to highlight them in orange.</span><button type="button" class="cmap-x" data-cmap="close" aria-label="Close">×</button></div>
+            <div class="cmap-head"><h3 id="cmapTitleH">Create Custom Map</h3><span class="muted-line">Tap apartments to highlight them in orange. Picks on other floors show with an arrow.</span><button type="button" class="cmap-x" data-cmap="close" aria-label="Close">×</button></div>
             <div class="cmap-tools"><span class="cmap-lbl">Floor</span><span class="cmap-floors" id="cmapFloors"></span>
                 <select id="cmapType" aria-label="Select all of a type on this floor"></select>
-                <button type="button" class="btn small" data-cmap="pamphlet" title="Highlight this pamphlet's units on this floor">Use pamphlet units</button>
+                <button type="button" class="btn small" data-cmap="pamphlet" title="Highlight this pamphlet's units (other floors show with an arrow)">Use pamphlet units</button>
                 <button type="button" class="btn small" data-cmap="clear">Clear</button></div>
             <div class="cmap-map" id="cmapMap"></div>
             <div class="cmap-side">
@@ -21634,7 +21678,9 @@ function cmapOpen() {
                 <div class="cmap-chips" id="cmapChips"></div>
             </div>
             <div class="cmap-foot"><button type="button" class="btn small" data-cmap="dl">Download PNG</button><span style="flex:1"></span>
-                <button type="button" class="btn small" data-cmap="close">Cancel</button><button type="button" class="btn small primary" data-cmap="save">Add to pamphlet</button></div>
+                <button type="button" class="btn small" data-cmap="close">Cancel</button>
+                <button type="button" class="btn small" data-cmap="save-email" title="Attach the map as its own file to the tour follow-up email (Today\u2019s Tours \u203a Complete Tour)">Include with email</button>
+                <button type="button" class="btn small primary" data-cmap="save-print" title="Download a printable PDF: pamphlets on the front (up to 3 per sheet), this map on the back">Print front/back</button></div>
         </div>`;
         document.body.appendChild(modal);
         modal.addEventListener('click', cmapClick);
@@ -21650,9 +21696,10 @@ function cmapOpen() {
     }
     if (CMAP) cmapEdit = JSON.parse(JSON.stringify(CMAP));
     else {
-        const lvls = selectedUnits.map(sitemapLevelOf).filter(Boolean);
-        const floor = String(lvls[0] || 4);
-        cmapEdit = { floor, units: selectedUnits.filter(x => String(sitemapLevelOf(x)) === floor), title: '', titleEdited: false, details: true };
+        const lvls = selectedUnits.map(sitemapLevelOf).filter(Boolean), n = {};
+        lvls.forEach(l => { n[l] = (n[l] || 0) + 1; });
+        const floor = String(Object.keys(n).sort((a, b) => n[b] - n[a])[0] || 4);
+        cmapEdit = { floor, units: selectedUnits.filter(x => sitemapLevelOf(x)), title: '', titleEdited: false, details: true, use: 'print' };
     }
     modal.querySelector('#cmapDetails').checked = cmapEdit.details !== false;
     modal.style.display = 'flex';
@@ -21685,7 +21732,7 @@ async function cmapClick(e) {
     const fl = e.target.closest('[data-cmap-floor]');
     if (fl) {
         const k = fl.getAttribute('data-cmap-floor');
-        if (k !== String(cmapEdit.floor)) { cmapEdit.floor = k; cmapEdit.units = cmapEdit.units.filter(x => String(sitemapLevelOf(x)) === k); }
+        cmapEdit.floor = k;   // picks on other floors stay, shown with an arrow
         cmapDraw(); return;
     }
     const rm = e.target.closest('[data-cmap-rm]');
@@ -21695,15 +21742,20 @@ async function cmapClick(e) {
     if (a === 'close' || e.target === modal) { modal.style.display = 'none'; return; }
     if (a === 'clear') { cmapEdit.units = []; cmapDraw(); return; }
     if (a === 'pamphlet') {
-        const mine = selectedUnits.filter(x => String(sitemapLevelOf(x)) === String(cmapEdit.floor));
-        if (!mine.length) { alert(selectedUnits.length ? `None of this pamphlet's units are on the ${cmapOrdinal(+cmapEdit.floor)} floor.` : 'No units in the pamphlet yet.'); return; }
+        const mine = selectedUnits.filter(x => sitemapLevelOf(x));
+        if (!mine.length) { alert('No units in the pamphlet yet.'); return; }
         mine.forEach(x => { if (!cmapEdit.units.includes(x)) cmapEdit.units.push(x); }); cmapDraw(); return;
     }
     if (a === 'dl') { await cmapDownload(cmapEdit); return; }
-    if (a === 'save') {
+    if (a === 'save-email' || a === 'save-print') {
         if (!cmapEdit.units.length) { alert('Pick at least one apartment on the map first.'); return; }
         if (!cmapEdit.title.trim()) { cmapEdit.title = cmapAutoTitle(cmapEdit); cmapEdit.titleEdited = false; }
+        cmapEdit.use = a === 'save-email' ? 'email' : 'print';
         CMAP = cmapEdit; cmapSave(); cmapRenderCard(); modal.style.display = 'none';
+        if (CMAP.use === 'print') {
+            act.disabled = true;
+            try { await cmapPrintPdf(); } catch (x) { console.error(x); alert('Could not build the front/back PDF. Try again.'); } finally { act.disabled = false; }
+        }
         const card = document.getElementById('cmapMount'); if (card) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 }
@@ -21713,6 +21765,7 @@ document.getElementById('cmapMount').addEventListener('click', async e => {
     const k = a.getAttribute('data-cmap');
     if (k === 'edit') cmapOpen();
     else if (k === 'png') cmapDownload(CMAP);
+    else if (k === 'print') { a.disabled = true; try { await cmapPrintPdf(); } catch (x) { console.error(x); alert('Could not build the front/back PDF. Try again.'); } finally { a.disabled = false; } }
     else if (k === 'remove' && confirm('Remove the custom map from this pamphlet?')) { CMAP = null; cmapSave(); cmapRenderCard(); }
 });
 document.addEventListener('keydown', e => { const m = document.getElementById('cmapModal'); if (e.key === 'Escape' && m && m.style.display === 'flex') m.style.display = 'none'; });
