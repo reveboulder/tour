@@ -202,6 +202,26 @@ async function check(name, fn) {
             assert.deepEqual(ownerOnly, { resetBtns: 0, note: true });
         });
 
+        // ---- How-To links ----
+        await check('How-To: page names in a guide link to their pages, sub-tabs and sections', async () => {
+            const openGuide = async id => { await p.evaluate(id => { switchTab('howto'); showHowToDetail(id); }, id); await p.waitForTimeout(300); };
+            const clickLink = async text => { await p.locator('#howtoDetailSteps a.howto-link', { hasText: text }).first().click(); await p.waitForTimeout(500); };
+            await openGuide('builtin-lockers');
+            assert.ok(await p.locator('#howtoDetailSteps a.howto-link', { hasText: 'Residents' }).count() >= 1, 'Residents is a link');
+            await clickLink('Lockers');
+            assert.equal(await activePanel(p), 'tab-lockers');
+            await openGuide('builtin-commissions');
+            await clickLink('Commissions');
+            assert.equal(await activePanel(p), 'tab-admin');
+            assert.ok(await p.isVisible('#adminPanel-commissions'), 'Commissions sub-tab open');
+            await openGuide('builtin-offline');
+            await clickLink('Offline Use');
+            assert.equal(await activePanel(p), 'tab-settings');
+            await openGuide('builtin-info-tables');
+            await clickLink('Garden Beds');
+            assert.ok(await p.isVisible('#infoPanel-garden'), 'Garden Beds table open');
+        });
+
         // ---- DOOR Devices ----
         await check('DOOR Devices: Device identifier finds the reader in a wider photo', async () => {
             // Made-up pictures: a black round reader on a pale wall, drawn twice.

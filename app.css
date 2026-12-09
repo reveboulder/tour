@@ -2266,6 +2266,10 @@
         padding: 22px;
         box-shadow: 0 10px 40px rgba(0,0,0,0.3);
     }
+    .howto-link { color: var(--reve-orange); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; }
+    .howto-link:hover { text-decoration-thickness: 2px; }
+    .howto-flash { animation: howto-flash 1.6s ease-out; border-radius: 6px; }
+    @keyframes howto-flash { 0%, 40% { background: rgba(222, 84, 38, .18); } 100% { background: transparent; } }
     .howto-detail-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
     .howto-detail-icon { font-size: 32px; }
     .howto-detail-steps { margin: 0; padding-left: 22px; }
