@@ -40,7 +40,7 @@ async function check(name, fn) {
         const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
         await ctx.route('**/*', route => {
             const url = route.request().url();
-            const lib = process.env.LIB_DIR && (/xlsx\.full\.min\.js/.test(url) ? 'xlsx/dist/xlsx.full.min.js' : /jszip\.min\.js/.test(url) ? 'jszip/dist/jszip.min.js' : /jspdf\.umd\.min\.js/.test(url) ? 'jspdf/dist/jspdf.umd.min.js' : null);
+            const lib = process.env.LIB_DIR && (/xlsx\.full\.min\.js/.test(url) ? 'xlsx/dist/xlsx.full.min.js' : /jszip\.min\.js/.test(url) ? 'jszip/dist/jszip.min.js' : /jspdf\.umd\.min\.js/.test(url) ? 'jspdf/dist/jspdf.umd.min.js' : /html2canvas\.min\.js/.test(url) ? 'html2canvas/dist/html2canvas.min.js' : null);
             if (lib) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(process.env.LIB_DIR, lib)) });
             return url.startsWith(origin) ? route.continue() : route.abort();
         });
@@ -220,6 +220,23 @@ async function check(name, fn) {
             await openGuide('builtin-info-tables');
             await clickLink('Garden Beds');
             assert.ok(await p.isVisible('#infoPanel-garden'), 'Garden Beds table open');
+        });
+
+        await check('Tour: Custom Map highlights picked units and adds a map page to the PDF', async () => {
+            await p.evaluate(() => { localStorage.removeItem('reve-tour-custom-map'); switchTab('tour'); }); await p.waitForTimeout(200);
+            await p.click('#cmapBtn'); await p.waitForTimeout(200);
+            await p.click('#cmapFloors [data-cmap-floor="4"]');
+            for (const u of ['1429', '1435', '1443']) await p.click(`#cmapMap [data-unit="${u}"]`, { force: true });
+            assert.equal(await p.$$eval('#cmapMap .sitemap-unit-box.available', e => e.length), 3, 'three units in orange');
+            assert.ok(await p.$('#cmapMap .cmap-compass'), 'compass on the map');
+            assert.equal(await p.inputValue('#cmapTitle'), '4th Floor \u00b7 1-Bed Apartments');
+            await p.click('#cmapMap [data-unit="1435"]', { force: true });
+            assert.equal(await p.locator('.cmap-chip').count(), 2, 'tapping again unselects');
+            await p.click('[data-cmap="save"]'); await p.waitForTimeout(300);
+            assert.ok(await p.isVisible('#cmapMount .cmap-preview img'), 'map shown under the pamphlet');
+            const pages = await p.evaluate(async () => { selectUnit('1429'); await new Promise(r => setTimeout(r, 400)); const pdf = await buildFlyerPdf(['1429'], false); await cmapAddToPdf(pdf); return pdf.getNumberOfPages(); });
+            assert.equal(pages, 2, 'pamphlet page + map page');
+            await p.evaluate(() => { localStorage.removeItem('reve-tour-custom-map'); CMAP = null; cmapRenderCard(); });
         });
 
         // ---- DOOR Devices ----
