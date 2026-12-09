@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.207",
+  "date": "2026-12-09",
+  "title": "Custom Maps belong to Today's Tours",
+  "notes": [
+   "A Custom Map made while editing a person in Today's Tours is saved with that tour: Done hides it and the regular Tour page has no map; Edit Tour brings it back. Complete Tour attaches that person's map when Include with email is chosen.",
+   "A map made on the regular Tour page (no tour open) isn't saved; the map card says which tour it belongs to."
+  ]
+ },
+ {
   "v": "1.206",
   "date": "2026-12-09",
   "title": "Custom Map: email or print front/back; landscape pamphlets",

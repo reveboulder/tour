@@ -2339,7 +2339,8 @@ function tourCaptureState() {
             sqftMin: v('sqftMin'), sqftMax: v('sqftMax'), priceMin: v('priceMin'), priceMax: v('priceMax'), moveIn: v('moveInDateFilterInput'), moveInAfter: v('moveInAfterFilterInput')
         },
         units: selectedUnits.slice(), current: currentUnit || '',
-        drafts: JSON.parse(JSON.stringify(SESSION_DRAFTS))
+        drafts: JSON.parse(JSON.stringify(SESSION_DRAFTS)),
+        customMap: CMAP ? JSON.parse(JSON.stringify(CMAP)) : null
     };
 }
 function tourApplyState(st) {
@@ -2355,6 +2356,8 @@ function tourApplyStateNow(st) {
     updateFilterCaptionStates();
     runSearch();
     SESSION_DRAFTS = JSON.parse(JSON.stringify((st && st.drafts) || {}));
+    CMAP = st && st.customMap ? JSON.parse(JSON.stringify(st.customMap)) : null;   // each tour's own Custom Map
+    if (typeof cmapRenderCard === 'function') cmapRenderCard();
     selectedUnits = ((st && st.units) || []).filter(u => byUnit[u]);
     addingUnit = false; setAddUnitArmed(false);
     const cur = st && st.current && selectedUnits.includes(st.current) ? st.current : selectedUnits[0];
@@ -2571,7 +2574,7 @@ async function tourComplete() {
             const pdf = await buildFlyerPdf([units[i]], false);
             files.push({ name: tourPdfName(units[i]), blob: pdf.output('blob') });
         }
-        const mapFile = await cmapEmailFile();   // Custom Map › Include with email
+        const mapFile = await cmapEmailFile(TOUR_ACTIVE === t.id ? CMAP : (t.customMap || null));   // that person's Custom Map › Include with email
         if (mapFile) files.push(mapFile);
         btn.textContent = 'Creating email draft…';
         const tpl = Object.assign({}, ET_BUILTIN.find(b => b.id === 'tour'), etFor('tour') || {});
@@ -18687,7 +18690,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.206';
+const APP_VERSION = '1.207';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19442,8 +19445,8 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony. Status (Expiring only): Notice, Current or Renewed.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 6},
     "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on select units or $1500 free on all else\"). Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units: unit numbers separated by commas (e.g. 1204, 1338, 1239), floorplan types or codes (LW, 2-Bed, A9), \"All Immediate\" for units available now, or \"All else\" for every unit not covered by an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 3},
     "builtin-compare-units": {"title": "Put Several Units on One Flyer", "icon": "🗂️", "category": "Tour", "rev": 4, "steps": ["Open the first unit on the Tour tab as usual.", "Click \"+ Add unit\" next to the search bar (or \"+ Add a unit\" in the left menu): the full unit list opens, narrowed by the filters on the left. Pick the next unit, then Continue on its setup page.", "Each pamphlet has a header bar (on screen only, never printed): click Apt to edit that unit, toggle Concession, Lease terms (reopens the setup page with every 3–15 month rate), or download just that unit's PDF / Printable.", "Drag a pamphlet's bar (☰) onto another to change the order, or use ◀ ▶. The order is used in the downloads.", "The PDF and Printable icons at the bottom of the left menu (next to Reset) download every unit, in that order. Remove a unit under \"Units in this pamphlet\"."]},
-    "builtin-custom-map": {"title": "Make a Custom Map of Several Apartments", "icon": "🗺️", "category": "Tour", "rev": 2, "steps": ["On the Tour tab, click \"Custom Map\" next to \"+ Add unit\" above the pamphlet. The pamphlet's units are picked to start with.", "Pick the floor to show (1–4), then tap apartments to highlight them in orange; tap again to unselect. \"Use pamphlet units\" adds the pamphlet's units, and \"Select all of a type…\" picks every Studio, 1-Bed, 2-Bed and so on on the floor.", "Picks on another floor stay selected: on the map they show with an arrow and a note such as \"1335 · Available on 3rd floor\".", "The title fills in from your picks (e.g. \"4th Floor · 1-Bed Apartments\"); type your own if you like. Leave \"List each apartment under the map\" checked to show each unit's floorplan, beds/baths, sq ft and view.", "The map shows the whole site with the streets for location, a compass pointing north, and the mountain side (west) marked for the view.", "Include with email: the map is attached as its own file to the tour follow-up email (Today's Tours › Complete Tour).", "Print front/back: downloads a printable PDF with up to 3 pamphlets on the front of each sheet and the map with those apartments on the back — print it double-sided. More than 3 pamphlets make more sheets.", "Download PNG saves just the map. Edit, Print front/back or Remove it from the bar above the map under the pamphlet; it's kept on this device until you remove it."]},
-    "builtin-todays-tours": {"title": "Run Today's Tours", "icon": "🚪", "category": "Tour", "steps": ["On the Tour tab, under the pricing sheet, click \"+ Add\" next to Today's Tours and enter the prospect's name. The list is kept on this device and starts empty each day.", "Click \"Edit Tour\" next to a name: the Tour tab switches to that person's own filters, units and flyer edits.", "Pick units as usual, or click \"+ Add a unit\" to add more — each unit is its own pamphlet.", "Click \"Done\" to go back to the regular Tour view; the tour is kept.", "Click \"Complete Tour\", enter their email (and any Specific Notes) and the app builds an email draft with one pamphlet PDF per unit, the fee sheet and the \"Tour follow-up\" template from Documents › Email Templates.", "Each completed tour is added once to MMR › Weekly Traffic Detail."], "rev": 2},
+    "builtin-custom-map": {"title": "Make a Custom Map of Several Apartments", "icon": "🗺️", "category": "Tour", "rev": 3, "steps": ["In Today's Tours, click \"Edit Tour\" next to the person, then click \"Custom Map\" next to \"+ Add unit\" above the pamphlet. The pamphlet's units are picked to start with.", "Pick the floor to show (1–4), then tap apartments to highlight them in orange; tap again to unselect. \"Use pamphlet units\" adds the pamphlet's units, and \"Select all of a type…\" picks every Studio, 1-Bed, 2-Bed and so on on the floor.", "Picks on another floor stay selected: on the map they show with an arrow and a note such as \"1335 · Available on 3rd floor\".", "The title fills in from your picks (e.g. \"4th Floor · 1-Bed Apartments\"); type your own if you like. Leave \"List each apartment under the map\" checked to show each unit's floorplan, beds/baths, sq ft and view.", "The map shows the whole site with the streets for location, a compass pointing north, and the mountain side (west) marked for the view.", "Include with email: the map is attached as its own file to the tour follow-up email (Today's Tours › Complete Tour).", "Print front/back: downloads a printable PDF with up to 3 pamphlets on the front of each sheet and the map with those apartments on the back — print it double-sided. More than 3 pamphlets make more sheets.", "Download PNG saves just the map. Edit, Print front/back or Remove it from the bar above the map under the pamphlet. The map is saved with that person's tour: Done hides it, and Edit Tour brings it back. A map made on the regular Tour page (no tour open) isn't saved."]},
+    "builtin-todays-tours": {"title": "Run Today's Tours", "icon": "🚪", "category": "Tour", "steps": ["On the Tour tab, under the pricing sheet, click \"+ Add\" next to Today's Tours and enter the prospect's name. The list is kept on this device and starts empty each day.", "Click \"Edit Tour\" next to a name: the Tour tab switches to that person's own filters, units and flyer edits.", "Pick units as usual, or click \"+ Add a unit\" to add more — each unit is its own pamphlet.", "A Custom Map (next to \"+ Add unit\") made while editing a tour is saved with that person; choose Include with email to attach it to their Complete Tour email.", "Click \"Done\" to go back to the regular Tour view; the tour is kept.", "Click \"Complete Tour\", enter their email (and any Specific Notes) and the app builds an email draft with one pamphlet PDF per unit, the fee sheet and the \"Tour follow-up\" template from Documents › Email Templates.", "Each completed tour is added once to MMR › Weekly Traffic Detail."], "rev": 3},
     "builtin-lease-terms": {"title": "Fill Prices and Lease Terms from the Pricing Sheet", "icon": "💲", "category": "Tour", "steps": ["Make sure today's pricing sheet is uploaded: Get Pricing (Tour › Daily pricing sheet, or the reminder banner) opens the RealPage sign-in to export it, then Upload CSV.", "Pick a unit in the search bar above the pamphlet. The unit setup page shows its details and every lease term from 3 to 15 months, with the default best rates highlighted (Best price plus the next four).", "Click Continue to build the pamphlet with the defaults, or click up to four other terms (e.g. 3, 6, 9 and 12) and click Build pamphlet: Best price always stays the sheet's best rate, and your picks fill the four other lease term slots. \"Lease terms\" on the pamphlet's header bar reopens this page.", "Its earliest availability and best price fill in automatically, with the next four best rates in the four \"Other lease terms\" slots.", "Use \"Autofill best price from a term…\" to set the best price and term from a specific lease length.", "To change a slot, pick a term from its dropdown (each shows that term's rent) — it replaces that slot's term and price. You can still type over a price.", "Click \"Reset to default\" to go back to the best price and the next four best rates.", "From Availability › Search by Lease Term, Open in Tour fills the slots with that term and its three nearest.", "If the per-term options are missing, re-upload today's pricing sheet."], "rev": 5},
     "builtin-price-history": {"title": "See a Unit's Price History", "icon": "📈", "category": "Tour", "rev": 2, "steps": ["On the Tour tab, open a unit and click \"View price history\" under Best price.", "The page reads every pricing sheet saved in Documents › Pricing (each sheet uploaded on the Tour tab is kept there).", "The chart shows the unit's best price (cheapest 11–15 month rent) on each sheet; use Show to switch to any lease term from 3 to 15 months. Hover a point for its date and price; gaps mean the unit wasn't on that sheet.", "The tiles show the latest price and the change since the previous sheet, the first price on file, the overall change, lowest and highest, and how long it's been listed.", "The table lists every sheet (newest first) with the move-in date used, best price, change, and every term's rent."]},
     "builtin-unavailable-flyer": {"title": "Make a Flyer for a Unit That Isn't Available Yet", "icon": "⏳", "category": "Tour", "steps": ["Open the unit from the Expiring tab (click its row), from the site map, or type its number on the Tour tab.", "Units not in today's pricing sheet open in the \"not currently available\" layout.", "Availability, other lease terms and the concession section are hidden on the flyer automatically.", "Enter an estimated price in \"Best price\" — it shows as an estimate on the flyer.", "Download the PDF as usual."]},
@@ -21489,14 +21492,17 @@ async function sitemapUnitMapFile(unit) {
    arrow and "Available on 3rd floor". Two uses: Include with email (its own
    file on the Complete Tour email) or Print front/back (pamphlets on the
    front of each sheet, up to 3, and the map with them on the back); a PNG
-   can always be downloaded. Kept on this device. On this map west (30th Street, the mountains) is at
+   can always be downloaded. Saved with the person's tour in Today's Tours. On this map west (30th Street, the mountains) is at
    the bottom and north (Pearl Parkway) to the left, tilted with 30th Street. */
-const CMAP_KEY = 'reve-tour-custom-map';
+const CMAP_KEY = 'reve-tour-custom-map';   // older versions kept one map per device here; no longer used
 const CMAP_NORTH_DEG = -92;            // north arrow: from straight up, clockwise
-let CMAP = null;
-try { const v = JSON.parse(localStorage.getItem(CMAP_KEY) || 'null'); if (v && v.floor && Array.isArray(v.units)) CMAP = v; } catch (e) {}
+// The map belongs to a person in Today's Tours: it's saved with that tour
+// (its units and edits) and goes away with Done. One made on the regular
+// Tour page lasts only until the page is reloaded.
+var CMAP = null;
+try { localStorage.removeItem(CMAP_KEY); } catch (e) {}
 let cmapEdit = null;                   // working copy while the picker is open
-function cmapSave() { try { if (CMAP) localStorage.setItem(CMAP_KEY, JSON.stringify(CMAP)); else localStorage.removeItem(CMAP_KEY); } catch (e) {} }
+function cmapSave() { if (typeof tourSaveActive === 'function') tourSaveActive(); }
 const cmapOrdinal = n => (['', '1st', '2nd', '3rd', '4th', '5th', '6th'][n] || n + 'th');
 const CMAP_TYPE_NAMES = { 'Studio': 'Studio', '1-Bed': '1-Bed', '2-Bed': '2-Bed', '3-Bed': '3-Bed', 'Townhome': 'Townhome', 'Live/Work': 'Live/Work' };
 function cmapAutoTitle(m) {
@@ -21643,11 +21649,12 @@ async function cmapPrintPdf() {
     return true;
 }
 // Include with email: the map as its own PNG on the tour follow-up email.
-async function cmapEmailFile() {
-    if (!CMAP || CMAP.use !== 'email' || !CMAP.units.length) return null;
-    const c = await cmapPng(CMAP);
+async function cmapEmailFile(map) {
+    map = map === undefined ? CMAP : map;
+    if (!map || map.use !== 'email' || !map.units.length) return null;
+    const c = await cmapPng(map);
     const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-    return { name: `Map - ${(CMAP.title || cmapAutoTitle(CMAP)).replace(/[\\/:*?"<>|]+/g, '-')}.png`, blob };
+    return { name: `Map - ${(map.title || cmapAutoTitle(map)).replace(/[\\/:*?"<>|]+/g, '-')}.png`, blob };
 }
 function cmapRenderCard() {
     const mount = document.getElementById('cmapMount');
@@ -21655,7 +21662,9 @@ function cmapRenderCard() {
     if (!CMAP || !CMAP.units.length) { mount.innerHTML = ''; return; }
     const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(cmapSvg(CMAP, false));
     const note = CMAP.use === 'print' ? 'Printed on the back of the pamphlets (Print front/back)' : 'Attached as its own file to the tour follow-up email (Today\u2019s Tours \u203a Complete Tour)';
-    mount.innerHTML = `<div class="cmap-preview"><div class="cmap-preview-bar"><b>Custom Map</b><span class="muted-line">${note}</span>
+    const t = TOUR_ACTIVE && tourById(TOUR_ACTIVE);
+    const owner = t ? `Saved with ${escapeHtml(t.name || 'this tour')}\u2019s tour \u00b7 ` : 'Not saved \u2014 open a person in Today\u2019s Tours (Edit Tour) to keep a map with their tour \u00b7 ';
+    mount.innerHTML = `<div class="cmap-preview"><div class="cmap-preview-bar"><b>Custom Map</b><span class="muted-line">${owner}${note}</span>
         <span class="cmap-preview-acts"><button type="button" class="btn small" data-cmap="edit">Edit</button>${CMAP.use === 'print' ? '<button type="button" class="btn small" data-cmap="print">Print front/back</button>' : ''}<button type="button" class="btn small" data-cmap="png">Download PNG</button><button type="button" class="btn small" data-cmap="remove">Remove</button></span></div>
         <img src="${src}" alt="${escapeAttr(CMAP.title || cmapAutoTitle(CMAP))}"></div>`;
 }

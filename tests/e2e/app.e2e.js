@@ -245,6 +245,25 @@ async function check(name, fn) {
             await p.evaluate(() => { localStorage.removeItem('reve-tour-custom-map'); CMAP = null; cmapRenderCard(); });
         });
 
+        await check('Tour: a Custom Map is saved with its person in Today\'s Tours and leaves with Done', async () => {
+            await p.evaluate(() => { TOURS.list.push({ id: 'e2etour', name: 'Pat Example' }); toursSave(); renderTourBar(); tourEnter('e2etour');
+                selectUnit('1429'); });
+            await p.waitForTimeout(400);
+            await p.evaluate(() => { if (!selectedUnits.includes('1435')) selectedUnits.push('1435'); renderPreview(); tourSaveActive(); });
+            await p.waitForTimeout(400);
+            await p.click('#cmapBtn'); await p.waitForTimeout(200);
+            await p.click('[data-cmap="save-email"]'); await p.waitForTimeout(300);
+            assert.match(await p.textContent('#cmapMount .cmap-preview-bar'), /Saved with Pat Example/);
+            await p.click('#ttExit'); await p.waitForTimeout(400);
+            assert.equal(await p.locator('#cmapMount .cmap-preview').count(), 0, 'Done removes the map from the regular Tour page');
+            assert.equal(await p.evaluate(() => CMAP), null);
+            await p.evaluate(() => tourEnter('e2etour')); await p.waitForTimeout(400);
+            assert.equal(await p.locator('#cmapMount .cmap-preview').count(), 1, 'Edit Tour brings it back');
+            const saved = await p.evaluate(() => JSON.parse(localStorage.getItem(TOURS_KEY)).list.find(x => x.id === 'e2etour').customMap);
+            assert.deepEqual(saved && saved.units, ['1429', '1435'], 'kept with the tour on this device');
+            await p.evaluate(() => { tourExit(); TOURS.list = TOURS.list.filter(x => x.id !== 'e2etour'); toursSave(); renderTourBar(); });
+        });
+
         // ---- DOOR Devices ----
         await check('DOOR Devices: Device identifier finds the reader in a wider photo', async () => {
             // Made-up pictures: a black round reader on a pale wall, drawn twice.
