@@ -16899,13 +16899,15 @@ makeInfoList({
    ============================================================ */
 const DOC_SECTIONS = [
     { id: 'move-in', label: 'Move-in Docs', docs: [
-        { title: 'Emergency Contacts', file: 'Emergency_Contacts.pdf', pages: 1, added: '2026-09-25' },
-        { title: 'DOOR Building Access', file: 'DOOR_Building_Access.pdf', pages: 3, added: '2026-09-25' },
-        { title: 'Trash Policies', file: 'Trash_Policies.pdf', pages: 1, added: '2026-09-25', print: 'full' },
-        { title: 'Quantum Fiber Internet', file: 'Quantum_Fiber_Internet.pdf', pages: 1, added: '2026-09-25', print: 'full' },
-        { title: 'RTD MyRide EcoPass', file: 'RTD_MyRide_EcoPass_2026.pdf', pages: 2, added: '2026-09-25' },
-        { title: 'PetScreening How-To', file: 'PetScreening_How-To.pdf', pages: 1, added: '2026-09-25' },
-        { title: 'Apartment Care Tips', file: 'Apartment_Care_Tips.pdf', pages: 1, added: '2026-09-25' }
+        { title: 'Emergency Contacts', file: 'Emergency_Contacts.pdf', pages: 1, added: '2026-12-09' },
+        { title: 'How to Use DOOR', file: 'DOOR_Building_Access.pdf', pages: 1, added: '2026-12-09' },
+        { title: 'Bundle Package Service', file: 'Bundle_Package_Service.pdf', pages: 1, added: '2026-12-09', print: 'full' },
+        { title: 'Trash Policies', file: 'Trash_Policies.pdf', pages: 1, added: '2026-12-09', print: 'full' },
+        { title: 'Quantum Fiber Internet', file: 'Quantum_Fiber_Internet.pdf', pages: 1, added: '2026-12-09', print: 'full' },
+        { title: 'RTD MyRide EcoPass', file: 'RTD_MyRide_EcoPass_2026.pdf', pages: 1, added: '2026-12-09' },
+        { title: 'BCycle Bike Share', file: 'BCycle_Membership_2026.pdf', pages: 1, added: '2026-12-09' },
+        { title: 'PetScreening How-To', file: 'PetScreening_How-To.pdf', pages: 1, added: '2026-12-09' },
+        { title: 'Apartment Care Tips', file: 'Apartment_Care_Tips.pdf', pages: 1, added: '2026-12-09' }
     ] },
     { id: 'building-signs', label: 'Building Signs', docs: [] },
     { id: 'forms', label: 'Forms', docs: [] },
@@ -18690,7 +18692,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.208';
+const APP_VERSION = '1.209';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
