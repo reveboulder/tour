@@ -1,5 +1,17 @@
 [
  {
+  "v": "1.218",
+  "date": "2026-12-10",
+  "title": "Prospects: tours, duplicates, lead forms",
+  "notes": [
+   "Tours completed in Today's Tours are saved to the Prospects list with a Toured tag and the tour date in the notes.",
+   "Possible duplicates (same email, phone or name) are flagged in the list.",
+   "Create email draft and Save to Waitlist are side by side at the top of the pamphlets card and both save to the list; Save to list was removed.",
+   "The list shows the email under the name, with wider Notes and Last contacted boxes and centered buttons.",
+   "Leads from website forms with each label on its own line (Name, Email, Phone) are read, and apartments asked for by number are ticked first."
+  ]
+ },
+ {
   "v": "1.217",
   "date": "2026-12-10",
   "title": "Prospects: all available units; edit saved prospects",

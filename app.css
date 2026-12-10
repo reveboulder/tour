@@ -328,8 +328,17 @@
     .pr-list { width: 100%; border-collapse: collapse; font-size: 13px; }
     .pr-list th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #6b6762); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
     .pr-list td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    .pr-list td[data-l="Name"] { min-width: 110px; }
-    .pr-list td[data-l="Email"] { white-space: nowrap; }
+    .pr-list td[data-l="Name"] { min-width: 175px; width: 20%; }
+    .pr-list td[data-l="Name"] .prl-email { overflow-wrap: anywhere; }
+    .pr-list td[data-l="Notes"] { min-width: 210px; width: 30%; }
+    .pr-list td[data-l="Last contacted"] { min-width: 180px; width: 22%; }
+    .prl-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+    .prl-tag { white-space: nowrap; font-size: 10.5px; font-weight: 800; letter-spacing: .03em; border-radius: 999px; padding: 1px 7px; background: #eef2f7; color: #36506b; }
+    .prl-tag.toured { background: #e7f4ec; color: #1d6b3c; }
+    .prl-tag.wl { background: #fdf1dc; color: #8a5a00; }
+    .prl-tag.dup { background: #fde8e6; color: #b3261e; cursor: help; }
+    .pr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 8px; }
+    .pr-actions .btn { width: 100%; margin: 0; }
     .pr-list td[data-l="Units sent"] { min-width: 80px; }
     .pr-list td[data-l="Units sent"] .prl-unit { white-space: nowrap; }
     .pr-list td[data-l="Date sent"] { white-space: nowrap; }
@@ -338,7 +347,7 @@
     .pr-list textarea { resize: vertical; }
     .prl-unit { display: inline-block; background: rgba(232,119,46,.12); color: var(--reve-orange-dark, #b4501a); border-radius: 6px; padding: 1px 6px; margin: 0 4px 4px 0; font-weight: 700; font-size: 12px; }
     .prl-acts { width: 1%; }
-    .prl-acts .btn { display: block; width: 100%; margin: 0 0 4px; padding: 5px 9px; font-size: 12px; white-space: nowrap; text-align: left; }
+    .prl-acts .btn { display: flex; align-items: center; justify-content: center; width: 100%; margin: 0 0 4px; padding: 5px 9px; font-size: 12px; white-space: nowrap; text-align: center; }
     .prl-acts .prl-cancel { color: #b3261e; }
     @media (max-width: 860px) {
         .pr-list thead { display: none; }
@@ -348,7 +357,7 @@
         .pr-list td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #6b6762); margin-bottom: 2px; }
         .prl-acts { width: 100%; display: flex !important; flex-wrap: wrap; gap: 6px; }
         .prl-acts .btn { width: auto; display: inline-block; margin: 0; }
-        .pr-list td[data-l="Email"] { white-space: normal; overflow-wrap: anywhere; }
+        .pr-list td[data-l="Notes"], .pr-list td[data-l="Last contacted"] { width: 100%; min-width: 0; }
     }
     @media (max-width: 520px) { .pr-two { grid-template-columns: 1fr; } }
     body.dark-mode .pr-field { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); }
