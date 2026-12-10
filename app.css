@@ -4322,3 +4322,17 @@ body.dark-mode .mmr-table input[type="date"], body.dark-mode .pcard-table input 
 .conc-detect-h { margin-bottom: 4px; }
 .conc-detect-list { margin: 0 0 8px; padding-left: 20px; }
 .conc-detect-list li { margin: 2px 0; color: var(--ink); }
+
+/* Tour: Each (one file per unit) */
+.action-bar.ibtn-row { position: relative; }
+.each-menu { position: absolute; bottom: calc(100% - 4px); right: 22px; z-index: 40; width: 250px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(20,15,5,.18); padding: 6px; }
+.each-menu[hidden] { display: none; }
+.each-menu-h { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); padding: 6px 8px 4px; }
+.each-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; border: 0; background: none; border-radius: 8px; padding: 8px 10px; cursor: pointer; color: var(--ink); font: inherit; }
+.each-menu button:hover, .each-menu button:focus-visible { background: rgba(222,84,38,.08); }
+.each-menu button b { font-size: 13px; } .each-menu button span { font-size: 11.5px; color: var(--ink-soft); }
+body.dark-mode .each-menu { background: var(--dm-card-alt); border-color: #444; }
+/* Unit setup: Continue with default rates at the top too */
+.ts-head-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto; }
+.ts-go-top { width: auto; padding: 8px 16px; white-space: nowrap; }
+@media (max-width: 600px) { .ts-head { flex-wrap: wrap; } .ts-head-r { align-items: stretch; width: 100%; } }
