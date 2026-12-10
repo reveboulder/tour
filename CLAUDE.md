@@ -24,7 +24,7 @@ support) and the static `documents/`, `floorplans/`, `MEDIA_Floorplans/` and
   (Playwright: Agent Login, Home, navigation, Tour unit setup, Prospects,
   search, access, phone views) and `node tests/e2e/reports.e2e.js` (the
   downloads: MMR with and without a template, Commissions, PCard, the Deposit
-  Accounting email; and Residents saving between two devices). See the header
+  Accounting email; and Residents and Prospects saving between two devices). See the header
   of each file (reports.e2e.js needs the `xlsx` package, or LIB_DIR pointing at
   a node_modules with it). Run all four before every deploy.
 

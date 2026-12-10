@@ -168,6 +168,39 @@ async function check(name, fn) {
             await p.click('#prClearAll');
             assert.equal(await p.inputValue('#prText'), '');
         });
+        await check('Prospects: saved list with Last contacted, Add to Waitlist, Applied and Cancel', async () => {
+            await p.click('#navRow2 [data-tab="prospects"]');
+            await p.fill('#prText', 'Name: Ana Lead; Email: ana@example.com; 1 bed, move-in Mar 1');
+            await p.waitForTimeout(500);
+            await p.click('#prSaveListBtn');
+            const row = '#prListBox tr:has-text("Ana Lead")';
+            assert.equal(await p.locator(row).count(), 1, 'saved to the list');
+            // Sending the same person more units adds to theirs and sets the date sent.
+            await p.evaluate(() => { prListSave({ name: 'Ana Lead', email: 'ANA@example.com' }, ['1204'], true); });
+            assert.equal(await p.locator(row).count(), 1, 'same person, one row');
+            assert.ok(await p.locator(row + ' .prl-unit', { hasText: '1204' }).count() === 1, 'units sent');
+            assert.match(await p.textContent(row + ' td[data-l="Date sent"]'), /\d+\/\d+\/\d{4}/);
+            await p.fill(row + ' [data-prl="lastContacted"]', '12/12 called');
+            assert.equal(await p.evaluate(() => Object.values(PROSPECT_ROWS).find(r => r.name === 'Ana Lead' && !r.deleted).lastContacted), '12/12 called');
+            await p.click(row + ' [data-prl-act="waitlist"]'); await p.waitForTimeout(200);
+            await p.click('.agent-confirm .ac-ok'); await p.waitForTimeout(300);
+            const w = await p.evaluate(() => Object.values(WAITLIST_ROWS).find(x => x.prospect === 'Ana Lead'));
+            assert.ok(w && /1204/.test(w.details) && w.followUp === 'Last contacted: 12/12 called', JSON.stringify(w));
+            assert.equal(await p.locator(row).count(), 0, 'moved off the list');
+            await p.evaluate(() => { prListSave({ name: 'Bo Applied', email: 'bo@example.com', moveIn: '3/15/2027' }, ['1435'], true); prListSave({ name: 'Cy Cancel', email: 'cy@example.com' }, [], false); });
+            if (process.env.PRSHOT) { await p.evaluate(() => { PROSPECT_ROWS.e2eshow = { name: 'Dee Example', email: 'dee@example.com', phone: '303-555-0100', notes: '2-Bed · up to $3,400 · move-in Feb 1, 2027', units: ['4226', '4130', '1201'], sent: '2026-12-08', lastContacted: '12/9 emailed, follow up Friday', agent: 'Justin Fox' }; prListRender(); }); await p.locator('.pr-saved').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.PRSHOT, fullPage: true }); await p.evaluate(() => { delete PROSPECT_ROWS.e2eshow; prListRender(); }); }
+            await p.click('#prListBox tr:has-text("Bo Applied") [data-prl-act="applied"]'); await p.waitForTimeout(200);
+            await p.click('.agent-confirm .ac-ok'); await p.waitForTimeout(400);
+            const res = await p.evaluate(() => { const r = Object.values(RESIDENT_ROWS).find(x => x.first === 'Bo' && x.last === 'Applied'); return r && [r.moveInDate, !!r.dateApplied, document.getElementById('tab-residents').classList.contains('active')]; });
+            assert.deepEqual(res, ['2027-03-15', true, true], 'new Residents row');
+            await p.evaluate(() => switchTab('prospects')); await p.waitForTimeout(200);
+            assert.equal(await p.locator('#prListBox tr:has-text("Bo Applied")').count(), 0);
+            await p.click('#prListBox tr:has-text("Cy Cancel") [data-prl-act="cancel"]');
+            await p.click('.vault-modal-foot button[type="submit"]'); await p.waitForTimeout(200);
+            assert.equal(await p.locator('#prListBox tr:has-text("Cy Cancel")').count(), 0, 'deleted');
+            assert.equal(await p.evaluate(() => Object.values(PROSPECT_ROWS).filter(r => !r.deleted).length), 0);
+            await p.click('#prClearAll');
+        });
         await check('Inquiry email uses the signed-in agent and title', async () => {
             const line = await p.evaluate(() => etFill(ET_BUILTIN.find(b => b.id === 'inquiry').body, {}));
             assert.match(line, /My name is Justin Fox and I am the Leasing Manager/);
