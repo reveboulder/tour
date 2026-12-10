@@ -154,6 +154,9 @@ async function check(name, fn) {
             assert.deepEqual(a, [[1], 1, 0]);
             const b = await p.evaluate(() => { const f = prospectParse('Name: Riley Stone; Email: riley@example.com; Move-in date: 2027-01-15; Bedroom preference: 2'); return [f.name, f.email, f.bedsList, f.moveIn]; });
             assert.deepEqual(b, ['Riley Stone', 'riley@example.com', [2], '1/15/2027']);
+            // Website forms: each label on its own line, value on the next; units asked for by number.
+            const c = await p.evaluate(() => { const f = prospectParse('Name\nJamie Rivera\nEmail\njamie.r@example.com\nPhone\n+13035550142\nI am interested in Unit 1332, Studio 4 floor plan and other available 1 Bedroom. I\'d like to schedule a viewing.'); return [f.name, f.email, f.phone, f.unitsAsked]; });
+            assert.deepEqual(c, ['Jamie Rivera', 'jamie.r@example.com', '+13035550142', ['1332']]);
         });
         await check('Prospects: Save to Waitlist confirms the agent', async () => {
             await p.click('#navRow2 [data-tab="prospects"]');
@@ -184,7 +187,7 @@ async function check(name, fn) {
             await p.click(`#prUnits [data-pr-unsel="${other}"]`);
             assert.ok(await p.evaluate(o => !PR.sel.includes(o), other), 'chip removes it');
             await p.fill('#prUnitFind', '');
-            await p.click('#prSaveListBtn');
+            await p.evaluate(() => prListSave(prLeadFromScreen(), PR.sel, false));
             const row = '#prListBox tr:has-text("Ana Lead")';
             assert.equal(await p.locator(row).count(), 1, 'saved to the list');
             // Sending the same person more units adds to theirs and sets the date sent.
@@ -211,7 +214,6 @@ async function check(name, fn) {
             assert.ok(w && /1435/.test(w.details) && w.followUp === 'Last contacted: 12/12 called', JSON.stringify(w));
             assert.equal(await p.locator(row).count(), 0, 'moved off the list');
             await p.evaluate(() => { prListSave({ name: 'Bo Applied', email: 'bo@example.com', moveIn: '3/15/2027' }, ['1435'], true); prListSave({ name: 'Cy Cancel', email: 'cy@example.com' }, [], false); });
-            if (process.env.PRSHOT) { await p.evaluate(() => { PROSPECT_ROWS.e2eshow = { name: 'Dee Example', email: 'dee@example.com', phone: '303-555-0100', notes: '2-Bed · up to $3,400 · move-in Feb 1, 2027', units: ['4226', '4130', '1201'], sent: '2026-12-08', lastContacted: '12/9 emailed, follow up Friday', agent: 'Justin Fox' }; PR_EDIT = 'e2eshow'; prListRender(); }); await p.screenshot({ path: process.env.PRSHOT, fullPage: true }); await p.evaluate(() => { PR_EDIT = ''; delete PROSPECT_ROWS.e2eshow; prListRender(); }); }
             await p.click('#prListBox tr:has-text("Bo Applied") [data-prl-act="applied"]'); await p.waitForTimeout(200);
             await p.click('.agent-confirm .ac-ok'); await p.waitForTimeout(400);
             const res = await p.evaluate(() => { const r = Object.values(RESIDENT_ROWS).find(x => x.first === 'Bo' && x.last === 'Applied'); return r && [r.moveInDate, !!r.dateApplied, document.getElementById('tab-residents').classList.contains('active')]; });
@@ -221,8 +223,28 @@ async function check(name, fn) {
             await p.click('#prListBox tr:has-text("Cy Cancel") [data-prl-act="cancel"]');
             await p.click('.vault-modal-foot button[type="submit"]'); await p.waitForTimeout(200);
             assert.equal(await p.locator('#prListBox tr:has-text("Cy Cancel")').count(), 0, 'deleted');
-            assert.equal(await p.evaluate(() => Object.values(PROSPECT_ROWS).filter(r => !r.deleted).length), 0);
+            assert.equal(await p.evaluate(() => Object.values(PROSPECT_ROWS).filter(r => !r.deleted && /Ana|Bo |Cy /.test(r.name)).length), 0);
+            // Riley (Save to Waitlist in the check above) is on the list too, tagged Waitlist.
+            assert.ok(await p.locator('#prListBox tr:has-text("Riley Stone") .prl-tag.wl').count() === 1, 'Save to Waitlist also saves to the list');
             await p.click('#prClearAll');
+        });
+        await check('Prospects: a completed tour is saved as Toured; possible duplicates are flagged', async () => {
+            await p.evaluate(() => {
+                TOURS.list.push({ id: 'e2etoured', name: 'Toni Tour', email: 'toni@example.com', units: ['1204', '1435'], completed: true });
+                prListFromTour(TOURS.list[TOURS.list.length - 1]); prListFromTour(TOURS.list[TOURS.list.length - 1]);
+                prListSave({ name: 'Toni Tour', email: 'toni.t@example.com' }, [], false);   // same name, another email: a second entry
+                prListSave({ name: 'Sam Other', email: 'sam@example.com', phone: '303-555-0199' }, [], false);
+                prListSave({ name: 'Samuel Other', email: 'samuel@example.com', phone: '(303) 555-0199' }, [], false);
+            });
+            const t = await p.evaluate(() => Object.values(PROSPECT_ROWS).filter(r => !r.deleted && r.email === 'toni@example.com'));
+            assert.equal(t.length, 1, 'saved once');
+            assert.ok(t[0].toured && /Toured \d+\/\d+\/\d{4}/.test(t[0].notes) && t[0].units.includes('1435'), JSON.stringify(t[0]));
+            assert.equal(await p.locator('#prListBox .prl-tag.toured').count(), 1);
+            assert.equal(await p.locator('#prListBox tr:has-text("Toni Tour") .prl-tag.dup').count(), 2, 'same name flagged');
+            assert.equal(await p.locator('#prListBox tr:has-text("Other") .prl-tag.dup').count(), 2, 'same phone flagged');
+            assert.ok(await p.locator('#prListBox tr:has-text("Toni Tour") .prl-email').count() >= 1, 'email under the name');
+            if (process.env.PRSHOT) await p.screenshot({ path: process.env.PRSHOT, fullPage: true });
+            await p.evaluate(() => { Object.keys(PROSPECT_ROWS).forEach(k => { if (/Toni|Sam/.test(PROSPECT_ROWS[k].name)) delete PROSPECT_ROWS[k]; }); TOURS.list = TOURS.list.filter(x => x.id !== 'e2etoured'); toursSave(); prListRender(); });
         });
         await check('Inquiry email uses the signed-in agent and title', async () => {
             const line = await p.evaluate(() => etFill(ET_BUILTIN.find(b => b.id === 'inquiry').body, {}));
