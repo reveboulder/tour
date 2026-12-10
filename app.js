@@ -12403,6 +12403,8 @@ function renderResidentsBody() {
    A random part makes every link different. The resident site reads it
    with the same key (RES_LINK_KEY there). ---- */
 const RESIDENT_SITE_URL = 'https://reveboulder.github.io/resident/';
+// Links already sent must keep working for the resident's whole lease:
+// never change this key or what a field means (new fields are fine).
 const RES_LINK_KEY = 'reve-resident-v1';
 function resLinkBtnHtml(card) {
     const ic = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8.5 11.5a3.2 3.2 0 0 0 4.5 0l2.8-2.8a3.2 3.2 0 0 0-4.5-4.5l-1 1"/><path d="M11.5 8.5a3.2 3.2 0 0 0-4.5 0l-2.8 2.8a3.2 3.2 0 0 0 4.5 4.5l1-1"/></svg>';
@@ -12438,10 +12440,7 @@ function residentLinkCode(row, id) {
     if (row.moveInDate) o.mi = row.moveInDate;
     // Move-in requirements still open (the same three as the Check In
     // email), as of today; the resident site hides them after move-in.
-    if (!row.movedIn) {
-        const rq = residentLinkRequirements(row);
-        if (rq.length) { o.rq = rq; o.at = resIsoDay(new Date()); }
-    }
+    if (!row.movedIn) { o.rq = residentLinkRequirements(row); o.at = resIsoDay(new Date()); }
     const bytes = new TextEncoder().encode(JSON.stringify(o)), key = new TextEncoder().encode(RES_LINK_KEY);
     let bin = '';
     bytes.forEach((b, i) => { bin += String.fromCharCode(b ^ key[i % key.length]); });
@@ -18961,7 +18960,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.214';
+const APP_VERSION = '1.215';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
