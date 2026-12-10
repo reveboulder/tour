@@ -28,7 +28,7 @@ function serve() {
 const results = [];
 async function check(name, fn) {
     try { await fn(); results.push(['ok', name]); }
-    catch (e) { results.push(['FAIL', name, e.message.split('\n')[0]]); }
+    catch (e) { results.push(['FAIL', name, e.message.split('\n')[0]]); if (process.env.E2E_STACK) console.log(e.stack); }
 }
 
 (async () => {
@@ -168,10 +168,22 @@ async function check(name, fn) {
             await p.click('#prClearAll');
             assert.equal(await p.inputValue('#prText'), '');
         });
-        await check('Prospects: saved list with Last contacted, Add to Waitlist, Applied and Cancel', async () => {
+        await check('Prospects: every available unit can be picked; saved list with Edit, Last contacted, Add to Waitlist, Applied and Cancel', async () => {
             await p.click('#navRow2 [data-tab="prospects"]');
             await p.fill('#prText', 'Name: Ana Lead; Email: ana@example.com; 1 bed, move-in Mar 1');
             await p.waitForTimeout(500);
+            // Every picked unit shows ticked, and every available unit is listed.
+            const u = await p.evaluate(() => ({ sel: PR.sel.slice(), ticked: [...document.querySelectorAll('#prUnits [data-pr-unit]:checked')].map(x => x.dataset.prUnit), shown: document.querySelectorAll('#prUnits [data-pr-unit]').length, avail: UNITS.filter(u => PRICING_SUMMARY[u.unit] && isUnitAvailable(u)).length }));
+            assert.deepEqual(u.ticked.sort(), u.sel.slice().sort(), 'picked units are all shown ticked');
+            assert.equal(u.shown, u.avail, 'all available units listed');
+            const other = await p.evaluate(() => PR.others[0] && PR.others[0].u.unit);
+            await p.fill('#prUnitFind', other);
+            assert.ok(await p.locator(`#prUnits [data-pr-unit="${other}"]`).count() === 1 && await p.locator('#prUnits [data-pr-unit]').count() <= u.sel.length + 1, 'search narrows the list');
+            await p.click(`#prUnits [data-pr-unit="${other}"]`);
+            assert.ok(await p.evaluate(o => PR.sel.includes(o), other), 'any unit can be ticked');
+            await p.click(`#prUnits [data-pr-unsel="${other}"]`);
+            assert.ok(await p.evaluate(o => !PR.sel.includes(o), other), 'chip removes it');
+            await p.fill('#prUnitFind', '');
             await p.click('#prSaveListBtn');
             const row = '#prListBox tr:has-text("Ana Lead")';
             assert.equal(await p.locator(row).count(), 1, 'saved to the list');
@@ -180,15 +192,26 @@ async function check(name, fn) {
             assert.equal(await p.locator(row).count(), 1, 'same person, one row');
             assert.ok(await p.locator(row + ' .prl-unit', { hasText: '1204' }).count() === 1, 'units sent');
             assert.match(await p.textContent(row + ' td[data-l="Date sent"]'), /\d+\/\d+\/\d{4}/);
+            // Edit: change the email, remove a unit, add one (a made-up unit is refused).
+            const er = `#prListBox tr[data-row="${await p.evaluate(() => Object.keys(PROSPECT_ROWS).find(k => PROSPECT_ROWS[k].name === 'Ana Lead' && !PROSPECT_ROWS[k].deleted))}"]`;
+            await p.click(er + ' [data-prl-act="edit"]');
+            await p.fill(er + ' [data-prl="email"]', 'ana.lead@example.com');
+            await p.click(er + ' [data-prl-unit-rm="1204"]');
+            await p.fill(er + ' [data-prl-unit-add]', '9999'); await p.click(er + ' [data-prl-act="unitadd"]');
+            assert.match(await p.textContent(er + ' .prl-msg'), /No unit 9999/);
+            await p.fill(er + ' [data-prl-unit-add]', '1435'); await p.press(er + ' [data-prl-unit-add]', 'Enter');
+            await p.click(er + ' [data-prl-act="done"]');
+            const ed = await p.evaluate(() => Object.values(PROSPECT_ROWS).find(r => r.name === 'Ana Lead' && !r.deleted));
+            assert.equal(ed.email, 'ana.lead@example.com'); assert.ok(!ed.units.includes('1204') && ed.units.includes('1435'), JSON.stringify(ed.units));
             await p.fill(row + ' [data-prl="lastContacted"]', '12/12 called');
             assert.equal(await p.evaluate(() => Object.values(PROSPECT_ROWS).find(r => r.name === 'Ana Lead' && !r.deleted).lastContacted), '12/12 called');
             await p.click(row + ' [data-prl-act="waitlist"]'); await p.waitForTimeout(200);
             await p.click('.agent-confirm .ac-ok'); await p.waitForTimeout(300);
             const w = await p.evaluate(() => Object.values(WAITLIST_ROWS).find(x => x.prospect === 'Ana Lead'));
-            assert.ok(w && /1204/.test(w.details) && w.followUp === 'Last contacted: 12/12 called', JSON.stringify(w));
+            assert.ok(w && /1435/.test(w.details) && w.followUp === 'Last contacted: 12/12 called', JSON.stringify(w));
             assert.equal(await p.locator(row).count(), 0, 'moved off the list');
             await p.evaluate(() => { prListSave({ name: 'Bo Applied', email: 'bo@example.com', moveIn: '3/15/2027' }, ['1435'], true); prListSave({ name: 'Cy Cancel', email: 'cy@example.com' }, [], false); });
-            if (process.env.PRSHOT) { await p.evaluate(() => { PROSPECT_ROWS.e2eshow = { name: 'Dee Example', email: 'dee@example.com', phone: '303-555-0100', notes: '2-Bed · up to $3,400 · move-in Feb 1, 2027', units: ['4226', '4130', '1201'], sent: '2026-12-08', lastContacted: '12/9 emailed, follow up Friday', agent: 'Justin Fox' }; prListRender(); }); await p.locator('.pr-saved').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.PRSHOT, fullPage: true }); await p.evaluate(() => { delete PROSPECT_ROWS.e2eshow; prListRender(); }); }
+            if (process.env.PRSHOT) { await p.evaluate(() => { PROSPECT_ROWS.e2eshow = { name: 'Dee Example', email: 'dee@example.com', phone: '303-555-0100', notes: '2-Bed · up to $3,400 · move-in Feb 1, 2027', units: ['4226', '4130', '1201'], sent: '2026-12-08', lastContacted: '12/9 emailed, follow up Friday', agent: 'Justin Fox' }; PR_EDIT = 'e2eshow'; prListRender(); }); await p.screenshot({ path: process.env.PRSHOT, fullPage: true }); await p.evaluate(() => { PR_EDIT = ''; delete PROSPECT_ROWS.e2eshow; prListRender(); }); }
             await p.click('#prListBox tr:has-text("Bo Applied") [data-prl-act="applied"]'); await p.waitForTimeout(200);
             await p.click('.agent-confirm .ac-ok'); await p.waitForTimeout(400);
             const res = await p.evaluate(() => { const r = Object.values(RESIDENT_ROWS).find(x => x.first === 'Bo' && x.last === 'Applied'); return r && [r.moveInDate, !!r.dateApplied, document.getElementById('tab-residents').classList.contains('active')]; });
