@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.211",
+  "date": "2026-12-10",
+  "title": "Tour: one file per unit; default rates at the top",
+  "notes": [
+   "Tour: Each (next to PDF and Printable) downloads every unit as its own file, as a PDF or Printable.",
+   "Download PDF / Printable spread units evenly across pages (7 units = 3 + 2 + 2).",
+   "Unit setup: \"Continue with default rates\" is also at the top of the page."
+  ]
+ },
+ {
   "v": "1.210",
   "date": "2026-12-10",
   "title": "Concession wording understood",

@@ -202,6 +202,20 @@ async function check(name, fn) {
             assert.deepEqual(ownerOnly, { resetBtns: 0, note: true });
         });
 
+        await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
+            assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4, 5, 6, 7]).map(c => c.length).join('+')), '3+2+2');
+            assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4]).map(c => c.length).join('+')), '2+2');
+            const units = await p.evaluate(() => { switchTab('tour'); const us = UNITS.filter(u => byUnit[u.unit]).slice(0, 3).map(u => u.unit); selectUnit(us[0]); selectedUnits.length = 0; us.forEach(u => selectedUnits.push(u)); TOUR_SETUP = null; renderPreview(); return us; });
+            await p.waitForTimeout(500);
+            await p.click('#exportEachBtn'); await p.waitForTimeout(150);
+            assert.ok(await p.isVisible('#exportEachMenu'), 'menu opens');
+            const names = []; const onDl = d => names.push(d.suggestedFilename()); p.on('download', onDl);
+            await p.click('[data-each="pdf"]');
+            await p.waitForFunction(() => document.querySelector('#exportEachBtn .ibtn-lbl').textContent === 'Each', null, { timeout: 60000 }); await p.waitForTimeout(500);
+            p.off('download', onDl);
+            assert.deepEqual(names.sort(), units.map(u => `apt-${u}-pamphlet.pdf`).sort());
+        });
+
         // ---- Concession wording ----
         await check('Concession: plain wording qualifies the right units (e.g. vacant one-bed units)', async () => {
             const r = await p.evaluate(() => {
@@ -264,7 +278,7 @@ async function check(name, fn) {
             const fb = fs.readFileSync(await dl.path()).toString('latin1');
             assert.equal((fb.match(/\/Type\s*\/Page[^s]/g) || []).length, 2, 'front + back');
             const pages = await p.evaluate(async () => { const pdf = await buildFlyerPdf(['1429', '1435', '1335', '1443'], true); pdf.setPage(1); const w1 = pdf.internal.pageSize.getWidth(); pdf.setPage(2); return [pdf.getNumberOfPages(), w1, pdf.internal.pageSize.getWidth()]; });
-            assert.deepEqual(pages, [2, 792, 612], '3 per landscape page, the 4th alone on a portrait page');
+            assert.deepEqual(pages, [2, 792, 792], '4 units spread 2 + 2, both landscape');
             await p.evaluate(() => { CMAP.use = 'email'; });
             assert.match(await p.evaluate(async () => (await cmapEmailFile()).name), /^Map - .*\.png$/);
             await p.evaluate(() => { localStorage.removeItem('reve-tour-custom-map'); CMAP = null; cmapRenderCard(); });
