@@ -298,6 +298,21 @@
     .pr-unit { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; margin-bottom: 6px; cursor: pointer; background: #fff; }
     .pr-unit.on { border-color: var(--reve-orange); background: #fdf5f1; box-shadow: 0 0 0 1px rgba(222,84,38,0.3); }
     .pr-unit input { width: auto; margin: 0; flex: none; }
+    .pr-unit-find { width: 100%; box-sizing: border-box; margin: 0 0 8px; }
+    .pr-unit-find[hidden] { display: none; }
+    .pr-unit-scroll { max-height: 430px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; padding: 6px; }
+    .pr-unit-h { position: sticky; top: -6px; z-index: 1; background: var(--card, #fff); font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #6b6762); padding: 6px 4px; }
+    .pr-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12.5px; }
+    .pr-chip { border: 1px solid var(--reve-orange); background: #fdf5f1; color: var(--reve-orange-dark, #b4501a); border-radius: 999px; padding: 2px 9px; font: inherit; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .prl-unit-x { border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 12px; }
+    .prl-add { display: flex; gap: 4px; margin-top: 4px; }
+    .prl-add input { min-width: 70px !important; }
+    .prl-add .btn { width: auto; padding: 4px 8px; font-size: 12px; }
+    .prl-gap { margin-top: 4px; }
+    .prl-msg { font-size: 11.5px; color: #b3261e; }
+    tr.prl-editing td { background: rgba(232,119,46,.05); }
+    body.dark-mode .pr-unit-h { background: var(--dm-card, #222); }
+    body.dark-mode .pr-chip { background: rgba(222,84,38,0.16); }
     .pr-u-main { flex: 1; min-width: 0; font-size: 13px; }
     .pr-u-fp { color: var(--ink-soft); font-weight: 600; }
     .pr-u-sub { display: block; font-size: 11.5px; color: var(--ink-soft); }
@@ -308,16 +323,18 @@
     @media (max-width: 860px) { .pr-grid { grid-template-columns: 1fr; } }
     .pr-head { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--reve-orange, #e8772e); margin: 0 0 10px; }
     .pr-saved { margin-top: 18px; }
+    #prListBox { overflow-x: auto; }
     #prListCount { color: var(--muted, #6b6762); font-weight: 600; }
     .pr-list { width: 100%; border-collapse: collapse; font-size: 13px; }
     .pr-list th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #6b6762); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
     .pr-list td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    .pr-list td[data-l="Name"] { min-width: 120px; }
+    .pr-list td[data-l="Name"] { min-width: 110px; }
     .pr-list td[data-l="Email"] { white-space: nowrap; }
-    .pr-list td[data-l="Units sent"] { min-width: 90px; }
+    .pr-list td[data-l="Units sent"] { min-width: 80px; }
+    .pr-list td[data-l="Units sent"] .prl-unit { white-space: nowrap; }
     .pr-list td[data-l="Date sent"] { white-space: nowrap; }
     .pr-list .prl-sub { display: block; font-size: 11.5px; color: var(--muted, #6b6762); margin-top: 2px; }
-    .pr-list textarea, .pr-list input { width: 100%; min-width: 140px; box-sizing: border-box; font: inherit; font-size: 12.5px; }
+    .pr-list textarea, .pr-list input { width: 100%; min-width: 110px; box-sizing: border-box; font: inherit; font-size: 12.5px; }
     .pr-list textarea { resize: vertical; }
     .prl-unit { display: inline-block; background: rgba(232,119,46,.12); color: var(--reve-orange-dark, #b4501a); border-radius: 6px; padding: 1px 6px; margin: 0 4px 4px 0; font-weight: 700; font-size: 12px; }
     .prl-acts { width: 1%; }
