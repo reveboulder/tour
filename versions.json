@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.212",
+  "date": "2026-12-10",
+  "title": "Residents: personal Resident Guide link",
+  "notes": [
+   "Residents: a link button on each row (and on each phone card) opens the Resident Guide site personalized for that resident and copies the link to send.",
+   "The resident site says Hello with their first name and highlights their apartment on the Door Access map.",
+   "Their details ride only in the link, scrambled; nothing is stored on either site."
+  ]
+ },
+ {
   "v": "1.211",
   "date": "2026-12-10",
   "title": "Tour: one file per unit; default rates at the top",

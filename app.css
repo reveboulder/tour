@@ -1789,6 +1789,12 @@
     }
     .mmr-autofill { background: var(--line-soft); color: var(--ink-soft); font-weight: 600; font-size: 12px; white-space: nowrap; }
     .mmr-remove-cell { width: 34px; text-align: center; }
+    .res-acts { display: inline-flex; align-items: center; gap: 2px; }
+    .res-link-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; color: var(--reve-orange, #e8772e); cursor: pointer; padding: 4px; border-radius: 6px; }
+    .res-link-btn:hover { background: rgba(232,119,46,.12); }
+    .res-link-btn.copied { color: #1d8a4a; }
+    .res-link-btn.btn.small { padding: 6px 10px; border: 1px solid currentColor; }
+    #residentsBody .mmr-remove-cell { width: 58px; }
 
     /* -- Backend save notes ("Saving…" / "Changes saved") -- */
     .save-note { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); min-height: 15px; margin-top: 3px; display: flex; align-items: center; gap: 5px; }

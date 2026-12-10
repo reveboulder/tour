@@ -12180,7 +12180,7 @@ function renderResidentRow(id, row, derived) {
             } else cells += `<td><input type="text" class="mmr-lease-field" data-field="${f.key}" value="${escapeAttr(displayVal)}"></td>`;
         }
     });
-    cells += `<td class="mmr-remove-cell"><button type="button" class="wl-remove" title="Remove">&times;</button></td>`;
+    cells += `<td class="mmr-remove-cell"><span class="res-acts">${resLinkBtnHtml()}<button type="button" class="wl-remove" title="Remove">&times;</button></span></td>`;
     return `<tr class="${rowClass}" data-row="${id}">${cells}</tr>`;
 }
 
@@ -12278,6 +12278,7 @@ function wireResidentRow(id) {
     });
     tr.querySelectorAll('.res-sug-ok').forEach(b => b.addEventListener('click', () => residentSuggestAccept(id, b.getAttribute('data-sug'))));
     residentSuggestRefresh(id);
+    tr.querySelector('.res-link-btn').addEventListener('click', e => residentOpenLink(id, e.currentTarget));
     tr.querySelector('.wl-remove').addEventListener('click', () => {
         if (!confirm('Remove this resident?')) return;
         RESIDENT_ROWS[id].deleted = true;
@@ -12393,6 +12394,50 @@ function renderResidentsBody() {
     list.forEach(({ id }) => wireResidentRow(id));
     resCardsRender(list);
 }
+/* ---- Resident link: a personal link to the Resident Guide site
+   (reveboulder.github.io/resident) that greets the resident by first name
+   and highlights their apartment on the Door Access map. Everything rides
+   in the link after the # (first name, unit, floor and the unit's outline
+   on the site map), lightly scrambled so it isn't plain text; browsers
+   don't send that part to the server and nothing is stored in either repo.
+   A random part makes every link different. The resident site reads it
+   with the same key (RES_LINK_KEY there). ---- */
+const RESIDENT_SITE_URL = 'https://reveboulder.github.io/resident/';
+const RES_LINK_KEY = 'reve-resident-v1';
+function resLinkBtnHtml(card) {
+    const ic = '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8.5 11.5a3.2 3.2 0 0 0 4.5 0l2.8-2.8a3.2 3.2 0 0 0-4.5-4.5l-1 1"/><path d="M11.5 8.5a3.2 3.2 0 0 0-4.5 0l-2.8 2.8a3.2 3.2 0 0 0 4.5 4.5l1-1"/></svg>';
+    return `<button type="button" class="res-link-btn${card ? ' btn small' : ''}" title="Open this resident's personal Resident Guide (Hello + their apartment on the map). The link is copied so you can send it.">${ic}${card ? '<span>Resident link</span>' : ''}</button>`;
+}
+function residentLinkCode(row) {
+    const first = String(row.first || '').trim().replace(/\s+/g, ' ');
+    const unit = String(row.unit || '').trim();
+    const o = { v: 1, n: first.slice(0, 40), u: unit };
+    const lv = unit && typeof sitemapLevelOf === 'function' ? sitemapLevelOf(unit) : null;
+    if (lv) {
+        o.f = +lv;
+        const poly = SITEMAP_FLOORS[lv].units[unit];
+        if (poly) o.p = poly.map(([x, y]) => [Math.round(x), Math.round(y)]);
+    }
+    o.r = Math.random().toString(36).slice(2, 8);
+    const bytes = new TextEncoder().encode(JSON.stringify(o)), key = new TextEncoder().encode(RES_LINK_KEY);
+    let bin = '';
+    bytes.forEach((b, i) => { bin += String.fromCharCode(b ^ key[i % key.length]); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function residentLinkUrl(row) { return RESIDENT_SITE_URL + '#k=' + residentLinkCode(row); }
+function residentOpenLink(id, btn) {
+    const row = RESIDENT_ROWS[id];
+    if (!row) return;
+    if (!String(row.first || '').trim() && !String(row.unit || '').trim()) { alert('Add the resident\'s first name or unit first.'); return; }
+    const url = residentLinkUrl(row);
+    window.open(url, '_blank', 'noopener');
+    Promise.resolve(leaseCopyText(url)).then(() => {
+        if (!btn) return;
+        btn.classList.add('copied'); const t = btn.title; btn.title = 'Link copied';
+        setTimeout(() => { btn.classList.remove('copied'); btn.title = t; }, 1600);
+    }, () => {});
+}
+
 /* ---- Residents on phones: one card per resident (the table is hidden).
    Tap a card to open its fields; edits save the same way as the table. ---- */
 const resIsPhone = () => window.matchMedia('(max-width: 700px)').matches;
@@ -12437,7 +12482,7 @@ function resCardForm(id, row, d) {
     return `<div class="rc-form">
         <div class="rc-grid">${rest.map(field).join('')}</div>
         <div class="rc-checks">${checks.map(field).join('')}</div>
-        <div class="rc-foot"><button type="button" class="btn small" data-rc-close>Done</button><button type="button" class="btn small rc-remove" data-rc-remove>Remove</button></div>
+        <div class="rc-foot"><button type="button" class="btn small" data-rc-close>Done</button>${resLinkBtnHtml(true)}<button type="button" class="btn small rc-remove" data-rc-remove>Remove</button></div>
     </div>`;
 }
 function resCardsRender(list) {
@@ -12453,6 +12498,7 @@ function resCardsRender(list) {
         if (!card) return;
         const id = card.getAttribute('data-res-card');
         if (e.target.closest('.rc-head')) { resCardOpen = resCardOpen === id ? '' : id; renderResidentsBody(); if (resCardOpen) setTimeout(() => { const c = box.querySelector(`[data-res-card="${id}"]`); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 30); return; }
+        if (e.target.closest('.res-link-btn')) { residentOpenLink(id, e.target.closest('.res-link-btn')); return; }
         if (e.target.closest('[data-rc-close]')) { resCardOpen = ''; document.activeElement && document.activeElement.blur && document.activeElement.blur(); renderResidentsBody(); return; }
         if (e.target.closest('[data-rc-remove]')) {
             if (!confirm('Remove this resident?')) return;
@@ -18843,7 +18889,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.211';
+const APP_VERSION = '1.212';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }

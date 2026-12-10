@@ -328,6 +328,29 @@ async function check(name, fn) {
             assert.equal((buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1, 'one page');
         });
 
+        // ---- Residents: personal Resident Guide link ----
+        await check('Residents: Resident link opens the resident site with a code for the name and unit', async () => {
+            const got = await p.evaluate(async () => {
+                RESIDENT_ROWS.e2elink = { unit: '1435', first: 'Mary Ann', last: 'Lee', moveInDate: '2026-12-21', leaseTerm: 12 };
+                switchTab('residents'); renderResidentsBody();
+                let opened = '';
+                const o = window.open; window.open = u => { opened = u; return null; };
+                document.querySelector('#residentsBody tr[data-row="e2elink"] .res-link-btn').click();
+                window.open = o;
+                const code = opened.split('#k=')[1], key = new TextEncoder().encode(RES_LINK_KEY);
+                const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
+                const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c, i) => c.charCodeAt(0) ^ key[i % key.length])));
+                const again = residentLinkUrl(RESIDENT_ROWS.e2elink);
+                delete RESIDENT_ROWS.e2elink; renderResidentsBody();
+                return { opened, data, plain: /Mary|1435/.test(opened), differs: again !== opened };
+            });
+            assert.ok(got.opened.startsWith('https://reveboulder.github.io/resident/#k='), got.opened);
+            assert.equal(got.data.n, 'Mary Ann'); assert.equal(got.data.u, '1435'); assert.equal(got.data.f, 4);
+            assert.ok(Array.isArray(got.data.p) && got.data.p.length >= 4, 'carries the unit outline');
+            assert.ok(!got.plain, 'name and unit are not plain text in the link');
+            assert.ok(got.differs, 'every link is different');
+        });
+
         // ---- Phones ----
         const phone = await open({ ...devices['iPhone 13'] }, { authenticator: true });
         await check('Phone: top row fits, Residents shows cards', async () => {
@@ -337,6 +360,8 @@ async function check(name, fn) {
             await phone.waitForTimeout(300);
             assert.ok(await phone.locator('.res-card').count() >= 1);
             assert.ok(!(await phone.isVisible('#residentsTable')));
+            await phone.click('.res-card[data-res-card="e2e1"] .rc-head'); await phone.waitForTimeout(200);
+            assert.ok(await phone.isVisible('.res-card[data-res-card="e2e1"] .res-link-btn'), 'Resident link on the open card');
         });
         await check('Phone: Face ID option offered after a password sign-in', async () => {
             await phone.evaluate(() => { localStorage.removeItem('reve-agent-session'); });
