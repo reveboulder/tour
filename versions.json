@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.213",
+  "date": "2026-12-10",
+  "title": "Residents: Resident link to copy and send",
+  "notes": [
+   "The link button now shows the resident's link with Copy link and Open buttons.",
+   "Each resident keeps the same link (it changes only if their name or unit does).",
+   "On the Resident Guide, each browser tab keeps its own resident, also after a refresh."
+  ]
+ },
+ {
   "v": "1.212",
   "date": "2026-12-10",
   "title": "Residents: personal Resident Guide link",
