@@ -12423,10 +12423,32 @@ function residentLinkCode(row, id) {
     let h = 2166136261;
     for (const c of String(id || o.n + o.u)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     o.r = (h >>> 0).toString(36);
+    // My Apartment page + the Hello banner: the unit's details from Unit Info.
+    const rec = unit && typeof byUnit !== 'undefined' ? byUnit[unit] : null;
+    if (rec) {
+        if (rec.address) o.a = rec.address;
+        if (rec.mailbox) o.mb = String(rec.mailbox);
+        if (rec.sqft) o.sq = String(rec.sqft);
+        if (rec.floorplan) o.fp = rec.floorplan;
+        if (rec.bedBath) o.bb = rec.bedBath;
+        if (rec.view) o.vw = rec.view;
+        if (rec.bldg) o.bl = rec.bldg;
+        if (UNIT_IMAGE_MAP[unit]) o.im = UNIT_IMAGE_MAP[unit];
+    }
+    if (row.moveInDate) o.mi = row.moveInDate;
+    // Move-in requirements still open (the same three as the Check In
+    // email), as of today; the resident site hides them after move-in.
+    if (!row.movedIn) {
+        const rq = residentLinkRequirements(row);
+        if (rq.length) { o.rq = rq; o.at = resIsoDay(new Date()); }
+    }
     const bytes = new TextEncoder().encode(JSON.stringify(o)), key = new TextEncoder().encode(RES_LINK_KEY);
     let bin = '';
     bytes.forEach((b, i) => { bin += String.fromCharCode(b ^ key[i % key.length]); });
     return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function residentLinkRequirements(row) {
+    return [row.lease !== '\u2191' && 'lease', !row.insurance && 'ins', !row.miPayment && 'pay'].filter(Boolean);
 }
 function residentLinkUrl(row, id) { return RESIDENT_SITE_URL + '#k=' + residentLinkCode(row, id); }
 // The link button: a small box with the resident's link to copy and send,
@@ -12880,6 +12902,11 @@ function resCheckInRequirementsText(r) {
         + open.map((x, i) => `    ${i + 1})   ${x}`).join('\n')
         + '\n\nOnce complete, I can have your digital access set to start immediately after.';
 }
+// The resident's personal Resident Guide link, shown as a link named
+// "Resident Information Website" in the email.
+function resCheckInLinkLine(r, id) {
+    return 'Everything for living at R\u00caVE (your apartment details, door access, packages, internet, payments and more) is on your ' + etLink('Resident Information Website', residentLinkUrl(r, id)) + '.';
+}
 // The DOOR App Access document (any Documents section).
 function resDoorAppDoc() {
     const all = DOC_SECTIONS.flatMap(sec => docsForSection(sec.id, false).map(d => ({ sec: sec.id, d })));
@@ -12915,7 +12942,7 @@ async function resCheckInDraft(id, btn) {
     t.attachments = atts.concat((t.attachments || []).filter(a => !atts.some(x => x.ref === a.ref)));
     const firsts = everyone.map(n => n.split(/\s+/)[0]);
     if (btn) btn.disabled = true;
-    try { await etOpenDraft(emails, t, { name: firsts.length ? wlJoinNames(firsts) : '', unit, date: resLongDate(r.moveInDate), officeHours: resCheckInHoursText(r.moveInDate), requirements: resCheckInRequirementsText(r) }, extra); }
+    try { await etOpenDraft(emails, t, { name: firsts.length ? wlJoinNames(firsts) : '', unit, date: resLongDate(r.moveInDate), officeHours: resCheckInHoursText(r.moveInDate), requirements: resCheckInRequirementsText(r), residentLink: etLink('Resident Information Website', residentLinkUrl(r, id)), residentLinkLine: resCheckInLinkLine(r, id) }, extra); }
     finally { if (btn) btn.disabled = false; }
 }
 document.getElementById('resCheckInList').addEventListener('click', e => {
@@ -14984,6 +15011,8 @@ const ET_BUILTIN = [{
         '',
         '{requirements}',
         '',
+        '{residentLinkLine}',
+        '',
         'Please see the instructions below on how to set up DOOR on your phone:',
         '',
         '    1)   Download the DOOR app.',
@@ -15134,6 +15163,16 @@ etMigrateWelcomeSubject();
         try { localStorage.setItem(ET_KEY, JSON.stringify(ET_STORE)); } catch (e) {}
     }
 })();
+// One-time: a saved (edited) Check In template gets the Resident
+// Information Website line after the move-in requirements.
+(() => {
+    const c = ET_STORE.checkin;
+    if (c && !c.deleted && typeof c.body === 'string' && !c.body.includes('{residentLink')) {
+        c.body = c.body.includes('{requirements}') ? c.body.replace('{requirements}', '{requirements}\n\n{residentLinkLine}') : c.body.replace(/\s*$/, '\n\n{residentLinkLine}\n');
+        c.ts = Date.now();
+        try { localStorage.setItem(ET_KEY, JSON.stringify(ET_STORE)); } catch (e) {}
+    }
+})();
 // One-time update of the Bilt line in a saved (edited) copy of the built-in template.
 (() => {
     const w = ET_STORE.welcome, oldLine = 'Pay online: Create your Bilt payment account: https://www.biltrewards.com/paywithbilt/account/enter-email';
@@ -15159,7 +15198,7 @@ function etTemplates() {
 function etFor(slot) { return etTemplates().find(t => t.slot === slot) || null; }
 function etFill(text, vars) {
     vars = Object.assign(agentEmailVars(), vars || {});
-    return String(text || '').replace(/\{(name|unit|date|officeHours|requirements|apartments|videoTours|notesLine|agentName|agentFirst|agentTitle)\}/g, (m, k) => vars[k] || '').replace(/^(Hi|Hello|Dear) +([,!])/m, '$1$2')
+    return String(text || '').replace(/\{(name|unit|date|officeHours|requirements|residentLinkLine|residentLink|apartments|videoTours|notesLine|agentName|agentFirst|agentTitle)\}/g, (m, k) => vars[k] || '').replace(/^(Hi|Hello|Dear) +([,!])/m, '$1$2')
         .replace(/\n[ \t]*\n([ \t]*\n)+/g, '\n\n');   // an empty {var} on its own line leaves no gap
 }
 function etSaveLocal() { try { localStorage.setItem(ET_KEY, JSON.stringify(ET_STORE)); } catch (e) {} }
@@ -15307,14 +15346,22 @@ function etSigClean(html) {
     while (box.lastChild && ((box.lastChild.nodeType === 3 && !box.lastChild.textContent.trim()) || box.lastChild.nodeName === 'BR')) box.lastChild.remove();
     return { html: (box.textContent.trim() || box.querySelector('img')) ? box.innerHTML : '', dropped };
 }
+// A link with its own name in a template: [[Name|https://…]]. In the HTML
+// email it's a link called Name; in plain text, "Name: https://…".
+const ET_LINK_RE = /\[\[([^|\]\n]+)\|(https?:\/\/[^\]\s]+)\]\]/g;
+const etLink = (label, url) => `[[${label}|${url}]]`;
+const etPlainLinks = s => String(s).replace(ET_LINK_RE, '$1: $2');
 function etTextToHtml(text) {
     const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const named = [];
+    text = String(text).replace(ET_LINK_RE, (m, label, url) => { named.push(`<a href="${esc(url).replace(/"/g, '&quot;')}">${esc(label)}</a>`); return `\u0000${named.length - 1}\u0000`; });
     return String(text).split(/\r?\n/).map(line => {
         let h = esc(line).replace(/^ +/, m => '&nbsp;'.repeat(m.length));
         h = h.replace(/\b(https?:\/\/[^\s<]*[^\s<.,;:!?)\]'"])/g, '<a href="$1">$1</a>')
              .replace(/(^|[\s(])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, '$1<a href="mailto:$2">$2</a>');
         ET_HIGHLIGHTS.forEach(k => { h = h.split(esc(k)).join(`<b><span style="background:yellow;mso-highlight:yellow;">${esc(k)}</span></b>`); });
         ET_ITALIC_UNDERLINE.forEach(k => { h = h.split(esc(k)).join(`<i><u>${esc(k)}</u></i>`); });
+        h = h.replace(/\u0000(\d+)\u0000/g, (m, i) => named[+i]);
         return `<div>${h || '<br>'}</div>`;
     }).join('\r\n');
 }
@@ -15327,10 +15374,11 @@ async function etOpenDraft(to, t, vars, extraFiles) {
     const atts = t.attachments || [];
     extraFiles = extraFiles || [];
     if (!atts.length && !extraFiles.length) {
-        try { if (navigator.clipboard) navigator.clipboard.writeText(body).catch(() => {}); } catch (e) {}
+        const plainBody = etPlainLinks(body);
+        try { if (navigator.clipboard) navigator.clipboard.writeText(plainBody).catch(() => {}); } catch (e) {}
         const a = document.createElement('a');
         // Keep '@' literal: some Outlook versions show an encoded %40 as-is.
-        a.href = `mailto:${(to || []).map(e => encodeURIComponent(e).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        a.href = `mailto:${(to || []).map(e => encodeURIComponent(e).replace(/%40/g, '@')).join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(plainBody)}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -15362,7 +15410,7 @@ async function etOpenDraft(to, t, vars, extraFiles) {
     const font = 'font-family:Aptos,Calibri,Arial,Helvetica,sans-serif;font-size:11pt;color:#000000;';
     const html = `<html><head><meta charset="UTF-8"></head><body><div style="${font}">${etTextToHtml(body.replace(/\s+$/, ''))}</div>`
         + (sigHtml ? `<div><br></div><div id="Signature">${sigHtml}</div>` : '') + '</body></html>';
-    const text = body.replace(/\s+$/, '') + (sigText ? '\r\n\r\n' + sigText.replace(/\r?\n/g, '\r\n') : '') + '\r\n';
+    const text = etPlainLinks(body).replace(/\s+$/, '') + (sigText ? '\r\n\r\n' + sigText.replace(/\r?\n/g, '\r\n') : '') + '\r\n';
     let alt = `Content-Type: multipart/alternative; boundary="${altB}"\r\n\r\n`
         + `--${altB}\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n` + b64Text(text)
         + `--${altB}\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n` + b64Text(html)
@@ -18913,7 +18961,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.213';
+const APP_VERSION = '1.214';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -20076,6 +20124,12 @@ const SUGG_BUILT = [
     'smxap3jghj9mm'    // v1.191 Expiring Status filter
 ];
 const SUGG_SEEDS = [
+    { id: 'sfuture-res-prefill', created: '2026-12-10T22:00:00.000Z',
+      text: 'Resident link: pre-filled signup links for Bundle, Quantum Fiber, PetScreening and BCycle (if those sites accept details in the link), so the resident\'s name or email is already filled in.' },
+    { id: 'sfuture-res-parking', created: '2026-12-10T22:00:00.000Z',
+      text: 'Resident link: show the resident\'s parking on the P1/P2 garage map ("Your parking") with the door readers they\'ll use.' },
+    { id: 'sfuture-res-doors', created: '2026-12-10T22:00:00.000Z',
+      text: 'Resident link: on the Door Access map, highlight the door readers nearest the resident\'s apartment and elevator ("Doors you\'ll use").' },
     { id: 'sfuture-backend-token', created: '2026-12-05T22:00:00.000Z',
       text: 'Security: protect the shared backend with a secret token that the Apps Script checks on every request, so the data can\'t be read or changed by anyone who only has the Web App URL.' },
     { id: 'sfuture-verify-1196', created: '2026-12-05T22:00:00.000Z',

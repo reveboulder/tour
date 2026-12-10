@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.214",
+  "date": "2026-12-10",
+  "title": "Resident link: apartment details, move-in requirements, email link",
+  "notes": [
+   "The Resident link now includes the apartment's address, mailbox, floor plan and details for the new My Apartment page on the Resident Guide.",
+   "Move-in requirements still open (signed lease, renter's insurance, move-in payment) show on the resident's Home page until move-in, as of the day the link is made.",
+   "Check In email: adds the resident's personal \"Resident Information Website\" link.",
+   "Saved for later: pre-filled signup links, parking on the garage map, and doors nearest the apartment."
+  ]
+ },
+ {
   "v": "1.213",
   "date": "2026-12-10",
   "title": "Residents: Resident link to copy and send",
