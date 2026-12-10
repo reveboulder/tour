@@ -4315,3 +4315,10 @@ body.dark-mode .mmr-table input[type="date"], body.dark-mode .pcard-table input 
 .cmap-preview-acts { margin-left: auto; display: flex; gap: 6px; }
 .cmap-preview img { display: block; width: 100%; height: auto; }
 @media (max-width: 600px) { .cmap-dialog { padding: 12px; } .cmap-head .muted-line { display: none; } }
+
+/* Concession: rules read from the terms sentence */
+.conc-detect { margin-top: 8px; font-size: 12.5px; color: var(--ink-soft); }
+.conc-detect:empty { display: none; }
+.conc-detect-h { margin-bottom: 4px; }
+.conc-detect-list { margin: 0 0 8px; padding-left: 20px; }
+.conc-detect-list li { margin: 2px 0; color: var(--ink); }
