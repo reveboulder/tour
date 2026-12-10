@@ -361,7 +361,7 @@ async function check(name, fn) {
             });
             assert.match(mail.html, /<a href="https:\/\/reveboulder\.github\.io\/resident\/#k=[A-Za-z0-9_-]+">Resident Information Website<\/a>/, 'email has the named link');
             assert.match(mail.plain, /Resident Information Website: https:\/\/reveboulder\.github\.io\/resident\/#k=/, 'plain-text copy shows the address');
-            assert.equal(mail.done, undefined, 'no requirements once lease, insurance and payment are done');
+            assert.deepEqual(mail.done, [], 'all requirements done (the site shows them as complete)');
             assert.ok(got.same, 'the same resident always gets the same link');
             assert.notEqual(got.other, url, 'another resident gets another link');
             await p.click('#resLinkPop [data-rlp="close"]');
