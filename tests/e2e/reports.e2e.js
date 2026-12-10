@@ -1,6 +1,6 @@
 // End-to-end checks for the downloads and shared saving (Playwright + Chromium):
 // MMR (fresh and from an uploaded template), Commissions, PCard, the Deposit
-// Accounting email, and Residents saving between two devices.
+// Accounting email, and Residents and Prospects saving between two devices.
 // Run from the repo root:  node tests/e2e/reports.e2e.js
 // Same setup as app.e2e.js: set PLAYWRIGHT_PATH / CHROMIUM_PATH if Playwright
 // isn't installed locally, and LIB_DIR to a node_modules folder with xlsx /
@@ -255,6 +255,20 @@ const cellV = (ws, ref) => ws && ws[ref] ? ws[ref].v : undefined;
             const after = store.residents, prev = JSON.parse(before);
             assert.ok(after.res_e2e_new, 'new resident saved'); assert.ok(!after.res_e2e_dup, 'duplicate (same unit and name) skipped');
             Object.keys(prev).forEach(id => assert.equal(JSON.stringify(after[id]), JSON.stringify(prev[id]), 'unchanged: ' + id));
+        });
+        await check('Prospects: a saved prospect, its Last contacted note and a Cancel reach the other device', async () => {
+            await A.evaluate(() => { prListSave({ name: 'Pat Example', email: 'pat@example.com', want: '2-Bed' }, ['1204'], true); });
+            await A.evaluate(() => prListPush()); await A.waitForTimeout(300);
+            await B.evaluate(() => pullProspectsFromBackend()); await B.waitForTimeout(300);
+            const idB = await B.evaluate(() => Object.keys(PROSPECT_ROWS).find(k => PROSPECT_ROWS[k].email === 'pat@example.com'));
+            assert.ok(idB, 'shows on the other device');
+            await B.evaluate(id => { PROSPECT_ROWS[id].lastContacted = '12/12 called'; prListTouch(id); return prListPush(); }, idB); await B.waitForTimeout(300);
+            await A.evaluate(() => pullProspectsFromBackend()); await A.waitForTimeout(300);
+            assert.equal(await A.evaluate(id => PROSPECT_ROWS[id].lastContacted, idB), '12/12 called');
+            await A.evaluate(id => { prListRemove(id); return prListPush(); }, idB); await A.waitForTimeout(300);
+            await B.evaluate(() => pullProspectsFromBackend()); await B.waitForTimeout(300);
+            assert.equal(await B.evaluate(id => !!PROSPECT_ROWS[id].deleted, idB), true, 'cancel reaches the other device');
+            assert.equal(await B.locator('#prListBox tr:has-text("Pat Example")').count(), 0);
         });
     } finally {
         await browser.close();

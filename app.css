@@ -306,6 +306,33 @@
     .pr-u-side b.pr-over { color: #b3261e; }
     .pr-draft-info { font-size: 12.5px; line-height: 1.6; }
     @media (max-width: 860px) { .pr-grid { grid-template-columns: 1fr; } }
+    .pr-head { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--reve-orange, #e8772e); margin: 0 0 10px; }
+    .pr-saved { margin-top: 18px; }
+    #prListCount { color: var(--muted, #6b6762); font-weight: 600; }
+    .pr-list { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .pr-list th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #6b6762); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    .pr-list td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .pr-list td[data-l="Name"] { min-width: 120px; }
+    .pr-list td[data-l="Email"] { white-space: nowrap; }
+    .pr-list td[data-l="Units sent"] { min-width: 90px; }
+    .pr-list td[data-l="Date sent"] { white-space: nowrap; }
+    .pr-list .prl-sub { display: block; font-size: 11.5px; color: var(--muted, #6b6762); margin-top: 2px; }
+    .pr-list textarea, .pr-list input { width: 100%; min-width: 140px; box-sizing: border-box; font: inherit; font-size: 12.5px; }
+    .pr-list textarea { resize: vertical; }
+    .prl-unit { display: inline-block; background: rgba(232,119,46,.12); color: var(--reve-orange-dark, #b4501a); border-radius: 6px; padding: 1px 6px; margin: 0 4px 4px 0; font-weight: 700; font-size: 12px; }
+    .prl-acts { width: 1%; }
+    .prl-acts .btn { display: block; width: 100%; margin: 0 0 4px; padding: 5px 9px; font-size: 12px; white-space: nowrap; text-align: left; }
+    .prl-acts .prl-cancel { color: #b3261e; }
+    @media (max-width: 860px) {
+        .pr-list thead { display: none; }
+        .pr-list, .pr-list tbody, .pr-list tr, .pr-list td { display: block; width: 100%; box-sizing: border-box; }
+        .pr-list tr { border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; margin-bottom: 10px; }
+        .pr-list td { border: 0; padding: 5px 0; }
+        .pr-list td[data-l]::before { content: attr(data-l); display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted, #6b6762); margin-bottom: 2px; }
+        .prl-acts { width: 100%; display: flex !important; flex-wrap: wrap; gap: 6px; }
+        .prl-acts .btn { width: auto; display: inline-block; margin: 0; }
+        .pr-list td[data-l="Email"] { white-space: normal; overflow-wrap: anywhere; }
+    }
     @media (max-width: 520px) { .pr-two { grid-template-columns: 1fr; } }
     body.dark-mode .pr-field { background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12); }
     body.dark-mode .pr-unit { background: var(--dm-card-alt, #2b2b2b); }
