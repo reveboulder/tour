@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.210",
+  "date": "2026-12-10",
+  "title": "Concession wording understood",
+  "notes": [
+   "Concession: Qualifying Units read plain language — \"vacant one-bed units\", \"1 bedrooms available now\", \"1 & 2 BR\", \"4th floor 1-beds\", \"LW & PH\", \"everything else\" and more — with every word in an entry applying together.",
+   "The Concession Terms sentence is read into rules (shown under the box, with Fill rules from terms), and is used as the rules while the rule boxes are empty."
+  ]
+ },
+ {
   "v": "1.209",
   "date": "2026-12-09",
   "title": "Move-in Docs updated",

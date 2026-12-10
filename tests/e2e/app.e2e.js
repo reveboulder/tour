@@ -202,6 +202,31 @@ async function check(name, fn) {
             assert.deepEqual(ownerOnly, { resetBtns: 0, note: true });
         });
 
+        // ---- Concession wording ----
+        await check('Concession: plain wording qualifies the right units (e.g. vacant one-bed units)', async () => {
+            const r = await p.evaluate(() => {
+                const units = UNITS.filter(u => byUnit[u.unit]);
+                const ones = units.filter(u => unitTypeCategoryPH(u) === '1-Bed'), twos = units.filter(u => unitTypeCategoryPH(u) === '2-Bed');
+                const keep = {}; [ones[0], ones[1], twos[0]].forEach(u => { keep[u.unit] = PRICING_SUMMARY[u.unit]; PRICING_SUMMARY[u.unit] = Object.assign({}, PRICING_SUMMARY[u.unit], { available: 'Immediate' }); });
+                const hits = q => units.filter(u => unitMatchesConcessionQualifier(u, q)).map(u => u.unit).sort().join(',');
+                const saved = CONCESSION_SETTINGS;
+                CONCESSION_SETTINGS = { terms: '6-weeks free on vacant one-bed units or 4-weeks free on all else', notes: '', rules: [{ weeks: '', qualifier: '' }, { weeks: '', qualifier: '' }, { weeks: '', qualifier: '' }] };
+                const out = {
+                    vacantOne: hits('vacant one-bed units'), vacant1: hits('Vacant 1 Bedrooms'), want: [ones[0].unit, ones[1].unit].sort().join(','),
+                    oneBed: hits('one bed').split(',').length === ones.length, catchAll: hits('everything else').split(',').length === units.length,
+                    fromTerms: concessionRulesFromTerms(CONCESSION_SETTINGS.terms).map(x => x.weeks + ':' + x.qualifier),
+                    vacantOneWeeks: (findMatchingConcessionRule(ones[0]) || {}).weeks, twoWeeks: (findMatchingConcessionRule(twos[0]) || {}).weeks
+                };
+                CONCESSION_SETTINGS = saved;
+                Object.keys(keep).forEach(k => { if (keep[k]) PRICING_SUMMARY[k] = keep[k]; else delete PRICING_SUMMARY[k]; });
+                return out;
+            });
+            assert.equal(r.vacantOne, r.want); assert.equal(r.vacant1, r.want);
+            assert.ok(r.oneBed && r.catchAll);
+            assert.deepEqual(r.fromTerms, ['6:vacant 1-bed units', '4:all else']);
+            assert.equal(r.vacantOneWeeks, '6', 'an available 1-bed gets 6 weeks'); assert.equal(r.twoWeeks, '4', 'a vacant 2-bed falls to all else');
+        });
+
         // ---- How-To links ----
         await check('How-To: page names in a guide link to their pages, sub-tabs and sections', async () => {
             const openGuide = async id => { await p.evaluate(id => { switchTab('howto'); showHowToDetail(id); }, id); await p.waitForTimeout(300); };

@@ -5836,52 +5836,130 @@ let CONCESSION_SETTINGS = {
     rules: [{ weeks: '', qualifier: '' }, { weeks: '', qualifier: '' }, { weeks: '', qualifier: '' }]
 };
 
-// Qualifier text supports: "ALL" / "all else" / "*" as a catch-all;
-// floorplan-type keywords (Studio, 1-Bed, 2-Bed, 3-Bed, TH, LW, PH);
-// a specific floorplan code (e.g. "A9"); or a specific unit number —
-// comma- or slash-separated for more than one, e.g. "LW, PH" or "4334, 4336".
-function unitMatchesConcessionQualifier(u, qualifierText) {
-    const raw = (qualifierText || '').trim();
-    if (!raw) return false;
-    if (/^(all|all else|all others?|all other units|everyone else|everything else|else|\*)$/i.test(raw)) return true;
-    // "All Immediate" / "All Vacant(s)" — matches a unit that's
-    // available RIGHT NOW (not a future-dated availability). Checked
-    // before the generic catch-all/token matching below so it isn't
-    // swallowed by "all" as a substring — this specific phrase needs
-    // its own real meaning, not just a synonym for "every unit".
-    if (/^all\s*(immediate|immediately|vacant|vacants)$/i.test(raw)) {
-        const p = PRICING_SUMMARY[u.unit];
-        return !!(p && /immediate/i.test(p.available || ''));
-    }
-    const cat = unitTypeCategoryPH(u);
-    // Commas, slashes, semicolons, "&" or "and" separate entries; a run of
-    // unit numbers separated only by spaces ("1204 1338") also splits.
-    const tokens = raw.split(/[,/;&]|\band\b/i).flatMap(t => /^\s*\d{3,5}(\s+\d{3,5})+\s*$/.test(t) ? t.trim().split(/\s+/) : [t])
-        .map(t => t.trim().toLowerCase().replace(/^#|^apt\.?|^unit/, '').replace(/\s+/g, '')).filter(Boolean);
-    return tokens.some(t => {
-        if (t === 'immediate' || t === 'immediately' || t === 'vacant' || t === 'vacants') {
-            const p = PRICING_SUMMARY[u.unit];
-            return !!(p && /immediate/i.test(p.available || ''));
+/* Concession wording, read the way people write it. A qualifier like
+   "vacant one-bed units", "1 & 2 bedrooms on the 4th floor", "LW, PH",
+   "all immediate", "A9", "1204, 1338" or "all else" is split into
+   alternatives (commas, "or", "and", "&", "/", ";"); within one alternative
+   every condition has to hold:
+     availability  vacant, immediate(ly), available now/today, move-in ready, ready now
+     type          studio, 1/one-bed, 1 bed, 1BR, 1 bdrm, 1 bedroom (2, 3 likewise),
+                   townhome, live/work (LW), penthouse (PH) — several types = any of them
+     place         4th floor / floor 4 / level 4, building 3 / bldg 3
+     amenity       mountain view, corner, balcony
+     floorplan     a code such as A9 or LW1;  unit numbers such as 1204 (just those units)
+   "all", "else", "everything", "remaining", "rest", "other(s)" or "*" with no
+   other condition is the catch-all. Filler words (units, apartments, homes,
+   the, on, for…) are ignored. Words for a type shared across "1 and 2 beds"
+   or a modifier shared across "vacant 1-beds and 2-beds" carry over. */
+const CONC_NUM_WORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+const CONC_CATCHALL = /^(?:\*|(?:all|any|every|everything|everyone|else|remaining|rest|other|others|of|the|units?|apartments?|apts?|homes?|residences?|floorplans?|plans?|types?)(?:\s+|$))+$/;
+function concNormalize(text) {
+    let s = ' ' + String(text || '').toLowerCase().replace(/[‐-―−]/g, '-').replace(/[‘’]/g, "'") + ' ';
+    s = s.replace(/\blive\s*[\/&+-]?\s*work\b/g, 'livework').replace(/\bpent\s*-?\s*house/g, 'penthouse')
+        .replace(/\btown\s*-?\s*(?:homes?|houses?)\b/g, 'townhome').replace(/\bstudios\b/g, 'studio');
+    s = s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, w => CONC_NUM_WORDS[w]);
+    s = s.replace(/\b(first|second|third|fourth)\b/g, w => ({ first: '1st', second: '2nd', third: '3rd', fourth: '4th' })[w]);
+    // "1 and 2 beds", "1 & 2-bedroom", "1/2 BR" -> "1 bed, 2 bed"
+    s = s.replace(/\b([0-3])\s*(?:,|and|&|or|\/|-|to)\s*([0-3])\s*-?\s*(?=(?:beds?|bedrooms?|br|bd|bdrms?)\b)/g, '$1 bed, $2 ');
+    return s.replace(/\s+/g, ' ');
+}
+let CONC_FLOORPLANS = null;
+function concFloorplans() { return CONC_FLOORPLANS || (CONC_FLOORPLANS = new Set(UNITS.map(u => String(u.floorplan || '').toLowerCase()).filter(Boolean))); }
+// One alternative's conditions; null when it holds nothing recognizable.
+function concConditions(alt) {
+    const a = ' ' + alt.trim() + ' ', c = { types: new Set(), units: [], floorplans: [] };
+    const bed = '(?:beds?|bedrooms?|br|bd|bdrms?|brs?)';
+    if (new RegExp(`\\bstudio\\b|\\b0\\s*-?\\s*${bed}\\b`).test(a)) c.types.add('Studio');
+    if (new RegExp(`\\b1\\s*-?\\s*${bed}\\b|\\b1\\s*x\\s*1\\b|\\bjr\\.?\\s*1\\b`).test(a)) c.types.add('1-Bed');
+    if (new RegExp(`\\b2\\s*-?\\s*${bed}\\b|\\b2\\s*x\\s*[12]\\b`).test(a)) c.types.add('2-Bed');
+    if (new RegExp(`\\b3\\s*-?\\s*${bed}\\b|\\b3\\s*x\\s*[123]\\b`).test(a)) c.types.add('3-Bed');
+    if (/\btownhomes?\b|\bth\b/.test(a)) c.types.add('Townhome');
+    if (/\blivework\b|\blw\b/.test(a)) c.types.add('Live/Work');
+    if (/\bpenthouses?\b|\bph\b/.test(a)) c.types.add('Penthouse');
+    if (/\b(?:vacant|vacancies|vacants|immediate|immediately|now|today|move\s*-?\s*in\s*-?\s*ready|ready)\b/.test(a)) c.now = true;
+    let m = a.match(/\b([1-6])(?:st|nd|rd|th)?\s*-?\s*(?:floor|fl|level)\b/) || a.match(/\b(?:floor|level)\s*#?\s*([1-6])\b/);
+    if (m) c.floor = m[1];
+    m = a.match(/\b(?:building|bldg)\.?\s*#?\s*(\d)\b/);
+    if (m) c.bldg = m[1];
+    if (/\bmountain\s*-?\s*views?\b|\bmtn\.?\s*views?\b/.test(a)) c.amenity = 'Mountain View';
+    else if (/\bcorners?\b/.test(a)) c.amenity = 'Corner Unit';
+    else if (/\bbalcon(?:y|ies)\b/.test(a)) c.amenity = 'Balcony';
+    (a.match(/#?\b\d{4}\b/g) || []).forEach(n => { n = n.replace('#', ''); if (byUnit[n]) c.units.push(n); });
+    const fps = concFloorplans();
+    (a.match(/\b[a-z]{1,3}\d{1,2}[a-z]?\b/g) || []).forEach(w => { if (fps.has(w) && !/^(?:th|lw|ph)$/.test(w)) c.floorplans.push(w); });
+    const has = c.types.size || c.now || c.floor || c.bldg || c.amenity || c.units.length || c.floorplans.length;
+    if (has) return c;
+    return CONC_CATCHALL.test(alt.trim()) ? { all: true } : null;
+}
+function concAlternatives(text) {
+    const norm = concNormalize(text);
+    const alts = norm.split(/\s*(?:,|;|\/|\+|&|\bor\b|\band\b|\bplus\b)\s*/).map(x => x.trim()).filter(Boolean);
+    const out = [];
+    let prev = null;
+    alts.forEach(alt => {
+        let c = concConditions(alt);
+        if (!c) return;
+        // A bare type after a fuller one ("vacant 1-beds and 2-beds") shares its
+        // availability / place / amenity, unless it says "all"/"any" itself.
+        if (prev && !c.all && c.types.size && !c.now && !c.floor && !c.bldg && !c.amenity && !c.units.length && !c.floorplans.length && !/\b(?:all|any|every)\b/.test(alt)) {
+            c = Object.assign({}, c, { now: prev.now, floor: prev.floor, bldg: prev.bldg, amenity: prev.amenity });
         }
-        if (t === u.unit.toLowerCase()) return true;
-        if (t === u.floorplan.toLowerCase()) return true;
-        if (t === 'studio' && cat === 'Studio') return true;
-        if ((t === '1bed' || t === '1-bed') && cat === '1-Bed') return true;
-        if ((t === '2bed' || t === '2-bed') && cat === '2-Bed') return true;
-        if ((t === '3bed' || t === '3-bed') && cat === '3-Bed') return true;
-        if (t === 'th' && cat === 'Townhome') return true;
-        if (t === 'lw' && cat === 'Live/Work') return true;
-        if (t === 'ph' && cat === 'Penthouse') return true;
-        return false;
+        out.push(c);
+        if (!c.all) prev = c;
     });
+    return out;
+}
+function concIsCatchAll(text) { const a = concAlternatives(text); return a.length > 0 && a.every(c => c.all); }
+function concAvailableNow(u) { const p = PRICING_SUMMARY[u.unit]; return !!(p && /immediate|now|vacant/i.test(p.available || '')); }
+function unitMatchesConcessionQualifier(u, qualifierText) {
+    if (!u || !(qualifierText || '').trim()) return false;
+    return concAlternatives(qualifierText).some(c => {
+        if (c.all) return true;
+        if (c.units.length) return c.units.includes(u.unit);
+        if (c.floorplans.length && !c.floorplans.includes(String(u.floorplan || '').toLowerCase())) return false;
+        if (c.types.size && !c.types.has(unitTypeCategoryPH(u))) return false;
+        if (c.now && !concAvailableNow(u)) return false;
+        if (c.floor && String(u.floor) !== c.floor) return false;
+        if (c.bldg && String(u.bldg || '').replace(/\D/g, '') !== c.bldg) return false;
+        if (c.amenity && !unitMatchesAmenity(u, c.amenity)) return false;
+        return true;
+    });
+}
+/* Rules from the Concession Terms sentence, e.g. "6-weeks free on vacant
+   one-bed units or 4-weeks free on all else", "$1,500 off 2 bedrooms; one
+   month free for everything else", "Six weeks free LW & PH, 4 wks for the
+   rest". Each amount (weeks, months = 4 weeks each, half a month = 2 weeks,
+   or $ off) starts a rule; the words after it (minus free/off/on/for…) up
+   to the next amount are its qualifier. Catch-alls go last. */
+function concessionRulesFromTerms(terms) {
+    const s = concNormalize(terms);
+    const amt = /(\$\s?\d[\d,]*(?:\.\d+)?(?:\s*(?:off|discount))?|\b\d+(?:\.\d+)?\s*-?\s*(?:weeks?|wks?|wk)\b|\b(?:\d+|half(?:\s+a)?|a)\s*-?\s*months?\b)/g;
+    const hits = [];
+    let m;
+    while ((m = amt.exec(s))) hits.push({ i: m.index, end: m.index + m[0].length, text: m[0] });
+    const rules = hits.map((h, k) => {
+        let q = s.slice(h.end, k + 1 < hits.length ? hits[k + 1].i : s.length);
+        q = q.replace(/^(?:\s|[-:,]|\b(?:of|free|rent|off|discount|on|for|with|to|at|in|towards?|applied|select|any)\b)+/, '')
+             .replace(/(?:\s|[,;.]|\b(?:or|and|plus|also|then|with)\b)+$/, '').trim();
+        let weeks = '', kind = 'weeks';
+        const t = h.text.trim();
+        if (/^\$/.test(t)) { weeks = '$' + t.replace(/[^\d.]/g, ''); kind = 'dollars'; }
+        else if (/month/.test(t)) { const n = /half/.test(t) ? 0.5 : /^a\b/.test(t) ? 1 : parseFloat(t); weeks = String(Math.round(n * 4 * 10) / 10); }
+        else weeks = String(parseFloat(t));
+        return { weeks, kind, qualifier: q || 'all else' };
+    }).filter(r => parseFloat(String(r.weeks).replace('$', '')) > 0);
+    return rules.filter(r => !concIsCatchAll(r.qualifier)).concat(rules.filter(r => concIsCatchAll(r.qualifier)));
+}
+// The rules that apply: the rule boxes when any are filled, otherwise the
+// ones read from the Concession Terms sentence.
+function concessionEffectiveRules(settings) {
+    const set = settings || CONCESSION_SETTINGS;
+    const filled = (set.rules || []).filter(r => String(r.weeks || '').trim());
+    return filled.length ? filled : concessionRulesFromTerms(set.terms || '');
 }
 // Rules are evaluated in order — put a catch-all ("ALL"/"all else") last.
 function findMatchingConcessionRule(u) {
-    for (let i = 0; i < CONCESSION_SETTINGS.rules.length; i++) {
-        const rule = CONCESSION_SETTINGS.rules[i];
-        if (rule.weeks && unitMatchesConcessionQualifier(u, rule.qualifier)) return rule;
-    }
-    return null;
+    return concessionEffectiveRules(CONCESSION_SETTINGS).find(rule => rule.weeks && unitMatchesConcessionQualifier(u, rule.qualifier)) || null;
 }
 
 function persistConcessionLocal() {
@@ -5959,7 +6037,7 @@ function concessionActiveOn(dayStart, dayEnd) {
 }
 function concessionRuleFor(settings, u) {
     if (!settings || !u) return null;
-    return (settings.rules || []).find(r => (r.weeks || '').trim() && unitMatchesConcessionQualifier(u, r.qualifier)) || null;
+    return concessionEffectiveRules(settings).find(r => String(r.weeks || '').trim() && unitMatchesConcessionQualifier(u, r.qualifier)) || null;
 }
 
 function renderConcessionSummary() {
@@ -5990,11 +6068,44 @@ function renderConcessionPage() {
         </div>`;
     }).join('');
     renderConcessionRuleChecks();
+    renderConcessionTermsDetect();
     renderConcessionHistory();
     concessionDirty = false;
 }
 // Under each rule: what it means and which units it applies to (units an
 // earlier rule already covers aren't counted again), plus unknown unit numbers.
+// Under the Concession Terms box: the rules read from the sentence, with a
+// button that copies them into the rule boxes.
+function renderConcessionTermsDetect() {
+    const box = document.getElementById('concessionTermsDetect'), ta = document.getElementById('concessionTermsInput');
+    if (!box || !ta) return;
+    const rules = concessionRulesFromTerms(ta.value);
+    const boxesEmpty = ![...document.querySelectorAll('#concessionRules [data-rule-field="weeks"]')].some(i => i.value.trim());
+    if (!rules.length) { box.innerHTML = ta.value.trim() ? '<span class="conc-bad">No weeks or $ amount found in the terms.</span>' : ''; return; }
+    const taken = new Set();
+    const lines = rules.map(r => {
+        const c = concessionParse(r.weeks, r.kind);
+        const units = UNITS.filter(u => !taken.has(u.unit) && unitMatchesConcessionQualifier(u, r.qualifier));
+        units.forEach(u => taken.add(u.unit));
+        return `<li><b>${escapeHtml(c ? c.label : r.weeks)}</b> &rarr; ${escapeHtml(r.qualifier)} <span class="muted-line">(${concIsCatchAll(r.qualifier) ? 'all other units, ' : ''}${units.length} unit${units.length === 1 ? '' : 's'} now)</span></li>`;
+    }).join('');
+    box.innerHTML = `<div class="conc-detect-h">Read from your terms${boxesEmpty ? ' \u2014 <b>used while the rule boxes below are empty</b>' : ''}:</div><ol class="conc-detect-list">${lines}</ol>
+        <button type="button" class="btn small" id="concessionFillRulesBtn">Fill rules from terms</button>`;
+}
+document.addEventListener('click', e => {
+    if (!e.target.closest('#concessionFillRulesBtn')) return;
+    const rules = concessionRulesFromTerms(document.getElementById('concessionTermsInput').value).slice(0, 3);
+    while (rules.length < 3) rules.push({ weeks: '', qualifier: '', kind: 'weeks' });
+    const saved = CONCESSION_SETTINGS.rules;
+    CONCESSION_SETTINGS.rules = rules;          // only to draw the boxes; Save writes them
+    const terms = document.getElementById('concessionTermsInput').value, notes = document.getElementById('concessionNotesInput').value;
+    renderConcessionPage();
+    CONCESSION_SETTINGS.rules = saved;
+    document.getElementById('concessionTermsInput').value = terms; document.getElementById('concessionNotesInput').value = notes;
+    concessionDirty = true;
+    renderConcessionTermsDetect();
+});
+document.addEventListener('input', e => { if (e.target.id === 'concessionTermsInput') renderConcessionTermsDetect(); });
 function renderConcessionRuleChecks() {
     const box = document.getElementById('concessionRules');
     if (!box) return;
@@ -6009,7 +6120,7 @@ function renderConcessionRuleChecks() {
         const units = matching.filter(u => !taken.has(u.unit));
         units.forEach(u => taken.add(u.unit));
         const unknown = q.split(/[,/;&]|\band\b/i).flatMap(t => t.trim().split(/\s+/)).map(t => t.replace(/^#/, '')).filter(t => /^\d{3,5}$/.test(t) && !byUnit[t]);
-        const all = /^(all|all else|all others?|all other units|everyone else|everything else|else|\*)$/i.test(q.trim());
+        const all = concIsCatchAll(q);
         const list = all ? `all other units (${units.length})` : units.length ? `${units.length} unit${units.length === 1 ? '' : 's'}${units.length <= 12 ? ': ' + units.map(u => u.unit).join(', ') : ''}` : matching.length ? '<span class="conc-bad">every unit listed is already covered by an earlier rule</span>' : '<span class="conc-bad">no units match yet</span>';
         out.innerHTML = `${c ? `<b>${escapeHtml(c.label)}</b>` : '<span class="conc-bad">Enter weeks or a $ amount</span>'} &rarr; ${list}`
             + (unknown.length ? ` &middot; <span class="conc-bad">not a unit: ${escapeHtml(unknown.join(', '))}</span>` : '');
@@ -6033,6 +6144,7 @@ document.getElementById('concessionRules').addEventListener('input', e => {
         }
     }
     renderConcessionRuleChecks();
+    renderConcessionTermsDetect();
 });
 function concessionSetKind(el, kind) {
     el.setAttribute('data-kind', kind);
@@ -18692,7 +18804,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.209';
+const APP_VERSION = '1.210';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19445,7 +19557,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; change the ticks as needed (up to 5). Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Nothing pasted here is saved; Clear empties the screen."], "rev": 3},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony. Status (Expiring only): Notice, Current or Renewed.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 6},
-    "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on select units or $1500 free on all else\"). Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units: unit numbers separated by commas (e.g. 1204, 1338, 1239), floorplan types or codes (LW, 2-Bed, A9), \"All Immediate\" for units available now, or \"All else\" for every unit not covered by an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 3},
+    "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on vacant one-bed units or 4 weeks free on all else\"). It's read into rules for you — shown under the box, with \"Fill rules from terms\" to copy them into the rule boxes; while the rule boxes are empty, the terms are used as the rules. Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units, in plain words: unit numbers (1204, 1338), floorplans (A9), types (studio, one-bed, 1 bed, 1BR, 2 bedrooms, townhome, live/work, LW, PH), availability (vacant, immediate, available now, move-in ready), floor (4th floor), building (building 3), or amenity (mountain view, corner, balcony). Words in one entry combine — \"vacant one-bed units\" means 1-beds available now; commas or \"or\" list alternatives. \"All else\", \"everything else\" or \"the rest\" covers every unit not in an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 4},
     "builtin-compare-units": {"title": "Put Several Units on One Flyer", "icon": "🗂️", "category": "Tour", "rev": 4, "steps": ["Open the first unit on the Tour tab as usual.", "Click \"+ Add unit\" next to the search bar (or \"+ Add a unit\" in the left menu): the full unit list opens, narrowed by the filters on the left. Pick the next unit, then Continue on its setup page.", "Each pamphlet has a header bar (on screen only, never printed): click Apt to edit that unit, toggle Concession, Lease terms (reopens the setup page with every 3–15 month rate), or download just that unit's PDF / Printable.", "Drag a pamphlet's bar (☰) onto another to change the order, or use ◀ ▶. The order is used in the downloads.", "The PDF and Printable icons at the bottom of the left menu (next to Reset) download every unit, in that order. Remove a unit under \"Units in this pamphlet\"."]},
     "builtin-custom-map": {"title": "Make a Custom Map of Several Apartments", "icon": "🗺️", "category": "Tour", "rev": 3, "steps": ["In Today's Tours, click \"Edit Tour\" next to the person, then click \"Custom Map\" next to \"+ Add unit\" above the pamphlet. The pamphlet's units are picked to start with.", "Pick the floor to show (1–4), then tap apartments to highlight them in orange; tap again to unselect. \"Use pamphlet units\" adds the pamphlet's units, and \"Select all of a type…\" picks every Studio, 1-Bed, 2-Bed and so on on the floor.", "Picks on another floor stay selected: on the map they show with an arrow and a note such as \"1335 · Available on 3rd floor\".", "The title fills in from your picks (e.g. \"4th Floor · 1-Bed Apartments\"); type your own if you like. Leave \"List each apartment under the map\" checked to show each unit's floorplan, beds/baths, sq ft and view.", "The map shows the whole site with the streets for location, a compass pointing north, and the mountain side (west) marked for the view.", "Include with email: the map is attached as its own file to the tour follow-up email (Today's Tours › Complete Tour).", "Print front/back: downloads a printable PDF with up to 3 pamphlets on the front of each sheet and the map with those apartments on the back — print it double-sided. More than 3 pamphlets make more sheets.", "Download PNG saves just the map. Edit, Print front/back or Remove it from the bar above the map under the pamphlet. The map is saved with that person's tour: Done hides it, and Edit Tour brings it back. A map made on the regular Tour page (no tour open) isn't saved."]},
     "builtin-todays-tours": {"title": "Run Today's Tours", "icon": "🚪", "category": "Tour", "steps": ["On the Tour tab, under the pricing sheet, click \"+ Add\" next to Today's Tours and enter the prospect's name. The list is kept on this device and starts empty each day.", "Click \"Edit Tour\" next to a name: the Tour tab switches to that person's own filters, units and flyer edits.", "Pick units as usual, or click \"+ Add a unit\" to add more — each unit is its own pamphlet.", "A Custom Map (next to \"+ Add unit\") made while editing a tour is saved with that person; choose Include with email to attach it to their Complete Tour email.", "Click \"Done\" to go back to the regular Tour view; the tour is kept.", "Click \"Complete Tour\", enter their email (and any Specific Notes) and the app builds an email draft with one pamphlet PDF per unit, the fee sheet and the \"Tour follow-up\" template from Documents › Email Templates.", "Each completed tour is added once to MMR › Weekly Traffic Detail."], "rev": 3},
