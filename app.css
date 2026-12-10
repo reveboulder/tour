@@ -1795,6 +1795,16 @@
     .res-link-btn.copied { color: #1d8a4a; }
     .res-link-btn.btn.small { padding: 6px 10px; border: 1px solid currentColor; }
     #residentsBody .mmr-remove-cell { width: 58px; }
+    .res-link-pop { position: fixed; inset: 0; z-index: 3000; background: rgba(20,15,10,.35); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .res-link-pop .rlp-card { background: var(--card-bg, #fff); color: inherit; border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 18px 20px; width: min(560px, 100%); }
+    .res-link-pop .rlp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 16px; }
+    .res-link-pop .rlp-head span { color: var(--text-muted, #6b6762); font-size: 14px; }
+    .res-link-pop .rlp-note { margin: 8px 0 12px; font-size: 13.5px; color: var(--text-muted, #6b6762); }
+    .res-link-pop .rlp-url { width: 100%; box-sizing: border-box; font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 9px 10px; border: 1px solid rgba(0,0,0,.18); border-radius: 8px; background: rgba(0,0,0,.03); color: inherit; }
+    .res-link-pop .rlp-acts { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .res-link-pop .rlp-acts a.btn { text-decoration: none; }
+    .res-link-pop .rlp-status { color: #1d8a4a; font-size: 13px; font-weight: 600; }
+    .res-link-pop .rlp-close { margin-left: auto; }
 
     /* -- Backend save notes ("Saving…" / "Changes saved") -- */
     .save-note { font-size: 11.5px; font-weight: 600; color: var(--ink-soft); min-height: 15px; margin-top: 3px; display: flex; align-items: center; gap: 5px; }

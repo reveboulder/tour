@@ -329,26 +329,32 @@ async function check(name, fn) {
         });
 
         // ---- Residents: personal Resident Guide link ----
-        await check('Residents: Resident link opens the resident site with a code for the name and unit', async () => {
-            const got = await p.evaluate(async () => {
+        await check('Residents: Resident link shows a link to send, one per resident, with the name and unit in a code', async () => {
+            await p.evaluate(() => {
                 RESIDENT_ROWS.e2elink = { unit: '1435', first: 'Mary Ann', last: 'Lee', moveInDate: '2026-12-21', leaseTerm: 12 };
+                RESIDENT_ROWS.e2elink2 = { unit: '1204', first: 'Sam', last: 'Ortiz', moveInDate: '2026-12-22', leaseTerm: 12 };
                 switchTab('residents'); renderResidentsBody();
-                let opened = '';
-                const o = window.open; window.open = u => { opened = u; return null; };
-                document.querySelector('#residentsBody tr[data-row="e2elink"] .res-link-btn').click();
-                window.open = o;
-                const code = opened.split('#k=')[1], key = new TextEncoder().encode(RES_LINK_KEY);
+            });
+            await p.click('#residentsBody tr[data-row="e2elink"] .res-link-btn');
+            assert.ok(await p.isVisible('#resLinkPop .rlp-url'), 'link box shows');
+            const url = await p.inputValue('#resLinkPop .rlp-url');
+            assert.equal(await p.getAttribute('#resLinkPop [data-rlp="open"]', 'href'), url, 'Open uses the same link');
+            if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
+            const got = await p.evaluate(url => {
+                const code = url.split('#k=')[1], key = new TextEncoder().encode(RES_LINK_KEY);
                 const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/'));
                 const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c, i) => c.charCodeAt(0) ^ key[i % key.length])));
-                const again = residentLinkUrl(RESIDENT_ROWS.e2elink);
-                delete RESIDENT_ROWS.e2elink; renderResidentsBody();
-                return { opened, data, plain: /Mary|1435/.test(opened), differs: again !== opened };
-            });
-            assert.ok(got.opened.startsWith('https://reveboulder.github.io/resident/#k='), got.opened);
+                return { data, plain: /Mary|1435/.test(url), same: residentLinkUrl(RESIDENT_ROWS.e2elink, 'e2elink') === url, other: residentLinkUrl(RESIDENT_ROWS.e2elink2, 'e2elink2') };
+            }, url);
+            assert.ok(url.startsWith('https://reveboulder.github.io/resident/#k='), url);
             assert.equal(got.data.n, 'Mary Ann'); assert.equal(got.data.u, '1435'); assert.equal(got.data.f, 4);
             assert.ok(Array.isArray(got.data.p) && got.data.p.length >= 4, 'carries the unit outline');
             assert.ok(!got.plain, 'name and unit are not plain text in the link');
-            assert.ok(got.differs, 'every link is different');
+            assert.ok(got.same, 'the same resident always gets the same link');
+            assert.notEqual(got.other, url, 'another resident gets another link');
+            await p.click('#resLinkPop [data-rlp="close"]');
+            assert.equal(await p.locator('#resLinkPop').count(), 0, 'Close removes it');
+            await p.evaluate(() => { delete RESIDENT_ROWS.e2elink; delete RESIDENT_ROWS.e2elink2; renderResidentsBody(); });
         });
 
         // ---- Phones ----
