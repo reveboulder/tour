@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.219",
+  "date": "2026-12-11",
+  "title": "Publish pricing to the prospect site",
+  "notes": [
+   "Uploading the daily pricing sheet now also publishes today's available units, move-in dates and rents to the prospect site (reveboulder.github.io/prospect), with a confirmation.",
+   "The prospect site shows prices for 48 hours after the upload, then availability only.",
+   "Admin › Settings › Prospect Site: the Owner adds the publish key once; every signed-in agent can then publish."
+  ]
+ },
+ {
   "v": "1.218",
   "date": "2026-12-10",
   "title": "Prospects: tours, duplicates, lead forms",
