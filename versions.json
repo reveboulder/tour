@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.221",
+  "date": "2026-12-11",
+  "title": "Direct application links",
+  "notes": [
+   "Pamphlet Apply links go to each apartment's own SecureCafe application again (not the floor plan's waitlist), with the move-in date from today's pricing sheet.",
+   "Built from each apartment's SecureCafe ID, so they stay right as apartments turn over."
+  ]
+ },
+ {
   "v": "1.220",
   "date": "2026-12-11",
   "title": "Quotes on pamphlets; continuous Availability calendar",

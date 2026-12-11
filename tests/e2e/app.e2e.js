@@ -422,6 +422,19 @@ async function check(name, fn) {
             assert.equal(await p.evaluate(() => quoteValidUntilText(new Date('2026-12-11T09:27:00'))), 'Sun, Dec 13, 10:00 AM', 'rounds up to the hour, plus 48 hours');
         });
 
+        await check('Apply links: each apartment links to its own SecureCafe unit with its move-in date', async () => {
+            const r = await p.evaluate(() => {
+                const d = new Date(PRICING_SUMMARY['1225'].availableSortKey);
+                return { a: applyLinkForUnit(byUnit['1225']), want: `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`, off: applyLinkForUnit(byUnit['1203']), missing: applyLinkForUnit(byUnit['1101']), old1101: APPLY_LINK_MAP['1101'],
+                    flyer: (switchTab('tour'), selectUnit('1225'), document.querySelector('.flyer-card .btn-apply').getAttribute('href')) };
+            });
+            assert.match(r.a, /FloorPlanID=3938390&UnitID=29276259&header=1&MoveInDate=/, r.a);
+            assert.ok(r.a.endsWith('MoveInDate=' + r.want), 'available date from the pricing sheet');
+            assert.match(r.off, /UnitID=29276225&header=1$/, 'not on the sheet: own link, no date');
+            assert.equal(r.missing, r.old1101, 'units not in the feed keep their old link');
+            assert.equal(r.flyer, r.a.replace(/&/g, '&'), 'the pamphlet uses it');
+        });
+
         // ---- Prospect site: today's pricing is published on upload ----
         await check('Prospect site: the pricing snapshot is published to GitHub with the key, and confirmed', async () => {
             const r = await p.evaluate(async () => {
