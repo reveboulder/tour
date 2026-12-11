@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.223",
+  "date": "2026-12-11",
+  "title": "Prospect link on the Tour page",
+  "notes": [
+   "Tour: Link (next to PDF / Printable / Each) makes a prospect link from the units added to the pamphlet and the Tour filters (beds, max price, move-in, min sq ft, and one floor, building or floor plan).",
+   "In Today's Tours it uses the person's name for the optional greeting; on the regular Tour page you can type a first name."
+  ]
+ },
+ {
   "v": "1.222",
   "date": "2026-12-11",
   "title": "Prospect links",

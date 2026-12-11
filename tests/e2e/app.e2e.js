@@ -461,6 +461,22 @@ async function check(name, fn) {
             await p.click('#resLinkPop [data-rlp="close"]');
         });
 
+        await check('Tour: Link makes a prospect link from the added units and the filters (a name can be typed; Today\'s Tours uses the tour\'s)', async () => {
+            await p.evaluate(() => { switchTab('tour'); });
+            await p.evaluate(() => { selectedUnits = ['1225', '1332']; currentUnit = '1225'; activeTypeFilter = ['1-Bed', 'Townhome']; activeFloorFilter = ['2']; activeBldgFilter = []; document.getElementById('priceMax').value = '3,000'; document.getElementById('sqftMin').value = '700'; document.getElementById('moveInDateFilterInput').value = '2027-02-01'; document.getElementById('prospectLinkBtn').disabled = false; });
+            await p.click('#prospectLinkBtn');
+            const dec = () => p.evaluate(() => { const url = document.querySelector('#resLinkPop .rlp-url').value, code = url.split('#p=')[1], key = new TextEncoder().encode(PROSPECT_LINK_KEY); const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/')); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c, i) => c.charCodeAt(0) ^ key[i % key.length]))); });
+            assert.deepEqual(await dec(), { v: 1, a: ['1225', '1332'], b: [1], mi: '2027-02-01', mx: 3000, fl: '2', sq: 700 });
+            assert.ok(await p.isDisabled('#resLinkPop [data-plk-greet]'), 'no name yet');
+            await p.fill('#resLinkPop [data-plk-name]', 'Jamie');
+            assert.equal((await dec()).n, 'Jamie', 'typed name greets');
+            await p.uncheck('#resLinkPop [data-plk-greet]');
+            assert.equal((await dec()).n, undefined, 'unticked: no name');
+            await p.click('#resLinkPop [data-rlp="close"]');
+            const tourName = await p.evaluate(() => { TOURS.list.push({ id: 'e2elinktour', name: 'Robin Tour', units: ['1225'] }); toursSave(); tourEnter('e2elinktour'); selectedUnits = ['1225']; const d = prospectLinkFromTour(); tourExit(); TOURS.list = TOURS.list.filter(x => x.id !== 'e2elinktour'); toursSave(); renderTourBar(); activeTypeFilter = []; activeFloorFilter = []; ['priceMax', 'sqftMin', 'moveInDateFilterInput'].forEach(id => { document.getElementById(id).value = ''; }); return d.name; });
+            assert.equal(tourName, 'Robin Tour');
+        });
+
         // ---- Prospect site: today's pricing is published on upload ----
         await check('Prospect site: the pricing snapshot is published to GitHub with the key, and confirmed', async () => {
             const r = await p.evaluate(async () => {
