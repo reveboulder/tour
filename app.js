@@ -2144,7 +2144,7 @@ function pamBarHtml(unit, d, i, n) {
         <button type="button" class="pam-unit" data-pam-edit title="${isCur ? 'Editing this unit' : 'Edit this unit'}"><span class="pam-apt">Apt ${escapeHtml(unit)}${isCur ? '<span class="pam-editing">Editing</span>' : ''}</span>${byUnit[unit] ? `<span class="pam-meta">${escapeHtml(byUnit[unit].floorplan)} &middot; ${escapeHtml(byUnit[unit].bedBath || '')} &middot; ${escapeHtml(String(byUnit[unit].sqft || ''))} sf</span>` : ''}</button>
         <span class="pam-actions"><label class="pam-switch" title="Show the concession calculator on this pamphlet"><input type="checkbox" data-pam-conc${d.concessionEnabled ? ' checked' : ''}><span class="pam-switch-track" aria-hidden="true"></span>Concession</label>
         <button type="button" class="ibtn sm" data-pam-terms title="Choose this unit's lease terms (all 3–15 month rates)">${ibtnIcon('terms')}<span class="ibtn-lbl">Lease terms</span></button>
-        <span class="pam-out"><button type="button" class="ibtn sm primary" data-pam-pdf="0" title="Download this unit's pamphlet">${ibtnIcon('pdf')}<span class="ibtn-lbl">PDF</span></button><button type="button" class="ibtn sm" data-pam-pdf="1" title="Download this unit's printable pamphlet">${ibtnIcon('print')}<span class="ibtn-lbl">Printable</span></button></span></span>
+        <span class="pam-out"><button type="button" class="ibtn sm primary" data-pam-pdf="0" title="Download this unit's pamphlet">${ibtnIcon('pdf')}<span class="ibtn-lbl">PDF</span></button><button type="button" class="ibtn sm" data-pam-pdf="1" title="Download this unit's printable pamphlet">${ibtnIcon('print')}<span class="ibtn-lbl">Print</span></button></span></span>
     </div>`;
 }
 function renderPreview() {
@@ -19059,7 +19059,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.223';
+const APP_VERSION = '1.224';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
