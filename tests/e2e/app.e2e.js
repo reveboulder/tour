@@ -435,6 +435,32 @@ async function check(name, fn) {
             assert.equal(r.flyer, r.a.replace(/&/g, '&'), 'the pamphlet uses it');
         });
 
+        await check('Prospect links: picks, filters and an optional greeting, in the link box, saved rows and emails', async () => {
+            const r = await p.evaluate(() => {
+                const dec = url => { const code = url.split('#p=')[1], key = new TextEncoder().encode(PROSPECT_LINK_KEY); const bin = atob(code.replace(/-/g, '+').replace(/_/g, '/')); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c, i) => c.charCodeAt(0) ^ key[i % key.length]))); };
+                const base = { name: 'Mary Ann Lee', units: ['1239', '9999', '1308'], bedsList: [1], moveIn: '2027-02-01', max: 2600, term: 12 };
+                const plain = prospectLinkUrl(base), named = prospectLinkUrl(Object.assign({}, base, { greet: true }));
+                const tour = etFill(ET_BUILTIN.find(b => b.id === 'tour').body, { name: 'Mary', prospectLinkLine: prospectLinkLine(named) });
+                const noLink = etFill(ET_BUILTIN.find(b => b.id === 'tour').body, { name: 'Mary' });
+                const row = prospectLinkFromRow({ name: 'Bo Example', units: ['1204'], beds: 'Studio or 1', rent: '$2,450', moveIn: '3/15/2027', details: '1 bath \u00b7 12-month lease' });
+                return { plain: dec(plain), named: dec(named), url: plain, html: etTextToHtml(tour), noLink: !/Available Apartments/.test(noLink), row };
+            });
+            assert.ok(r.url.startsWith('https://reveboulder.github.io/prospect/#p='), r.url);
+            assert.deepEqual(r.plain, { v: 1, a: ['1239', '1308'], b: [1], mi: '2027-02-01', mx: 2600, t: 12 }, 'no name unless greeting is ticked; unknown units dropped');
+            assert.equal(r.named.n, 'Mary');
+            assert.match(r.html, /<a href="https:\/\/reveboulder\.github\.io\/prospect\/#p=[A-Za-z0-9_-]+">Available Apartments<\/a>/);
+            assert.ok(r.noLink, 'no link line when not included');
+            assert.deepEqual([r.row.bedsList, r.row.max, r.row.term, r.row.moveIn], [[0, 1], 2450, 12, '2027-03-15']);
+            // The link box: greeting checkbox changes the link.
+            await p.evaluate(() => prospectLinkBox({ name: 'Mary Ann', units: ['1239'] }));
+            const a = await p.inputValue('#resLinkPop .rlp-url');
+            await p.check('#resLinkPop [data-plk-greet]');
+            const b = await p.inputValue('#resLinkPop .rlp-url');
+            assert.notEqual(a, b, 'greeting changes the link');
+            assert.equal(await p.getAttribute('#resLinkPop [data-rlp="open"]', 'href'), b);
+            await p.click('#resLinkPop [data-rlp="close"]');
+        });
+
         // ---- Prospect site: today's pricing is published on upload ----
         await check('Prospect site: the pricing snapshot is published to GitHub with the key, and confirmed', async () => {
             const r = await p.evaluate(async () => {

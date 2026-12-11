@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.222",
+  "date": "2026-12-11",
+  "title": "Prospect links",
+  "notes": [
+   "Prospect link (Prospects form, and Link on each saved prospect): the Available Apartments page with their apartments highlighted and the filters set to what they asked for; optional \"Hello, NAME\" greeting.",
+   "The inquiry email and the tour follow-up (Complete Tour) can include the link as \"Available Apartments\", with the same two options."
+  ]
+ },
+ {
   "v": "1.221",
   "date": "2026-12-11",
   "title": "Direct application links",
