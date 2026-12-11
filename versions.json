@@ -1,5 +1,11 @@
 [
  {
+  "v": "1.224",
+  "date": "2026-12-11",
+  "title": "Print button label",
+  "notes": "The Tour page's Printable buttons now read \"Print\" so the label fits inside the button."
+ },
+ {
   "v": "1.223",
   "date": "2026-12-11",
   "title": "Prospect link on the Tour page",
