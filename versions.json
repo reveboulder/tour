@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.220",
+  "date": "2026-12-11",
+  "title": "Quotes on pamphlets; continuous Availability calendar",
+  "notes": [
+   "Pamphlets show Quote Valid Until: 48 hours from the hour they're made, rounded up.",
+   "Availability: Month view is one continuous scroll of months; the toolbar stays at the top, its month follows the scroll, and ‹ › move to the previous or next month.",
+   "The prospect site publish note under the pricing sheet no longer squeezes into columns."
+  ]
+ },
+ {
   "v": "1.219",
   "date": "2026-12-11",
   "title": "Publish pricing to the prospect site",
