@@ -512,6 +512,14 @@ function defaultDraft(u) {
     };
 }
 
+function quoteValidUntil(now) {
+    const t = new Date(now || Date.now());
+    if (t.getMinutes() || t.getSeconds() || t.getMilliseconds()) { t.setMinutes(0, 0, 0); t.setTime(t.getTime() + 3600000); }
+    return new Date(t.getTime() + 48 * 3600000);
+}
+function quoteValidUntilText(now) {
+    return quoteValidUntil(now).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
 function bedBathSqftLine(u) {
     const bb = (u.bedBath || '').split('/').map(s => s.trim());
     const beds = bb[0] || '?';
@@ -1749,6 +1757,12 @@ function flyerHTML(u, d, opts) {
         </tr>` : '';
 
     const priceLabel = isAvailable ? 'Best Price:' : 'Estimated Best Rent:';
+    // Quotes are good for 48 hours from the hour they're given, rounded up
+    // (made at 9:27 AM: valid until 10:00 AM two days later).
+    const quoteRow = isAvailable && d.bestPrice ? `<tr>
+            <td class="label-col">Quote Valid Until:</td>
+            <td class="value-col">${escapeHtml(quoteValidUntilText())}</td>
+        </tr>` : '';
 
     const otherTermsRow = isAvailable
         ? `<tr>
@@ -1821,6 +1835,7 @@ function flyerHTML(u, d, opts) {
                 <td class="value-col">${priceBlock}</td>
             </tr>
             ${otherTermsRow}
+            ${quoteRow}
             <tr>
                 <td class="label-col">Location:</td>
                 <td class="value-col">${escapeHtml(d.location)}</td>
@@ -3608,78 +3623,110 @@ function renderCalendar() {
     }
 }
 
+// Month view: one continuous scroll of months (from this month, or the
+// earliest month with an availability, through the last one). The toolbar
+// stays pinned at the top; its label and summary follow the month being
+// looked at, and ‹ › / Today scroll to the previous / next month / today.
+let calMonthKeys = [], calScrollTarget = null;
+const calMonthKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+function calMonthSummaryHtml(list) {
+    const bucketCounts = { Studio: 0, '1-Bed': 0, '2-Bed': 0, '3-Bed': 0 };
+    list.forEach(u => { bucketCounts[bedCountBucket(u)]++; });
+    return `<b>${list.length}</b> Total Availabilities &middot; <b>${bucketCounts.Studio}</b> Studios &middot; <b>${bucketCounts['1-Bed']}</b> 1-Beds &middot; <b>${bucketCounts['2-Bed']}</b> 2-Beds &middot; <b>${bucketCounts['3-Bed']}</b> 3-Beds`;
+}
 function renderMonthGrid(units) {
     const grid = document.getElementById('calGrid');
-    const label = document.getElementById('calMonthLabel');
-    const summaryEl = document.getElementById('calMonthSummary');
-    const y = calViewDate.getFullYear(), m = calViewDate.getMonth();
-    label.textContent = calViewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-
-    const byDay = {};
-    const monthUnits = [];
+    // A focused day shows that day's detail list instead of the months.
+    if (calFocusedDay) {
+        const day = units.filter(u => { const p = PRICING_SUMMARY[u.unit]; return p && isFinite(p.availableSortKey) && sameDay(new Date(p.availableSortKey), calFocusedDay); });
+        document.getElementById('calMonthLabel').textContent = calFocusedDay.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        document.getElementById('calMonthSummary').innerHTML = calMonthSummaryHtml(day);
+        renderDayView(calFocusedDay, day);
+        return;
+    }
+    const byMonth = {};
     units.forEach(u => {
         const p = PRICING_SUMMARY[u.unit];
         if (!p || p.availableSortKey === undefined || !isFinite(p.availableSortKey)) return;
-        const d = new Date(p.availableSortKey);
-        if (d.getFullYear() === y && d.getMonth() === m) {
-            const day = d.getDate();
-            (byDay[day] = byDay[day] || []).push(u);
-            monthUnits.push(u);
-        }
+        const d = new Date(p.availableSortKey), k = calMonthKey(d);
+        (byMonth[k] = byMonth[k] || []).push({ u, day: d.getDate() });
     });
-
-    // Summary line next to the month title, for this month's filtered set.
-    const bucketCounts = { Studio: 0, '1-Bed': 0, '2-Bed': 0, '3-Bed': 0 };
-    monthUnits.forEach(u => { bucketCounts[bedCountBucket(u)]++; });
-    summaryEl.innerHTML = `<b>${monthUnits.length}</b> Total Availabilities &middot; <b>${bucketCounts.Studio}</b> Studios &middot; <b>${bucketCounts['1-Bed']}</b> 1-Beds &middot; <b>${bucketCounts['2-Bed']}</b> 2-Beds &middot; <b>${bucketCounts['3-Bed']}</b> 3-Beds`;
-
-    // If a specific day is focused and still falls within the displayed
-    // month, show that day's detail list instead of the month grid.
-    if (calFocusedDay && calFocusedDay.getFullYear() === y && calFocusedDay.getMonth() === m) {
-        renderDayView(calFocusedDay, byDay[calFocusedDay.getDate()] || []);
-        return;
-    }
-
-    const firstDow = new Date(y, m, 1).getDay();
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
-    const todayStr = new Date().toDateString();
-
-    let html = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="cal-dow">${d}</div>`).join('');
-    for (let i = 0; i < firstDow; i++) html += `<div class="cal-day empty"></div>`;
-    for (let day = 1; day <= daysInMonth; day++) {
-        const cellDate = new Date(y, m, day);
-        const isToday = cellDate.toDateString() === todayStr;
-        const dayUnits = (byDay[day] || []).sort((a, b) => a.unit.localeCompare(b.unit, undefined, { numeric: true }));
-        const shown = dayUnits.slice(0, 3);
-        const extra = dayUnits.length - shown.length;
-        const clickable = dayUnits.length > 0;
-        html += `<div class="cal-day${isToday ? ' today' : ''}${clickable ? ' has-units' : ''}" data-day="${clickable ? day : ''}">
-            <div class="cal-day-num">${day}</div>
-            ${shown.map(u => `<div class="cal-unit-pill" data-unit="${u.unit}" title="Apt ${u.unit} \u2014 ${u.floorplan} \u2014 ${u.sqft} sf">${turnBadgeHtml(u.unit, true)}Apt ${u.unit} (${u.floorplan})</div>`).join('')}
-            ${extra > 0 ? `<div class="cal-day-more">+${extra} more</div>` : ''}
-        </div>`;
+    const today = new Date(), todayStr = today.toDateString();
+    let first = new Date(today.getFullYear(), today.getMonth(), 1), last = new Date(today.getFullYear(), today.getMonth() + 2, 1);
+    Object.keys(byMonth).forEach(k => { const [y, m] = k.split('-').map(Number), d = new Date(y, m - 1, 1); if (d < first) first = d; if (d > last) last = d; });
+    calMonthKeys = [];
+    let html = '';
+    for (let m = new Date(first); m <= last; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+        const y = m.getFullYear(), mo = m.getMonth(), key = calMonthKey(m);
+        calMonthKeys.push(key);
+        const items = byMonth[key] || [], byDay = {};
+        items.forEach(({ u, day }) => (byDay[day] = byDay[day] || []).push(u));
+        html += `<section class="cal-month" data-month="${key}"><div class="cal-month-h"><b>${m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b><span>${calMonthSummaryHtml(items.map(x => x.u))}</span></div><div class="cal-month-grid">`;
+        html += ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="cal-dow">${d}</div>`).join('');
+        for (let i = 0; i < m.getDay(); i++) html += `<div class="cal-day empty"></div>`;
+        const daysInMonth = new Date(y, mo + 1, 0).getDate();
+        for (let day = 1; day <= daysInMonth; day++) {
+            const isToday = new Date(y, mo, day).toDateString() === todayStr;
+            const dayUnits = (byDay[day] || []).sort((a, b) => a.unit.localeCompare(b.unit, undefined, { numeric: true }));
+            const shown = dayUnits.slice(0, 3), extra = dayUnits.length - shown.length, clickable = dayUnits.length > 0;
+            html += `<div class="cal-day${isToday ? ' today' : ''}${clickable ? ' has-units' : ''}" data-date="${y}-${mo}-${day}">
+                <div class="cal-day-num">${day}</div>
+                ${shown.map(u => `<div class="cal-unit-pill" data-unit="${u.unit}" title="Apt ${u.unit} — ${u.floorplan} — ${u.sqft} sf">${turnBadgeHtml(u.unit, true)}Apt ${u.unit} (${u.floorplan})</div>`).join('')}
+                ${extra > 0 ? `<div class="cal-day-more">+${extra} more</div>` : ''}
+            </div>`;
+        }
+        html += '</div></section>';
     }
     grid.classList.remove('day-mode', 'week-mode');
+    grid.classList.add('cont-mode');
     grid.innerHTML = html;
-
-    // Clicking a pill still jumps straight to the Tour tab. Clicking
-    // anywhere else on a day that has units opens that day's detail view.
-    [...grid.querySelectorAll('.cal-unit-pill')].forEach(pill => {
-        pill.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const unit = pill.getAttribute('data-unit');
-            switchTab('tour');
-            selectUnit(unit);
-        });
-    });
-    [...grid.querySelectorAll('.cal-day.has-units')].forEach(cell => {
-        cell.addEventListener('click', () => {
-            const day = parseInt(cell.getAttribute('data-day'), 10);
-            calFocusedDay = new Date(y, m, day);
-            renderCalendar();
-        });
+    grid.querySelectorAll('.cal-unit-pill').forEach(pill => pill.addEventListener('click', e => { e.stopPropagation(); switchTab('tour'); selectUnit(pill.getAttribute('data-unit')); }));
+    grid.querySelectorAll('.cal-day.has-units').forEach(cell => cell.addEventListener('click', () => {
+        const [y, m, d] = cell.dataset.date.split('-').map(Number);
+        calFocusedDay = new Date(y, m, d); calViewDate = new Date(y, m, 1);
+        renderCalendar();
+        document.getElementById('calGrid').scrollIntoView({ block: 'start' });
+    }));
+    // Back to the month being looked at (or the one a button asked for).
+    const want = calScrollTarget || calMonthKey(calViewDate);
+    calScrollTarget = null;
+    calSyncLabel(want);
+    requestAnimationFrame(() => {
+        // The first month needs no scrolling unless the page is already past it.
+        const sec = document.querySelector(`#calGrid .cal-month[data-month="${want}"]`);
+        if (want === calMonthKeys[0] && sec && sec.getBoundingClientRect().top >= calToolbarH()) return;
+        calScrollToMonth(want, false);
     });
 }
+function calToolbarH() { const t = document.querySelector('#tab-availability .avail-cal-toolbar'); return t ? t.getBoundingClientRect().height + 8 : 0; }
+function calScrollToMonth(key, smooth) {
+    const sec = document.querySelector(`#calGrid .cal-month[data-month="${key}"]`);
+    if (!sec || !document.getElementById('tab-availability').classList.contains('active')) return;
+    const y = sec.getBoundingClientRect().top + window.scrollY - calToolbarH();
+    window.scrollTo({ top: Math.max(0, y), behavior: smooth ? 'smooth' : 'auto' });
+}
+// The label follows the month at the top of the screen.
+function calSyncLabel(key) {
+    const sec = document.querySelector(`#calGrid .cal-month[data-month="${key}"]`);
+    if (!sec) return;
+    const [y, m] = key.split('-').map(Number);
+    calViewDate = new Date(y, m - 1, 1);
+    document.getElementById('calMonthLabel').textContent = calViewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    document.getElementById('calMonthSummary').innerHTML = sec.querySelector('.cal-month-h span').innerHTML;
+}
+window.addEventListener('scroll', debounce(() => {
+    if (calViewMode !== 'month' || calFocusedDay || !document.getElementById('tab-availability').classList.contains('active')) return;
+    const top = calToolbarH() + 20;
+    let cur = null;
+    document.querySelectorAll('#calGrid .cal-month').forEach(sec => { if (sec.getBoundingClientRect().top <= top) cur = sec.dataset.month; });
+    if (!cur && calMonthKeys.length) cur = calMonthKeys[0];
+    // At the bottom of the page the last months can't reach the top: use
+    // the last one that's in view.
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
+        document.querySelectorAll('#calGrid .cal-month').forEach(sec => { if (sec.getBoundingClientRect().top < window.innerHeight * 0.6) cur = sec.dataset.month; });
+    }
+    if (cur && cur !== calMonthKey(calViewDate)) calSyncLabel(cur);
+}, 60), { passive: true });
 
 // Same underlying data as month view, just scoped to one week and given
 // taller cells — since there's only 7 cells total instead of up to ~35,
@@ -3728,7 +3775,7 @@ function renderWeekGrid(units) {
             <div class="week-row-units">${unitsHtml}</div>
         </div>`;
     }
-    grid.classList.remove('day-mode');
+    grid.classList.remove('day-mode', 'cont-mode');
     grid.classList.add('week-mode');
     grid.innerHTML = html;
 
@@ -3744,6 +3791,7 @@ function renderWeekGrid(units) {
 
 function renderDayView(dateObj, dayUnits) {
     const grid = document.getElementById('calGrid');
+    grid.classList.remove('cont-mode');
     grid.classList.add('day-mode');
 
     const dateLabel = dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -3783,17 +3831,25 @@ function renderDayView(dateObj, dayUnits) {
     });
 }
 
+// Month view: ‹ › scroll to the previous / next month (the months are one
+// continuous list). Week view still steps a week at a time.
+function calStepMonth(dir) {
+    const cur = calMonthKey(calViewDate), i = calMonthKeys.indexOf(cur);
+    const d = new Date(calViewDate.getFullYear(), calViewDate.getMonth() + dir, 1), key = calMonthKey(d);
+    if (calFocusedDay || !document.querySelector(`#calGrid .cal-month[data-month="${key}"]`)) {
+        calFocusedDay = null; calViewDate = d; calScrollTarget = key; renderCalendar(); return;
+    }
+    calSyncLabel(key);
+    calScrollToMonth(key, true);
+    void i;
+}
 document.getElementById('calPrevBtn').addEventListener('click', () => {
-    calFocusedDay = null;
-    if (calViewMode === 'week') calViewDate.setDate(calViewDate.getDate() - 7);
-    else calViewDate.setMonth(calViewDate.getMonth() - 1);
-    renderCalendar();
+    if (calViewMode === 'week') { calFocusedDay = null; calViewDate.setDate(calViewDate.getDate() - 7); renderCalendar(); return; }
+    calStepMonth(-1);
 });
 document.getElementById('calNextBtn').addEventListener('click', () => {
-    calFocusedDay = null;
-    if (calViewMode === 'week') calViewDate.setDate(calViewDate.getDate() + 7);
-    else calViewDate.setMonth(calViewDate.getMonth() + 1);
-    renderCalendar();
+    if (calViewMode === 'week') { calFocusedDay = null; calViewDate.setDate(calViewDate.getDate() + 7); renderCalendar(); return; }
+    calStepMonth(1);
 });
 document.getElementById('calTodayBtn').addEventListener('click', () => {
     // Opens straight into today's day view, rather than just landing on
@@ -18962,7 +19018,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.219';
+const APP_VERSION = '1.220';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }

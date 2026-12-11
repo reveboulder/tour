@@ -1209,6 +1209,17 @@
         padding: 10px 14px;
         margin-bottom: 16px;
     }
+    /* Pinned while the months scroll by. */
+    /* The page scrolls (not this column), so the toolbar can pin to it. */
+    #tab-availability .avail-main { overflow: visible; min-width: 0; }
+    #tab-availability .avail-cal-toolbar { position: sticky; top: 0; z-index: 25; box-shadow: 0 4px 10px rgba(0,0,0,.05); }
+    .avail-cal-grid.cont-mode { display: block; }
+    .cal-month { margin-bottom: 22px; }
+    .cal-month-h { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; padding: 4px 2px 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+    .cal-month-h b { font-size: 17px; }
+    .cal-month-h span { font-size: 11.5px; color: var(--ink-soft); }
+    .cal-month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    @media (max-width: 480px) { .cal-month-grid { gap: 3px; } }
     .cal-toolbar-top { display: flex; align-items: center; gap: 10px; }
     .cal-toolbar-bottom {
         display: flex;
@@ -1864,6 +1875,7 @@
     .save-note.saving { color: var(--ink-soft); }
     .save-note.saved { color: var(--good); }
     .save-note.failed { color: #c0392b; }
+    #prospectPublishNote { display: block; line-height: 1.4; }
     .save-note.saving::before { content: ""; width: 9px; height: 9px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: save-spin .8s linear infinite; }
     .save-note-right { margin: 0 0 0 auto; }
     .renewal-save-row { max-width: 900px; min-width: 640px; margin: -8px auto 4px; display: flex; justify-content: flex-end; }

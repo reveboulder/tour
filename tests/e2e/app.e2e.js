@@ -406,6 +406,22 @@ async function check(name, fn) {
             assert.equal((buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1, 'one page');
         });
 
+        await check('Availability: months scroll continuously; ‹ › scroll to the next month; pamphlets show Quote Valid Until', async () => {
+            await p.evaluate(() => { switchTab('availability'); });
+            await p.waitForTimeout(400);
+            const a = await p.evaluate(() => ({ months: [...document.querySelectorAll('#calGrid .cal-month')].map(x => x.dataset.month), label: document.getElementById('calMonthLabel').textContent }));
+            assert.ok(a.months.length >= 3, 'several months in one scroll: ' + a.months);
+            await p.click('#calNextBtn'); await p.waitForTimeout(900);
+            const b = await p.evaluate(() => document.getElementById('calMonthLabel').textContent);
+            assert.notEqual(b, a.label, 'label follows the next month');
+            assert.equal(await p.evaluate(() => document.querySelectorAll('#calGrid .cal-month').length), a.months.length, 'still one continuous list');
+            await p.evaluate(() => { window.scrollTo(0, 0); switchTab('tour'); selectUnit('1225'); });
+            await p.waitForTimeout(600);
+            const q = await p.evaluate(() => { const r = [...document.querySelectorAll('.flyer-card tr')].find(t => /Quote Valid Until/.test(t.textContent)); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; });
+            assert.match(q, /Quote Valid Until: \w{3}, \w{3} \d+, \d+:00 (AM|PM)/);
+            assert.equal(await p.evaluate(() => quoteValidUntilText(new Date('2026-12-11T09:27:00'))), 'Sun, Dec 13, 10:00 AM', 'rounds up to the hour, plus 48 hours');
+        });
+
         // ---- Prospect site: today's pricing is published on upload ----
         await check('Prospect site: the pricing snapshot is published to GitHub with the key, and confirmed', async () => {
             const r = await p.evaluate(async () => {
