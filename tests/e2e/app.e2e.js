@@ -406,6 +406,53 @@ async function check(name, fn) {
             assert.equal((buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length, 1, 'one page');
         });
 
+        // ---- Prospect site: today's pricing is published on upload ----
+        await check('Prospect site: the pricing snapshot is published to GitHub with the key, and confirmed', async () => {
+            const r = await p.evaluate(async () => {
+                const calls = [], realFetch = window.fetch, mode = APP_MODE, key = PROSPECT_PUB, meta = PRICING_META, sum = PRICING_SUMMARY;
+                try {
+                    PRICING_SUMMARY = buildSamplePricingSummary(); PRICING_META = { uploadedAt: '2026-12-11T16:05:00.000Z' };
+                    APP_MODE = 'live';
+                    // No key: nothing is sent, and the note says how to set it up.
+                    PROSPECT_PUB = { token: '', t: 0 };
+                    const none = await prospectPublish(true);
+                    const noneNote = document.getElementById('prospectPublishNote').textContent;
+                    // With a key: GitHub (stood in for here) gets the file.
+                    PROSPECT_PUB = { token: 'test-key', t: 1 };
+                    window.fetch = async (url, o) => { calls.push({ url, method: (o && o.method) || 'GET', auth: o && o.headers && o.headers.Authorization, body: o && o.body ? JSON.parse(o.body) : null }); return o && o.method === 'PUT' ? new Response('{}', { status: 200 }) : new Response(JSON.stringify({ sha: 'abc' }), { status: 200 }); };
+                    const ok = await prospectPublish(true);
+                    const dialog = document.querySelector('.door-dialog') ? document.querySelector('.door-dialog').innerText : '';
+                    if (document.querySelector('.door-dialog button[type=submit]')) document.querySelector('.door-dialog button[type=submit]').click();
+                    const put = calls.find(c => c.method === 'PUT');
+                    const snap = put ? JSON.parse(decodeURIComponent(escape(atob(put.body.content)))) : null;
+                    // A refused key says so.
+                    window.fetch = async () => new Response('{}', { status: 401 });
+                    const bad = await prospectPublish(true);
+                    const badNote = document.getElementById('prospectPublishNote').textContent;
+                    return { none, noneNote, ok, calls: calls.map(c => c.method + ' ' + c.url + ' ' + c.auth), sha: put && put.body.sha, msg: put && put.body.message, snap, dialog, bad, badNote };
+                } finally { window.fetch = realFetch; APP_MODE = mode; PROSPECT_PUB = key; PRICING_META = meta; PRICING_SUMMARY = sum; }
+            });
+            assert.equal(r.none.ok, false); assert.match(r.noneNote, /Admin › Settings › Prospect Site/);
+            assert.equal(r.ok.ok, true, JSON.stringify(r));
+            assert.deepEqual(r.calls, ['GET https://api.github.com/repos/reveboulder/prospect/contents/pricing.json Bearer test-key', 'PUT https://api.github.com/repos/reveboulder/prospect/contents/pricing.json Bearer test-key']);
+            assert.equal(r.sha, 'abc', 'replaces the current file');
+            assert.match(r.msg, /^Pricing as of /);
+            assert.equal(r.snap.v, 1); assert.equal(r.snap.asOf, '2026-12-11T16:05:00.000Z', 'asOf is the upload time');
+            const u = Object.values(r.snap.units)[0];
+            assert.ok(u.best && u.best.price > 0 && u.terms['12'] > 0 && /^\d{4}-\d{2}-\d{2}$/.test(u.date), JSON.stringify(u));
+            assert.ok(!JSON.stringify(r.snap).match(/commission|mailbox|yardi|first|last|email/i), 'no private fields');
+            assert.match(r.dialog, /Prospect site published[\s\S]*pricing as of/);
+            assert.equal(r.bad.ok, false); assert.match(r.badNote, /publish key was refused/);
+        });
+
+        await check('Prospect site: the Owner sets the publish key in Admin › Settings › Prospect Site', async () => {
+            await p.evaluate(() => { document.getElementById('prospectSettingsToggle').scrollIntoView(); document.getElementById('prospectSettingsToggle').click(); });
+            await p.waitForTimeout(200);
+            assert.ok(await p.locator('#prospectSettingsBody #prospectKeyInput').count() === 1, 'key field for the Owner');
+            assert.match(await p.textContent('#prospectSettingsBody'), /48 hours/);
+            await p.evaluate(() => document.getElementById('prospectSettingsToggle').click());
+        });
+
         // ---- Residents: personal Resident Guide link ----
         await check('Residents: Resident link shows a link to send, one per resident, with the name and unit in a code', async () => {
             await p.evaluate(() => {

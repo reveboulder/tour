@@ -442,6 +442,7 @@ document.getElementById('pricingFileInput').addEventListener('change', (e) => {
             if (BACKEND_URL) backendPush('pricing-summary', { summary: PRICING_SUMMARY, meta: PRICING_META });
             pricingArchiveToDrive(String(reader.result));
             pricingSaveToDocs(String(reader.result));
+            prospectPublish(true);
             renderPricingStatus();
             rebuildFloorplanFilter();
             rebuildAvailFilters();
@@ -18961,7 +18962,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.218';
+const APP_VERSION = '1.219';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19713,6 +19714,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Click a section to see its pages in the second row (it opens the page you used last there).", "Turns: the unit turn tracker.", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist (prospects and the storage locker waitlist) and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data), Renewals (renewal decisions & offers) and Lockers (rented storage lockers).", "Property: Sitemap (site map, video tours and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup, Email Templates and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO tables, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for agents, the shared backend, Backend Health and the property profile) and Settings (Light/Dark, Refresh, Live/Test mode, Offline Use, Face ID Unlock, Market Rent Schedule). Signing in is the only password.", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 10},
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin › INFO still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 5},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
+    "builtin-prospect-site": {"title": "Publish Today's Pricing to the Prospect Site", "icon": "🌐", "category": "Leasing", "rev": 1, "steps": ["Upload today's pricing sheet as usual (Tour › Daily pricing sheet › Upload CSV). REVE Office then publishes the available units, move-in dates and rents to the prospect site (reveboulder.github.io/prospect) and confirms \"Prospect site published with pricing as of …\". It shows there in a minute or two.", "Prospects can only view it. Prices show for 48 hours after the sheet was uploaded; after that the site shows availability only, with a note to contact the office, until the next upload.", "A quote on the site (an apartment's prices) is valid for 48 hours from the hour it's viewed, rounded up: viewed at 9:27 AM, valid until 10:00 AM two days later.", "If it says the prospect site isn't set up, or the publish key was refused, the Owner adds a new key in Admin › Settings › Prospect Site (steps in the prospect repo's README). \"Publish now\" there publishes the current sheet again; it doesn't extend the 48 hours."]},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS, and website forms that put each label (Name, Email, Phone…) on its own line. Apartments asked for by number (e.g. \"Unit 1332\") are ticked first when available. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; \"Create email draft\" and \"Save to Waitlist\" are at the top of that card. Every other available unit is listed below the matches in the same scrolling box, and the Find a unit box narrows it (e.g. 1204, A3, 2-Bed, Bldg 4); tick any of them, up to 5. The ticked units are shown above the list; click one to untick it. Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Every lead you create an email draft for is saved to the Prospects list at the bottom of the page (shared with the other agents), with the units sent and the date. \"Save to Waitlist\" also adds them (tagged Waitlist), and a tour completed in Today's Tours adds them tagged Toured, with the tour date in the notes. Sending the same person more pamphlets adds to their units. Entries with the same email, phone or name are flagged \"Possible duplicate\" (hover to see which).", "In the list, type notes and a Last contacted note (e.g. \"12/12 called, left VM\"). \"Edit\" lets you change the name, phone, email and date sent, remove a unit (click its ×) or add one (type the unit number and click Add); click Done when finished. \"Add to Waitlist\" moves them to the Waitlist, \"Applied\" starts a new Residents row (name, agent, Date Applied today and their move-in), and \"Cancel\" deletes them from the list.", "Clear empties the top of the page; the saved list stays."], "rev": 6},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony. Status (Expiring only): Notice, Current or Renewed.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 6},
     "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on vacant one-bed units or 4 weeks free on all else\"). It's read into rules for you — shown under the box, with \"Fill rules from terms\" to copy them into the rule boxes; while the rule boxes are empty, the terms are used as the rules. Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units, in plain words: unit numbers (1204, 1338), floorplans (A9), types (studio, one-bed, 1 bed, 1BR, 2 bedrooms, townhome, live/work, LW, PH), availability (vacant, immediate, available now, move-in ready), floor (4th floor), building (building 3), or amenity (mountain view, corner, balcony). Words in one entry combine — \"vacant one-bed units\" means 1-beds available now; commas or \"or\" list alternatives. \"All else\", \"everything else\" or \"the rest\" covers every unit not in an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 4},
@@ -22483,7 +22485,7 @@ function appDialog(opts) {
             ${opts.text ? `<div class="empty-note" style="margin:0;">${escapeHtml(opts.text)}</div>` : ''}
             ${opts.input !== undefined ? `<input type="text" class="wl-field door-dialog-input" autocomplete="off" placeholder="${escapeAttr(opts.placeholder || '')}" value="${escapeAttr(opts.input)}" style="width:100%;box-sizing:border-box;">` : ''}
             ${opts.select ? `<select class="wl-field door-dialog-select" style="width:100%;box-sizing:border-box;">${opts.select.map(o => `<option value="${escapeAttr(o.value)}">${escapeHtml(o.label)}</option>`).join('')}</select>` : ''}
-            <div class="vault-modal-foot"><button type="button" class="btn small door-dialog-cancel">Cancel</button><button type="submit" class="btn small primary">${escapeHtml(opts.ok || 'OK')}</button></div>
+            <div class="vault-modal-foot">${opts.noCancel ? '' : '<button type="button" class="btn small door-dialog-cancel">Cancel</button>'}<button type="submit" class="btn small primary">${escapeHtml(opts.ok || 'OK')}</button></div>
         </form>`;
         const done = v => { m.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
         const onKey = e => { if (e.key === 'Escape') done(null); };
@@ -22495,7 +22497,7 @@ function appDialog(opts) {
             if (inp && !value) { inp.focus(); return; }
             done({ value, choice: s ? s.value : '' });
         });
-        m.querySelector('.door-dialog-cancel').onclick = () => done(null);
+        if (m.querySelector('.door-dialog-cancel')) m.querySelector('.door-dialog-cancel').onclick = () => done(null);
         m.addEventListener('click', e => { if (e.target === m) done(null); });
         document.body.appendChild(m);
         const first = m.querySelector('.door-dialog-input') || m.querySelector('button[type=submit]');
@@ -24598,6 +24600,142 @@ function prListAddUnit(id, tr) {
     prListRender();
     PROSPECTS_READY = true;
     pullProspectsFromBackend();
+})();
+
+/* ============================================================
+   PROSPECT SITE PUBLISHING (reveboulder.github.io/prospect)
+   When an agent uploads the daily pricing sheet, the public part of it
+   (available units, move-in dates, rent by lease term, the concession) is
+   written to pricing.json in the reveboulder/prospect repo, and GitHub
+   Pages puts it live within a minute or two. Prospects can only read it.
+   Writing needs the publish key: a GitHub fine-grained token that can only
+   change that one repo. The Owner adds it once in Admin › Settings ›
+   Prospect Site; it's shared with signed-in agents through the backend.
+   The prospect site shows prices for 48 hours after "asOf" (the time the
+   sheet was uploaded), so publishing an old sheet again never extends it.
+   ============================================================ */
+const PROSPECT_REPO = 'reveboulder/prospect', PROSPECT_FILE = 'pricing.json', PROSPECT_SITE_URL = 'https://reveboulder.github.io/prospect/';
+const PROSPECT_KEY_BACKEND = 'prospect-publish-key', PROSPECT_KEY_LOCAL = 'reve-prospect-publish-key';
+const PROSPECT_STATUS_BACKEND = 'prospect-publish-status';
+let PROSPECT_PUB = { token: '', t: 0 };
+try { PROSPECT_PUB = JSON.parse(localStorage.getItem(PROSPECT_KEY_LOCAL) || 'null') || PROSPECT_PUB; } catch (e) {}
+let PROSPECT_STATUS = null;   // { asOf, at, by, ok }
+async function prospectKeyPull() {
+    if (!BACKEND_URL || APP_MODE === 'test') return;
+    const r = await backendPullChecked(PROSPECT_KEY_BACKEND);
+    if (r && typeof r.token === 'string' && (r.t || 0) >= (PROSPECT_PUB.t || 0)) { PROSPECT_PUB = r; try { localStorage.setItem(PROSPECT_KEY_LOCAL, JSON.stringify(r)); } catch (e) {} }
+    const st = await backendPullChecked(PROSPECT_STATUS_BACKEND);
+    if (st && st.at) PROSPECT_STATUS = st;
+    prospectRenderSettings();
+}
+// The public snapshot of today's pricing sheet.
+function prospectSnapshot() {
+    const units = {};
+    Object.keys(PRICING_SUMMARY || {}).forEach(unit => {
+        const p = PRICING_SUMMARY[unit], u = byUnit[unit];
+        if (!p || !u) return;
+        const terms = {};
+        Object.keys(p.allTerms || {}).forEach(t => { const v = Math.round(+p.allTerms[t]); if (v > 0) terms[t] = v; });
+        const bestTerm = parseTermNum(p.bestTerm), bestPrice = Math.round(parsePriceNum(p.bestPrice) || 0);
+        const rule = findMatchingConcessionRule(u), c = rule ? concessionParse(rule.weeks, rule.kind) : null;
+        units[unit] = {
+            date: p.availableSortKey !== undefined && isFinite(p.availableSortKey) ? isoDate(new Date(p.availableSortKey)) : '',
+            best: bestPrice && bestTerm ? { term: bestTerm, price: bestPrice } : null,
+            terms,
+            conc: c ? { kind: c.kind, value: c.value } : null
+        };
+    });
+    return { v: 1, asOf: PRICING_META && PRICING_META.uploadedAt, publishedAt: new Date().toISOString(), units };
+}
+const prospectWhen = iso => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// GitHub's contents API: read the current file's sha, then write the new one.
+function prospectGithub(method, body) {
+    return fetch(`https://api.github.com/repos/${PROSPECT_REPO}/contents/${PROSPECT_FILE}`, {
+        method, cache: 'no-store',
+        headers: Object.assign({ Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + PROSPECT_PUB.token, 'X-GitHub-Api-Version': '2022-11-28' }, body ? { 'Content-Type': 'application/json' } : {}),
+        body: body ? JSON.stringify(body) : undefined
+    });
+}
+let prospectBusy = false;
+async function prospectPublish(auto) {
+    const note = document.getElementById('prospectPublishNote');
+    if (!note || APP_MODE === 'test') return { ok: false, skipped: true };
+    if (!PRICING_META || !Object.keys(PRICING_SUMMARY || {}).length) return { ok: false, skipped: true };
+    if (!PROSPECT_PUB.token) {
+        note.className = 'save-note failed';
+        note.textContent = 'Prospect site not published: it isn’t set up yet. The Owner adds the publish key in Admin › Settings › Prospect Site.';
+        return { ok: false };
+    }
+    if (prospectBusy) return { ok: false };
+    prospectBusy = true;
+    const snap = prospectSnapshot();
+    note.className = 'save-note saving';
+    note.textContent = 'Publishing today’s pricing to the prospect site…';
+    const refused = st => st === 401 || st === 403 ? 'the publish key was refused (it may have expired; the Owner can add a new one in Admin › Settings › Prospect Site)' : 'GitHub answered ' + st;
+    try {
+        let sha;
+        const cur = await prospectGithub('GET');
+        if (cur.ok) sha = (await cur.json()).sha;
+        else if (cur.status !== 404) throw new Error(refused(cur.status));
+        const content = btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
+        const put = await prospectGithub('PUT', { message: `Pricing as of ${prospectWhen(snap.asOf)}`, content, sha });
+        if (!put.ok) throw new Error(refused(put.status));
+        PROSPECT_STATUS = { asOf: snap.asOf, at: snap.publishedAt, by: AGENT || '', ok: true };
+        if (BACKEND_URL) backendPush(PROSPECT_STATUS_BACKEND, PROSPECT_STATUS);
+        const until = prospectWhen(new Date(Date.parse(snap.asOf) + 48 * 3600000).toISOString());
+        note.className = 'save-note saved';
+        note.innerHTML = `Prospect site published with pricing as of <b>${escapeHtml(prospectWhen(snap.asOf))}</b> (${Object.keys(snap.units).length} units). Live at <a href="${PROSPECT_SITE_URL}" target="_blank" rel="noopener">reveboulder.github.io/prospect</a> in a minute or two; prices show there until ${escapeHtml(until)}.`;
+        agentLog('save', 'Published pricing to the prospect site');
+        prospectRenderSettings();
+        appDialog({ title: 'Prospect site published', text: `The prospect site has been published with pricing as of ${prospectWhen(snap.asOf)}. It will show there in a minute or two, and prices stay up until ${until}.`, ok: 'OK', noCancel: true });
+        return { ok: true };
+    } catch (err) {
+        console.error(err);
+        const msg = err && err.message ? err.message : 'it couldn’t reach GitHub';
+        note.className = 'save-note failed';
+        note.innerHTML = `Prospect site not published: ${escapeHtml(msg)}. <button type="button" class="ag-link" id="prospectRetry">Publish again</button>`;
+        document.getElementById('prospectRetry').onclick = () => prospectPublish(false);
+        return { ok: false, error: msg };
+    } finally { prospectBusy = false; }
+}
+// Admin › Settings › Prospect Site: the Owner sets the publish key.
+function prospectRenderSettings() {
+    const box = document.getElementById('prospectSettingsBody');
+    if (!box) return;
+    const owner = agentIsOwner();
+    const st = PROSPECT_STATUS && PROSPECT_STATUS.at ? `Last published ${escapeHtml(prospectWhen(PROSPECT_STATUS.at))}${PROSPECT_STATUS.by ? ' by ' + escapeHtml(PROSPECT_STATUS.by) : ''}, with pricing as of ${escapeHtml(prospectWhen(PROSPECT_STATUS.asOf))}.` : 'Not published from REVE Office yet.';
+    box.innerHTML = `<p class="empty-note" style="font-size:12.5px;">Each time an agent uploads the daily pricing sheet, today’s available units, move-in dates and rents are published to <a href="${PROSPECT_SITE_URL}" target="_blank" rel="noopener">reveboulder.github.io/prospect</a>. Prices show there for 48 hours; after that the site shows availability only, with a note to contact the office.</p>
+        <p style="font-size:13px;margin:6px 0;">${st}</p>
+        <p style="font-size:13px;margin:6px 0;">Publish key: <b>${PROSPECT_PUB.token ? 'set' : 'not set'}</b>${PROSPECT_PUB.token && PROSPECT_PUB.by ? ' (by ' + escapeHtml(PROSPECT_PUB.by) + ')' : ''}</p>
+        ${owner ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+            <input type="password" class="wl-field" id="prospectKeyInput" autocomplete="off" placeholder="${PROSPECT_PUB.token ? 'Paste a new key to replace it' : 'Paste the GitHub publish key'}" style="flex:1;min-width:220px;">
+            <button type="button" class="btn small primary" id="prospectKeySave" style="width:auto;">Save key</button>
+            <button type="button" class="btn small" id="prospectPublishNow" style="width:auto;"${PROSPECT_PUB.token ? '' : ' disabled'}>Publish now</button>
+        </div><div class="empty-note" id="prospectKeyMsg" style="margin-top:6px;font-size:12px;"></div>`
+        : '<p class="empty-note" style="font-size:12px;">Only the Owner can change the publish key.</p>'}`;
+    if (!owner) return;
+    document.getElementById('prospectKeySave').onclick = async () => {
+        const v = document.getElementById('prospectKeyInput').value.trim(), msg = document.getElementById('prospectKeyMsg');
+        if (!v) { msg.textContent = 'Paste the key first.'; return; }
+        msg.textContent = 'Checking the key with GitHub…';
+        let ok = false;
+        try { const r = await fetch(`https://api.github.com/repos/${PROSPECT_REPO}`, { headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + v } }); ok = r.ok && !!((await r.json()).permissions || {}).push; } catch (e) { ok = false; }
+        if (!ok) { msg.textContent = 'GitHub didn’t accept that key for reveboulder/prospect (it needs Contents: Read and write). Nothing was saved.'; return; }
+        PROSPECT_PUB = { token: v, t: Date.now(), by: AGENT || '' };
+        try { localStorage.setItem(PROSPECT_KEY_LOCAL, JSON.stringify(PROSPECT_PUB)); } catch (e) {}
+        if (BACKEND_URL && APP_MODE !== 'test') backendPush(PROSPECT_KEY_BACKEND, PROSPECT_PUB);
+        prospectRenderSettings();
+        document.getElementById('prospectKeyMsg').textContent = 'Saved. Publishing now happens automatically with each daily pricing upload.';
+    };
+    document.getElementById('prospectPublishNow').onclick = () => {
+        if (!PRICING_META) { document.getElementById('prospectKeyMsg').textContent = 'Upload today’s pricing sheet first (Tour › Daily pricing sheet).'; return; }
+        prospectPublish(false);
+    };
+}
+(function prospectWire() {
+    const t = document.getElementById('prospectSettingsToggle'), body = document.getElementById('prospectSettingsBody');
+    if (t && body) t.addEventListener('click', () => { const open = body.style.display === 'none'; body.style.display = open ? '' : 'none'; t.classList.toggle('open', open); if (open) { prospectRenderSettings(); prospectKeyPull(); } });
+    prospectKeyPull();
 })();
 
 /* ============================================================
