@@ -40,7 +40,7 @@ async function check(name, fn) {
         const ctx = await browser.newContext({ serviceWorkers: 'block', ...opts });
         await ctx.route('**/*', route => {
             const url = route.request().url();
-            const lib = process.env.LIB_DIR && (/xlsx\.full\.min\.js/.test(url) ? 'xlsx/dist/xlsx.full.min.js' : /jszip\.min\.js/.test(url) ? 'jszip/dist/jszip.min.js' : /jspdf\.umd\.min\.js/.test(url) ? 'jspdf/dist/jspdf.umd.min.js' : /html2canvas\.min\.js/.test(url) ? 'html2canvas/dist/html2canvas.min.js' : null);
+            const lib = process.env.LIB_DIR && (/xlsx\.full\.min\.js/.test(url) ? 'xlsx/dist/xlsx.full.min.js' : /jszip\.min\.js/.test(url) ? 'jszip/dist/jszip.min.js' : /jspdf\.umd\.min\.js/.test(url) ? 'jspdf/dist/jspdf.umd.min.js' : /html2canvas\.min\.js/.test(url) ? 'html2canvas/dist/html2canvas.min.js' : /pdf-lib\.min\.js/.test(url) ? 'pdf-lib/dist/pdf-lib.min.js' : null);
             if (lib) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(process.env.LIB_DIR, lib)) });
             return url.startsWith(origin) ? route.continue() : route.abort();
         });
@@ -278,6 +278,34 @@ async function check(name, fn) {
             // Resetting another agent's sign-in password stays Owner-only.
             const ownerOnly = await p.evaluate(() => { const was = AGENT; AGENT = 'Someone New'; agentAdminRender(); const html = document.getElementById('agentAdminBody').innerHTML; AGENT = was; agentAdminRender(); return { resetBtns: (html.match(/data-ag-reset/g) || []).length, note: /Only the Owner/.test(html) }; });
             assert.deepEqual(ownerOnly, { resetBtns: 0, note: true });
+        });
+
+        await check('Quantum Fiber: the Welcome Letter email attaches only the signed-in agent\'s copy; the Owner sets each referral ID in Agents', async () => {
+            const r = await p.evaluate(async () => {
+                const pick = async who => { const q = await qfMoveInDocs(who); return { qf: q.docs.filter(d => d.referral).map(d => d.referral), made: q.made && q.made.name, drop: q.drop.length, others: q.docs.filter(d => !d.referral).length }; };
+                const out = { justin: await pick('Justin Fox'), madi: await pick('Madi Lillie'), david: await pick('David Brooke') };
+                // The Owner types an ID in Admin › Agents.
+                agentAdminRender();
+                const inp = document.querySelector('[data-ag-ref="David Brooke"]');
+                out.field = { justin: document.querySelector('[data-ag-ref="Justin Fox"]').value, madi: document.querySelector('[data-ag-ref="Madi Lillie"]').value, david: inp.value };
+                inp.value = '555123'; inp.dispatchEvent(new Event('change', { bubbles: true }));
+                await new Promise(res => setTimeout(res, 300));
+                out.saved = agentReferral('David Brooke');
+                const d = await qfMoveInDocs('David Brooke');
+                out.newId = { qf: d.docs.filter(x => x.referral).length, made: d.made && d.made.name, drop: d.drop.length };
+                const doc = await PDFLib.PDFDocument.load(await d.made.blob.arrayBuffer());
+                out.pages = doc.getPageCount();
+                AGENT_LIST.referral = {};
+                return out;
+            });
+            assert.deepEqual(r.justin, { qf: ['407306'], made: null, drop: 1, others: r.justin.others });
+            assert.deepEqual(r.madi, { qf: ['412096'], made: null, drop: 1, others: r.justin.others });
+            assert.deepEqual(r.david.qf, ['407306'], 'no ID: the Owner\'s copy');
+            assert.ok(r.justin.others >= 8, 'the other Move-in Docs still go');
+            assert.deepEqual(r.field, { justin: '407306', madi: '412096', david: '' });
+            assert.equal(r.saved, '555123');
+            assert.deepEqual(r.newId, { qf: 0, made: 'Quantum_Fiber_Internet_555123.pdf', drop: 2 });
+            assert.equal(r.pages, 1);
         });
 
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
