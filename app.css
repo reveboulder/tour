@@ -126,7 +126,9 @@
     body.dark-mode .ag-log-bar input[type="search"] { background: var(--dm-card-alt, #2b2b2b); color: inherit; }
     .ag-agent .btn { width: auto; flex: none; }
     .ag-title { width: auto; flex: 0 1 220px; font-size: 12.5px; padding: 6px 8px; }
-    @media (max-width: 640px) { .ag-agent { flex-wrap: wrap; } .ag-title { flex: 1 1 100%; order: 3; } }
+    .ag-ref { display: flex; flex-direction: column; flex: none; font-size: 10.5px; color: var(--muted, #6b6b6b); gap: 2px; }
+    .ag-agent .ag-ref input[type="text"] { width: 96px; min-width: 0; font-size: 12.5px; padding: 5px 7px; font-variant-numeric: tabular-nums; }
+    @media (max-width: 640px) { .ag-agent { flex-wrap: wrap; } .ag-title { flex: 1 1 100%; order: 3; } .ag-ref { order: 4; } }
     .agent-confirm .vault-modal-card { max-width: 380px; }
     .ac-row { display: flex; align-items: center; gap: 10px; padding: 6px 0 2px; }
     .ac-chip { width: 34px; height: 34px; font-size: 12px; }
