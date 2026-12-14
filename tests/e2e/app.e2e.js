@@ -369,7 +369,15 @@ async function check(name, fn) {
             await p.click('.svc-howto'); await p.waitForTimeout(200);
             assert.equal(await p.textContent('#howtoDetailTitle'), 'Prepare a Welcome Letter');
             await p.click('#howtoDetailCloseBtn');
-            await p.evaluate(async () => { await VAULTS.passwords.lock(); INFO_LISTS.services.rows = []; });
+            // Web services | Vendors, and a Quick Guide saved for later.
+            assert.deepEqual(await p.$$eval('.svc-half', h => h.map(x => [x.dataset.kind, [...x.querySelectorAll('.svc-name')].map(n => n.textContent)])), [['web', ['Example Forms', 'Other Co']], ['vendor', []]]);
+            await p.click('.svc-card[data-svc="e2esvc2"]'); await p.click('.svc-edit'); await p.check('input[name="svcKind"][value="vendor"]'); await p.click('.svc-save'); await p.click('.svc-done');
+            assert.deepEqual(await p.$$eval('.svc-half[data-kind="vendor"] .svc-name', e => e.map(x => x.textContent)), ['Other Co']);
+            await p.click('.svc-bar .svc-quick'); await p.fill('.htreq-svc', 'Example Forms'); await p.fill('.htreq-text', 'How to renew a lease'); await p.click('.htreq-save');
+            const req = await p.evaluate(() => { const r = htreqLive()[0]; return { svc: r.c.service, text: r.c.text, md: htreqMarkdown(htreqLive()).includes(`(${r.id}) [Example Forms] by Justin Fox: How to renew a lease`) }; });
+            assert.deepEqual(req, { svc: 'Example Forms', text: 'How to renew a lease', md: true });
+            assert.match(await p.textContent('#htreqBox'), /How to renew a lease/);
+            await p.evaluate(async () => { await VAULTS.passwords.lock(); INFO_LISTS.services.rows = []; HTREQ = []; htreqPersist(); htreqRender(); });
         });
 
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {

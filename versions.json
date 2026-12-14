@@ -1,5 +1,11 @@
 [
  {
+  "v": "1.229",
+  "date": "2026-12-14",
+  "title": "Web services and vendors; Quick Guides",
+  "notes": "Admin › INFO › Services is split into Web services and Vendors (type set in Edit). + Add a Quick Guide saves a description of a How-to guide for later (Help › How-To › Saved for later), to be turned into a guide in a future update."
+ },
+ {
   "v": "1.228",
   "date": "2026-12-14",
   "title": "Service contacts and How-to drafts",

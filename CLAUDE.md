@@ -46,3 +46,20 @@ future updates to Google Drive as a plain-text file:
    Help › Suggest Improvements list and rewrites the Drive copy without it.
    Ideas the user wants saved for later go in `SUGG_SEEDS` (added once per
    device). Don't edit the Drive file directly; the app overwrites it.
+
+## How-to requests (Quick Guides) — also at the start of every session
+
+Agents describe guides they want with "+ Add a Quick Guide" (Admin › INFO ›
+Services, each service card, Help › How-To). The app shares the list and
+copies it to Google Drive as `REVE Office/How-to requests.md`
+(`- [ ] date (h...) [service] by agent: text`).
+
+1. Read that file with the Google Drive connector (search for "How-to
+   requests.md"). If it isn't available, say so and carry on.
+2. List the requests for the user and propose a guide for each (title,
+   category, steps; for a service, a `service` list of its websites and names
+   so it shows on that service's card). Ask before adding them — every session.
+3. Add approved guides to `HOWTO_BUILTIN_GUIDES` in `app.js` (with `rev`), then
+   add each request's id (the `(h...)`) to `HOWTO_REQ_BUILT`: the app removes
+   it from Help › How-To › Saved for later and rewrites the Drive file. Don't
+   edit the Drive file directly.

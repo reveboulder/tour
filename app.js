@@ -17156,6 +17156,9 @@ ${cfg.controlsTop ? "" : CTRL_TOP}`;
    howtos (How-to guide ids, one per line). */
 const SVC_LOGO_W = 400, SVC_LOGO_H = 200;   // logos are 2:1
 let SVC_OPEN = null;   // id of the service whose details are open
+// Two halves of the page: web services (logins) and vendors. kind is set in Edit; older rows are web services.
+const SVC_KINDS = [{ id: 'web', label: 'Web services', one: 'Service' }, { id: 'vendor', label: 'Vendors', one: 'Vendor' }];
+function svcKind(c) { return c && c.kind === 'vendor' ? 'vendor' : 'web'; }
 function svcNorm(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
 function svcDomain(v) { const u = normalizeWebUrl(v); if (!u) return ''; try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } }
 function svcInitials(n) { const w = String(n || '?').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '')[1] || '')).toUpperCase(); }
@@ -17228,22 +17231,28 @@ function svcRender(L, api) {
     if (!P.dataset.svcBuilt) {
         P.dataset.svcBuilt = '1';
         P.innerHTML = `<p class="empty-note" style="font-size:12.5px;margin-top:0;">${L.cfg.intro} Click a card for its website, login, support contacts and How-to guides.</p>
-            <div class="svc-bar"><input type="search" class="wl-field svc-search" placeholder="Search services…" aria-label="Search services"><button type="button" class="btn small primary svc-add">+ Add Service</button></div>
-            <div class="svc-grid"></div>`;
+            <div class="svc-bar"><input type="search" class="wl-field svc-search" placeholder="Search services and vendors\u2026" aria-label="Search services and vendors"><button type="button" class="btn small svc-quick" data-htreq-add="">+ Add a Quick Guide</button></div>
+            <div class="svc-split">${SVC_KINDS.map(k => `<section class="svc-half" data-kind="${k.id}"><div class="svc-half-h"><h3>${k.label} <span class="svc-count"></span></h3><button type="button" class="btn small primary" data-svc-add="${k.id}">+ Add ${k.one}</button></div><div class="svc-grid"></div></section>`).join('')}</div>`;
         P.querySelector('.svc-search').addEventListener('input', () => svcRender(L, api));
-        P.querySelector('.svc-add').addEventListener('click', () => svcEdit(L, api, null));
-        P.querySelector('.svc-grid').addEventListener('click', e => { const c = e.target.closest('[data-svc]'); if (c) svcOpen(L, api, c.dataset.svc); });
+        P.querySelector('.svc-split').addEventListener('click', e => {
+            const a = e.target.closest('[data-svc-add]'); if (a) { svcEdit(L, api, null, a.dataset.svcAdd); return; }
+            const c = e.target.closest('[data-svc]'); if (c) svcOpen(L, api, c.dataset.svc);
+        });
     }
     const q = (P.querySelector('.svc-search').value || '').trim().toLowerCase();
     const rows = api.live().filter(r => r.c && (r.c.business || r.c.website))
         .filter(r => !q || ['business', 'website', 'support', 'supportPhone', 'supportEmail', 'contact', 'phone', 'alt'].some(k => String(r.c[k] || '').toLowerCase().includes(q)) || svcOthers(r.c).some(o => [o.name, o.phone, o.email].join(' ').toLowerCase().includes(q)))
         .sort((a, b) => String(a.c.business || '').localeCompare(String(b.c.business || ''), 'en', { sensitivity: 'base', numeric: true }));
-    P.querySelector('.svc-grid').innerHTML = rows.length ? rows.map(r => `<button type="button" class="svc-card" data-svc="${escapeAttr(r.id)}">
+    SVC_KINDS.forEach(k => {
+        const mine = rows.filter(r => svcKind(r.c) === k.id), half = P.querySelector(`.svc-half[data-kind="${k.id}"]`);
+        half.querySelector('.svc-count').textContent = mine.length ? `(${mine.length})` : '';
+        half.querySelector('.svc-grid').innerHTML = mine.length ? mine.map(r => `<button type="button" class="svc-card" data-svc="${escapeAttr(r.id)}">
             <span class="svc-logo-box">${svcLogoHtml(r.c, 'svc-logo')}</span>
             <span class="svc-name">${escapeHtml(r.c.business || svcDomain(r.c.website) || 'Service')}</span>
             <span class="svc-dom">${escapeHtml(svcDomain(r.c.website))}</span>
         </button>`).join('')
-        : `<div class="empty-note" style="grid-column:1/-1;text-align:center;padding:18px;">${q ? 'No services match.' : 'No services yet — click “+ Add Service”.'}</div>`;
+            : `<div class="empty-note svc-empty">${q ? 'None match.' : `None yet \u2014 click \u201c+ Add ${k.one}\u201d.`}</div>`;
+    });
     if (SVC_OPEN) { const ov = document.querySelector('.svc-modal[data-kind="view"]'); if (ov && !ov.contains(document.activeElement)) svcOpen(L, api, SVC_OPEN); }
 }
 function svcModal(kind, html) {
@@ -17282,7 +17291,7 @@ function svcOpen(L, api, id) {
         <div class="svc-sec"><div class="svc-sec-h">Login</div>${login}</div>
         <div class="svc-sec"><div class="svc-sec-h">Customer support</div>${supHtml || '<div class="svc-muted">None saved.</div>'}</div>
         ${others.length ? `<div class="svc-sec"><div class="svc-sec-h">Other contacts</div>${others.map(o => `<div class="svc-person">${o.name ? `<b>${escapeHtml(o.name)}</b>` : ''}${o.phone ? `<span>${svcTel(o.phone)}</span>` : ''}${o.email ? `<span>${svcMail(o.email)}</span>` : ''}</div>`).join('')}</div>` : ''}
-        <div class="svc-sec"><div class="svc-sec-h">How-to</div>${guides.length ? `<div class="svc-howtos">${guides.map(g => `<button type="button" class="btn small svc-howto" data-guide="${escapeAttr(g)}">${escapeHtml((HOWTO_GUIDES[g].icon || '📄') + ' ' + HOWTO_GUIDES[g].title)}</button>`).join('')}</div>` : `<div class="svc-muted">No How-to guides for ${escapeHtml(c.business || 'this service')} yet. Add one in Help › How-To, then pick it under Edit.</div>`}</div>
+        <div class="svc-sec"><div class="svc-sec-h svc-sec-hrow">How-to<button type="button" class="btn small svc-quick" data-htreq-add="${escapeAttr(c.business || '')}">+ Add a Quick Guide</button></div>${guides.length ? `<div class="svc-howtos">${guides.map(g => `<button type="button" class="btn small svc-howto" data-guide="${escapeAttr(g)}">${escapeHtml((HOWTO_GUIDES[g].icon || '📄') + ' ' + HOWTO_GUIDES[g].title)}</button>`).join('')}</div>` : `<div class="svc-muted">No How-to guides for ${escapeHtml(c.business || 'this service')} yet. Use + Add a Quick Guide to describe one, or add it in Help \u203a How-To and pick it under Edit.</div>`}</div>
         <div class="vault-modal-foot">${url ? `<a class="btn small" href="${escapeAttr(url)}" target="_blank" rel="noopener">Open website</a>` : ''}<button type="button" class="btn small svc-edit">Edit</button><button type="button" class="btn small primary svc-done">Done</button></div>`);
     const $ = sel => m.querySelector(sel);
     $('.svc-x').onclick = svcClose; $('.svc-done').onclick = svcClose;
@@ -17311,15 +17320,17 @@ function svcOpen(L, api, id) {
         $('.svc-pass').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     }
 }
-function svcEdit(L, api, id) {
+function svcEdit(L, api, id, kind0) {
     const r = id ? api.live().find(x => x.id === id) : null;
     const c = Object.assign({}, r ? r.c : {});
     const sup0 = svcSupport(c);
+    const kind = r ? svcKind(c) : (kind0 === 'vendor' ? 'vendor' : 'web');
     let logo = c.logo || '';
     const picked = new Set(String(c.howtos || '').split('\n').map(x => x.trim()).filter(Boolean));
     const field = (k, label, ph, area) => `<label>${label}${area ? `<textarea rows="2" data-svc-f="${k}" placeholder="${escapeAttr(ph || '')}">${escapeHtml(c[k] || '')}</textarea>` : `<input type="text" data-svc-f="${k}" value="${escapeAttr(c[k] || '')}" placeholder="${escapeAttr(ph || '')}" autocomplete="off">`}</label>`;
     const guideIds = Object.keys(HOWTO_GUIDES).filter(g => howtoVisible(HOWTO_GUIDES[g])).sort((a, b) => String(HOWTO_GUIDES[a].title).localeCompare(String(HOWTO_GUIDES[b].title)));
-    const m = svcModal('edit', `<div class="vault-modal-h">${r ? 'Edit ' + escapeHtml(c.business || 'service') : 'Add a service'}</div>
+    const m = svcModal('edit', `<div class="vault-modal-h">${r ? 'Edit ' + escapeHtml(c.business || 'service') : kind === 'vendor' ? 'Add a vendor' : 'Add a web service'}</div>
+        <div class="svc-kind" role="radiogroup" aria-label="Type">${SVC_KINDS.map(k => `<label class="svc-kind-opt"><input type="radio" name="svcKind" value="${k.id}"${k.id === kind ? ' checked' : ''}> ${k.id === 'web' ? 'Web service' : 'Vendor'}</label>`).join('')}</div>
         <div class="svc-logo-edit"><span class="svc-logo-box svc-logo-prev"></span><div class="svc-logo-btns"><label class="btn small svc-upload">Upload logo<input type="file" accept="image/*" hidden></label><button type="button" class="btn small svc-recrop" hidden>Adjust crop</button><button type="button" class="btn small svc-nologo" hidden>Remove logo</button></div></div>
         <div class="svc-cropper" hidden></div>
         ${field('business', 'Business', 'e.g. BlueMoon')}
@@ -17364,6 +17375,7 @@ function svcEdit(L, api, id) {
         delete next.contact; delete next.phone; delete next.alt;
         if (!next.business && !next.website) { alert('Give the service a name or website.'); $('[data-svc-f="business"]').focus(); return; }
         next.logo = logo;
+        next.kind = (m.querySelector('input[name="svcKind"]:checked') || {}).value === 'vendor' ? 'vendor' : 'web';
         next.howtos = [...m.querySelectorAll('.svc-guide-opt input:checked')].map(x => x.value).join('\n');
         Object.keys(next).forEach(k => { if (next[k] === '' || (Array.isArray(next[k]) && !next[k].length && k !== 'others')) delete next[k]; });
         const row = r ? api.rowById(r.id) : api.newRow();
@@ -19418,7 +19430,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.228';
+const APP_VERSION = '1.229';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -20674,12 +20686,13 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-deposit": {"title": "Work Out Move-Out Charges (Deposit Accounting)", "icon": "💻", "category": "Admin", "rev": 1, "steps": ["Go to Admin › Reports › Deposit Accounting.", "Enter the Unit: the resident's name and rent fill in from Residents when those boxes are blank. Add their email if you'll send it.", "Enter the Move-Out Date and Rent. The table shows the start of the month, the date range, days in the month, prorated days, each charge and the TOTAL.", "Monthly charges start from Admin Settings › Default Charges and are prorated the same way; set one to 0 or blank if it isn't charged. Flat-rate charges are added as entered, with an optional description.", "The email preview on the right updates as you type, with the total highlighted. Copy puts the text on the clipboard; Draft opens it in your mail app addressed to the resident."]},
     "builtin-test-mode": {"title": "Practice Safely with Test Mode", "icon": "🧪", "category": "Settings", "steps": ["Open Admin › Settings and click Test under App Mode.", "Every tab switches to sample data, and a \"Test Mode\" badge appears at the top.", "Try anything — changes in Test mode stay in your browser and never touch real data.", "Click Live to go back to the real data, exactly as it was."], "rev": 2},
     "builtin-refresh-theme": {"title": "Update the App and Change Light/Dark Mode", "icon": "🌓", "category": "Settings", "steps": ["Open Admin › Settings.", "Under Appearance, click Light or Dark to change the look.", "Click \"Refresh Site to Update\" to load the latest version of the app — do this if a new feature or fix isn't showing. Or click the version label in the top bar and Update; it also shows what changed in each version."], "rev": 2},
+    "builtin-quick-guides": {"title": "Ask for a How-to Guide (Quick Guide)", "icon": "✍️", "category": "Help", "rev": 1, "steps": ["Click \"+ Add a Quick Guide\" on Help › How-To, on Admin › INFO › Services, or in the How-to part of a service card (the service's name is filled in).", "Type what the guide should cover: the task, and any steps you already know. Click Save for later.", "It's listed under Help › How-To › Saved for later (shared with the team; ✕ deletes one) and copied to Google Drive › REVE Office/How-to requests.md.", "In a later update, each request is written up as a How-to guide (on its service's card when it's about a service) and drops off the Saved for later list."]},
     "builtin-suggestions": {"title": "Suggest Improvements for Future Updates", "icon": "💡", "category": "Help", "rev": 5, "steps": ["Go to Help › Suggest Improvements and type your idea, then click \"Save suggestion\". It's saved on this device right away, even offline.", "The list shows newest first, with the date and whether each one has been copied off the device yet. ✕ deletes one.", "When online, the whole list is copied to Google Drive › REVE Office/Suggested improvements.md (plain text, not encrypted), replacing the file each time, so Claude Code can read it in a later session.", "If it can't copy, the status says why: offline (it copies when you're back online), not connected (add the backend URL in Admin › Settings › Shared Backend, or the backend script needs the v7 update), or the error."]},
     "builtin-offline": {"title": "Use the App Offline (Tours Without a Connection)", "icon": "📶", "category": "Settings", "steps": ["Open the app once while online: it stores itself, the web libraries, floorplans and built-in documents on the device. Admin › Settings › Offline Use shows \"Ready offline\" when everything is stored (or click Download for offline).", "Optional: install it — Admin › Settings › Offline Use › Install app, or on iPhone/iPad: Safari › Share › Add to Home Screen.", "Offline, the app opens with the last synced data: pricing sheet, units, concession, Today's Tours, flyers and PDF downloads all work.", "The dot in the top banner turns gray (Offline). Edits are kept on the device and sent when you're back online; if a teammate changed the same thing meanwhile, their newer copy is kept and the dot's panel says so.", "Uploading reports, Google Drive filing and new data from the team need a connection."], "rev": 6},
     "builtin-face-id": {"title": "Sign In with Face ID", "icon": "🔑", "category": "General", "steps": ["On a phone or tablet, sign in with your password as usual, leaving \"Use Face ID next time on this device\" checked. Your phone asks for Face ID once to set it up.", "Next time, tap \"Unlock with Face ID\" instead of typing your password. On other devices it says \"Unlock with passkey\" and uses that device's fingerprint, face or screen lock.", "It's set up per device. If your password is changed or reset, Face ID stops working until you sign in with the new password once (with the box checked).", "Passwords and DOOR Accounts (Admin › INFO): unlock with the passphrase, then tap \"Set up Face ID\" in the table's bar (some phones ask for Face ID twice). Next time tap \"Unlock with Face ID\". This needs iOS 18 or a recent Android; if the passphrase changes, set it up again.", "See or remove what's set up on this device in Admin › Settings › Face ID Unlock.", "Face ID is only offered on phones and tablets; computers use the password."], "rev": 3},
     "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Property", "steps": ["Open Property › Info.", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity, Yardi type or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap; Yardi types feed the Market Rent Schedule counts and Admin › INFO › Maintenance."], "rev": 3},
     "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › INFO › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 3},
-    "builtin-info-tables": {"title": "Use the Admin › INFO Tables", "icon": "🗂️", "category": "Admin", "rev": 3, "steps": ["Open Admin › INFO and pick a sub-tab. Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap. Services: one card per vendor the office uses, with its logo. Click a card for its website, the login saved in Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support, other contacts and How-to buttons. Customer support has its own Phone, Email and Notes, and Other contacts lists each person with a phone and email (+ Add contact). Edit changes the details, uploads a logo (drag the frame over it and resize it from the corner, then Use this crop), sets the Passwords entry name when it differs, and picks the How-to guides to show; guides whose title names the service show on their own.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought."]},
+    "builtin-info-tables": {"title": "Use the Admin › INFO Tables", "icon": "🗂️", "category": "Admin", "rev": 4, "steps": ["Open Admin › INFO and pick a sub-tab. Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap. Services: one card per vendor the office uses, with its logo. Click a card for its website, the login saved in Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support, other contacts and How-to buttons. Customer support has its own Phone, Email and Notes, and Other contacts lists each person with a phone and email (+ Add contact). Edit changes the details, uploads a logo (drag the frame over it and resize it from the corner, then Use this crop), sets the Passwords entry name when it differs, and picks the How-to guides to show; guides whose title names the service show on their own. The page is split into Web services (left) and Vendors (right; below a divider on phones): + Add Service / + Add Vendor, and Type in Edit moves a card between them. + Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 3, "steps": ["Go to Admin › ⚙ Admin Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Admin › Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in Property › Info.", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 4},
@@ -21138,6 +21151,123 @@ function renderSuggestions() {
     window.addEventListener('offline', () => { if (helpSubTab === 'suggest' && suggStore && suggStore.needsCopy()) suggShowStatus({ state: 'offline', message: 'Offline — will copy when back online.' }); });
     renderSuggestions();
 })();
+/* ---- Quick Guides: How-to requests saved for later ----
+   "+ Add a Quick Guide" (Services page, each service card, Help › How-To)
+   asks for a short description of a guide someone wants. Requests are
+   shared rows (backend key howto-requests, merged by id/time, deletes
+   kept as tombstones) and listed under Help › How-To › Saved for later.
+   The whole list is also copied to Google Drive › REVE Office/How-to
+   requests.md (same backend action as Suggested improvements) so Claude
+   Code can turn them into built-in guides in a later session. Ids of
+   requests that became guides go in HOWTO_REQ_BUILT: they drop off the
+   list and the Drive file is rewritten without them. */
+const HTREQ_KEY = 'howto-requests', HTREQ_LOCAL = 'reve-howto-requests', HTREQ_FILE = 'How-to requests.md', HTREQ_COPIED = 'reve-howto-requests-copied';
+const HOWTO_REQ_BUILT = [];
+let HTREQ = [];
+try { const v = JSON.parse(localStorage.getItem(HTREQ_LOCAL) || 'null'); if (v && Array.isArray(v.rows)) HTREQ = v.rows; } catch (e) {}
+function htreqLive() { return HTREQ.filter(r => !r.del && r.c && r.c.text).sort((a, b) => String(b.c.created).localeCompare(String(a.c.created))); }
+function htreqPersist() { try { localStorage.setItem(HTREQ_LOCAL, JSON.stringify({ rows: HTREQ })); } catch (e) {} }
+const htreqPush = debounce(() => { if (BACKEND_URL && APP_MODE !== 'test') backendPush(HTREQ_KEY, { rows: HTREQ }).then(ok => { if (ok) htreqDrive(); }); }, 700);
+function htreqChanged() { htreqPersist(); htreqRender(); htreqPush(); }
+function htreqAdd(text, service) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    const now = new Date();
+    const row = { id: 'h' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6), t: now.getTime(), c: { text: t, service: String(service || '').trim(), by: AGENT || '', created: now.toISOString() } };
+    HTREQ.push(row); htreqChanged();
+    return row;
+}
+function htreqRemove(id) { const r = HTREQ.find(x => x.id === id); if (!r) return; r.del = true; r.c = {}; r.t = Date.now(); htreqChanged(); }
+// Built into the app: remove (once, everywhere).
+function htreqApplyBuilt() {
+    let n = 0;
+    HTREQ.forEach(r => { if (HOWTO_REQ_BUILT.includes(r.id) && !r.del) { r.del = true; r.c = {}; r.t = Date.now(); n++; } });
+    if (n) htreqChanged();
+}
+async function htreqPull() {
+    if (!BACKEND_URL || APP_MODE === 'test') return;
+    const remote = await backendPullChecked(HTREQ_KEY);
+    if (remote === undefined) return;
+    const rr = remote && Array.isArray(remote.rows) ? remote.rows : [];
+    const m = doorMerge(HTREQ, rr);
+    const changedHere = !doorSame(m, doorMerge(HTREQ, []));
+    HTREQ = m; htreqPersist();
+    htreqApplyBuilt();
+    if (changedHere) htreqRender();
+    if (!doorSame(m, doorMerge(rr, []))) htreqPush(); else htreqDrive();
+}
+function htreqMarkdown(rows) {
+    const one = s => String(s || '').replace(/\r\n|\r|\n/g, ' / ').replace(/[ \t]+/g, ' ').trim();
+    return ['# REVE Office: How-to guide requests (Quick Guides)', 'Updated ' + new Date().toISOString() + '.']
+        .concat(rows.map(r => `- [ ] ${Suggestions && Suggestions.dayOf ? Suggestions.dayOf(r.c.created) : String(r.c.created).slice(0, 10)} (${r.id})${r.c.service ? ' [' + one(r.c.service) + ']' : ''}${r.c.by ? ' by ' + one(r.c.by) : ''}: ${one(r.c.text)}`)).join('\n') + '\n';
+}
+// Copy the list to Drive when it differs from the last copy this device made.
+let htreqDriveBusy = false;
+async function htreqDrive() {
+    if (htreqDriveBusy || !BACKEND_URL || APP_MODE === 'test' || navigator.onLine === false) return;
+    const rows = htreqLive(), body = htreqMarkdown(rows).replace(/^Updated .*$/m, '');
+    const h = strHash(body);
+    let last = ''; try { last = localStorage.getItem(HTREQ_COPIED) || ''; } catch (e) {}
+    if (h === last) return;
+    htreqDriveBusy = true;
+    try {
+        const res = await fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saveSuggestions', folder: SUGG_FOLDER, name: HTREQ_FILE, markdown: htreqMarkdown(rows) }) });
+        const j = res.ok ? await res.json().catch(() => null) : null;
+        if (j && j.ok) { try { localStorage.setItem(HTREQ_COPIED, h); } catch (e) {} htreqStatus(''); }
+        else htreqStatus('Not copied to Google Drive yet' + (j && j.error ? ' (' + j.error + ')' : '') + '; it’s saved in the app and tries again later.');
+    } catch (e) { htreqStatus('Not copied to Google Drive yet (couldn’t reach the backend); it tries again later.'); }
+    finally { htreqDriveBusy = false; }
+}
+function htreqStatus(msg) { const el = document.getElementById('htreqStatus'); if (el) el.textContent = msg; }
+// Help › How-To › Saved for later.
+function htreqRender() {
+    const box = document.getElementById('htreqBox');
+    if (!box) return;
+    const rows = htreqLive();
+    box.hidden = !rows.length;
+    box.innerHTML = `<div class="section-label" style="margin-top:0;"><span class="dot"></span>Saved for later <span class="hint">(${rows.length} Quick Guide${rows.length === 1 ? '' : 's'} waiting to become How-to guides)</span></div>
+        <ul class="sugg-list">${rows.map(r => `<li class="sugg-item"><div style="flex:1;min-width:0;"><div class="sugg-item-text">${r.c.service ? `<b>${escapeHtml(r.c.service)}:</b> ` : ''}${escapeHtml(r.c.text)}</div>
+            <div class="sugg-item-meta">${escapeHtml(new Date(r.c.created).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }))}${r.c.by ? ' · ' + escapeHtml(r.c.by) : ''}</div></div>
+            <button type="button" class="sugg-del" data-htreq-del="${escapeAttr(r.id)}" title="Delete this request" aria-label="Delete this request">✕</button></li>`).join('')}</ul>
+        <div class="empty-note" id="htreqStatus" style="font-size:11.5px;"></div>`;
+}
+function htreqPrompt(service) {
+    document.querySelectorAll('.htreq-modal').forEach(m => m.remove());
+    const m = document.createElement('div');
+    m.className = 'vault-modal htreq-modal'; m.style.display = 'flex';
+    m.innerHTML = `<div class="vault-modal-card" role="dialog" aria-modal="true" aria-labelledby="htreqH">
+        <div class="vault-modal-h" id="htreqH">Add a Quick Guide</div>
+        <p class="empty-note" style="font-size:12.5px;margin:0;">Describe the guide you want: the task, and any steps you already know. It&rsquo;s saved for later, and a future app update turns it into a How-to guide.</p>
+        <label>Service or page (optional)<input type="text" class="htreq-svc" value="${escapeAttr(service || '')}" placeholder="e.g. BlueMoon" autocomplete="off"></label>
+        <label>What should the guide cover?<textarea rows="6" class="htreq-text" placeholder="e.g. How to add a pet addendum to an existing lease in BlueMoon: open the lease, Add Forms, pick the Animal Addendum…"></textarea></label>
+        <div class="empty-note htreq-err" style="display:none;color:#c0392b;margin:0;">Type what the guide should cover.</div>
+        <div class="vault-modal-foot"><button type="button" class="btn small htreq-cancel">Cancel</button><button type="button" class="btn small primary htreq-save">Save for later</button></div>
+    </div>`;
+    const close = () => m.remove();
+    m.addEventListener('click', e => { if (e.target === m) close(); });
+    m.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    m.querySelector('.htreq-cancel').onclick = close;
+    m.querySelector('.htreq-save').onclick = () => {
+        const row = htreqAdd(m.querySelector('.htreq-text').value, m.querySelector('.htreq-svc').value);
+        if (!row) { m.querySelector('.htreq-err').style.display = ''; m.querySelector('.htreq-text').focus(); return; }
+        close();
+        const t = document.createElement('div'); t.className = 'pk-toast'; t.textContent = 'Quick Guide saved for later (Help › How-To › Saved for later).';
+        document.body.appendChild(t); setTimeout(() => t.remove(), 3200);
+    };
+    document.body.appendChild(m);
+    m.querySelector(service ? '.htreq-text' : '.htreq-svc').focus();
+}
+document.addEventListener('click', e => {
+    const d = e.target.closest('[data-htreq-del]');
+    if (d) { appDialog({ title: 'Delete this Quick Guide request?', text: (HTREQ.find(r => r.id === d.dataset.htreqDel) || { c: {} }).c.text || '', ok: 'Delete' }).then(ok => { if (ok) htreqRemove(d.dataset.htreqDel); }); return; }
+    const q = e.target.closest('[data-htreq-add]');
+    if (q) htreqPrompt(q.dataset.htreqAdd || '');
+});
+htreqApplyBuilt();
+htreqRender();
+setTimeout(htreqPull, 5000);
+setInterval(() => { if (document.visibilityState === 'visible') htreqPull(); }, 10 * 60000);
+window.addEventListener('online', () => setTimeout(htreqDrive, 2000));
 
 /* ============================================================
    ADMIN › SETTINGS › BACKEND HEALTH — backend script v8 actions:
