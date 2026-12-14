@@ -430,10 +430,15 @@ async function pricingArchiveToDrive(csv) {
     note.className = 'save-note saving';
     note.textContent = `Saving ${name} to Google Drive\u2026`;
     let j = null;
-    try {
-        const res = await fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'archivePricing', name, year, csv }) });
-        j = res.ok ? await res.json().catch(() => null) : null;
-    } catch (e) { j = null; }
+    for (let i = 0; ; i++) {
+        try {
+            const res = await fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'archivePricing', name, year, csv }) });
+            j = res.ok ? await res.json().catch(() => null) : null;
+        } catch (e) { j = null; }
+        if ((j && j.ok) || (j && !backendBusyError(j.error)) || i >= BACKEND_BUSY_WAITS.length) break;
+        note.textContent = `Saving ${name} to Google Drive\u2026 (the backend is busy, trying again)`;
+        await new Promise(res => setTimeout(res, BACKEND_BUSY_WAITS[i] + Math.random() * 1000));
+    }
     if (j && j.ok) {
         note.className = 'save-note saved';
         note.innerHTML = `Saved to Google Drive: Daily Pricing \u203a ${escapeHtml(j.folder)} \u203a <a href="${escapeAttr(j.url)}" target="_blank" rel="noopener">${escapeHtml(j.name)}</a>`;
@@ -460,9 +465,14 @@ document.getElementById('pricingFileInput').addEventListener('change', (e) => {
                 schemaVersion: PRICING_SCHEMA_VERSION
             };
             persistPricing();
-            if (BACKEND_URL) backendPush('pricing-summary', { summary: PRICING_SUMMARY, meta: PRICING_META });
-            pricingArchiveToDrive(String(reader.result));
-            pricingSaveToDocs(String(reader.result));
+            // One backend save at a time (it handles one at a time; sent
+            // together they time out). The prospect site goes to GitHub, alongside.
+            const csv = String(reader.result), summary = { summary: PRICING_SUMMARY, meta: PRICING_META };
+            (async () => {
+                if (BACKEND_URL) await backendPush('pricing-summary', summary);
+                await pricingArchiveToDrive(csv);
+                await pricingSaveToDocs(csv);
+            })().catch(err => console.error(err));
             prospectPublish(true);
             renderPricingStatus();
             rebuildFloorplanFilter();
@@ -19108,7 +19118,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.225';
+const APP_VERSION = '1.226';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19417,16 +19427,21 @@ async function backendPushVerified(key, value, same) {
 async function backendPushVerifiedUntracked(key, value, same) {
     let detail = '';
     if (JSON.stringify(value).length <= BACKEND_CHUNK_CHARS) {
-        try {
-            const res = await fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key, value }) });
-            if (!res.ok) detail = 'the backend answered HTTP ' + res.status;
-            else {
-                const txt = await res.text().catch(() => '');
-                let j = null; try { j = JSON.parse(txt); } catch (e) {}
-                if (j && j.error) detail = 'the backend script reported: ' + j.error;
-                else if (!j) detail = 'the backend sent back a page instead of a reply: ' + txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-            }
-        } catch (e) { detail = 'the request was blocked or dropped (' + (e && e.message || 'network error') + ')'; }
+        for (let i = 0; ; i++) {
+            let busy = false; detail = '';
+            try {
+                const res = await fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ key, value }) });
+                if (!res.ok) detail = 'the backend answered HTTP ' + res.status;
+                else {
+                    const txt = await res.text().catch(() => '');
+                    let j = null; try { j = JSON.parse(txt); } catch (e) {}
+                    if (j && j.error) { detail = 'the backend script reported: ' + j.error; busy = backendBusyError(j.error); }
+                    else if (!j) detail = 'the backend sent back a page instead of a reply: ' + txt.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+                }
+            } catch (e) { detail = 'the request was blocked or dropped (' + (e && e.message || 'network error') + ')'; }
+            if (!busy || i >= BACKEND_BUSY_WAITS.length) break;
+            await new Promise(res => setTimeout(res, BACKEND_BUSY_WAITS[i] + Math.random() * 1000));
+        }
     } else if (!(await backendPushUntracked(key, value))) detail = 'the upload did not complete';
     for (let i = 0; i < 4; i++) {
         if (i) await new Promise(r => setTimeout(r, 1500));
@@ -19437,8 +19452,21 @@ async function backendPushVerifiedUntracked(key, value, same) {
     return { ok: false, detail: detail || 'the backend didn’t keep the save' };
 }
 
+// A busy backend: the Apps Script lets one save through at a time and
+// turns the others away ("Lock timeout", "too many") when several arrive
+// together. Those are retried after a pause; other errors aren't.
+function backendBusyError(e) { return /lock|too many|timed? ?out|try again|busy|rate/i.test(String(e || '')); }
+const BACKEND_BUSY_WAITS = [2000, 5000, 10000];
 async function backendPushRaw(key, value) {
     if (!BACKEND_URL) return false;
+    for (let i = 0; ; i++) {
+        const r = await backendPushRawOnce(key, value);
+        if (r.ok || !r.busy || i >= BACKEND_BUSY_WAITS.length) return r.ok;
+        await new Promise(res => setTimeout(res, BACKEND_BUSY_WAITS[i] + Math.random() * 1000));
+    }
+}
+// -> { ok, busy (worth retrying: busy backend or a dropped request) }
+async function backendPushRawOnce(key, value) {
     try {
         // text/plain avoids a CORS preflight (OPTIONS) request, which
         // Apps Script web apps don't handle — a well-known quirk of
@@ -19449,12 +19477,12 @@ async function backendPushRaw(key, value) {
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify({ key, value })
         });
-        if (!res.ok) return false;
+        if (!res.ok) return { ok: false, busy: res.status === 429 || res.status >= 500 };
         // The script reports its own failures (e.g. a full spreadsheet) in the body.
         const j = await res.json().catch(() => null);
-        return !(j && j.error);
+        return j && j.error ? { ok: false, busy: backendBusyError(j.error) } : { ok: true };
     } catch (e) {
-        return false;
+        return { ok: false, busy: navigator.onLine !== false };
     }
 }
 

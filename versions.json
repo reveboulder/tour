@@ -1,5 +1,11 @@
 [
  {
+  "v": "1.226",
+  "date": "2026-12-14",
+  "title": "Pricing upload saves reliably",
+  "notes": "Uploading the pricing sheet now saves to the shared backend, Google Drive and Documents one after another instead of all at once, and a save the backend turns away as busy (\"Lock timeout\") is tried again automatically."
+ },
+ {
   "v": "1.225",
   "date": "2026-12-12",
   "title": "Quantum Fiber referral IDs per agent",

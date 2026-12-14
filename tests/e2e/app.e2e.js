@@ -308,6 +308,23 @@ async function check(name, fn) {
             assert.equal(r.pages, 1);
         });
 
+        await check('Backend busy ("Lock timeout"): a save waits and tries again; other errors don\'t retry', async () => {
+            const r = await p.evaluate(async () => {
+                const was = { url: BACKEND_URL, fetch: window.fetch, waits: BACKEND_BUSY_WAITS.slice() };
+                BACKEND_BUSY_WAITS.fill(5); BACKEND_URL = 'https://backend.invalid/exec';
+                let calls = 0, mode = 'busy';
+                window.fetch = async () => { calls++; const busy = mode === 'busy' ? calls <= 2 : true; return new Response(JSON.stringify(busy ? { error: mode === 'busy' ? 'Exception: Lock timeout: another process was holding the lock for too long.' : 'Spreadsheet is full' } : { ok: true })); };
+                const out = {};
+                try {
+                    out.busy = { ok: await backendPushRaw('e2e-busy', 1), calls };
+                    calls = 0; mode = 'full';
+                    out.full = { ok: await backendPushRaw('e2e-busy', 1), calls };
+                } finally { window.fetch = was.fetch; BACKEND_URL = was.url; was.waits.forEach((w, i) => BACKEND_BUSY_WAITS[i] = w); }
+                return out;
+            });
+            assert.deepEqual(r, { busy: { ok: true, calls: 3 }, full: { ok: false, calls: 1 } });
+        });
+
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4, 5, 6, 7]).map(c => c.length).join('+')), '3+2+2');
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4]).map(c => c.length).join('+')), '2+2');
