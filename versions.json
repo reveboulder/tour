@@ -1,5 +1,11 @@
 [
  {
+  "v": "1.227",
+  "date": "2026-12-14",
+  "title": "Services as cards",
+  "notes": "Admin › INFO › Services shows a card per service with its logo (upload and crop). A card opens the website, the login from Passwords (unlocked with the Passwords passphrase), support and other contacts, and How-to buttons."
+ },
+ {
   "v": "1.226",
   "date": "2026-12-14",
   "title": "Pricing upload saves reliably",

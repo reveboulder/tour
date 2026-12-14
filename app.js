@@ -7337,7 +7337,18 @@ function makeVault(cfg) {
         r.del = true; r.c = {}; r.t = Date.now();
         render(); queueSave();
     });
-    Object.assign(V, { onShow, lock, saveNow, queueSave, pullMerge, render });
+    // Unlock from elsewhere (Services cards) with the passphrase: true when it opened.
+    async function unlockWith(pass) {
+        if (V.key) return true;
+        if (!V.env) await onShow();
+        if (!V.env || !pass) return false;
+        $('.vault-pass').value = pass;
+        $('.vault-unlock').dataset.mode = 'unlock';
+        await unlock();
+        $('.vault-pass').value = '';
+        return !!V.key;
+    }
+    Object.assign(V, { onShow, lock, saveNow, queueSave, pullMerge, render, unlockWith });
     VAULTS[cfg.id] = V;
     return V;
 }
@@ -17058,6 +17069,8 @@ ${cfg.controlsTop ? "" : CTRL_TOP}`;
         });
     }
     function render() {
+        // A page drawn its own way (Services cards) on the same rows and syncing.
+        if (cfg.customRender) { cfg.customRender(L, { live, rowById, newRow, changed, panel }); return; }
         if (!built) build();
         const tbody = panel().querySelector('tbody');
         if (tbody.contains(document.activeElement)) { L.pendingRender = true; return; }
@@ -17133,6 +17146,254 @@ ${cfg.controlsTop ? "" : CTRL_TOP}`;
     INFO_LISTS[cfg.id] = L;
     return L;
 }
+/* ---- Admin › INFO › Services: one card per service ----
+   Same shared rows as before (info-services), drawn as cards with the
+   company logo. A card opens its details: website, the login from
+   Admin › INFO › Passwords (hidden until that table's passphrase is
+   entered), customer support, other contacts and How-to buttons.
+   Extra fields kept in each row: logo (a cropped image, data: URL),
+   pwName (the Passwords entry's name when it differs from the service's),
+   howtos (How-to guide ids, one per line). */
+const SVC_LOGO_W = 400, SVC_LOGO_H = 200;   // logos are 2:1
+let SVC_OPEN = null;   // id of the service whose details are open
+function svcNorm(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+function svcDomain(v) { const u = normalizeWebUrl(v); if (!u) return ''; try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } }
+function svcInitials(n) { const w = String(n || '?').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '')[1] || '')).toUpperCase(); }
+function svcHue(n) { let h = 0; for (const ch of String(n || '')) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; }
+// Links for phone numbers, emails and web addresses in contact text.
+function svcContactHtml(text) {
+    return escapeHtml(text || '').replace(/([\w.+-]+@[\w-]+\.[\w.-]+)|(https?:\/\/[^\s<]+|www\.[^\s<]+)|((?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:x|ext\.?)\s*\d+)?)/gi, (m, email, url, phone) => {
+        if (email) return `<a href="mailto:${email}">${email}</a>`;
+        if (url) return `<a href="${escapeAttr(normalizeWebUrl(url))}" target="_blank" rel="noopener">${url}</a>`;
+        return `<a href="tel:${m.replace(/[^\d+x]/gi, '')}">${m}</a>`;
+    }).replace(/\n/g, '<br>');
+}
+// Passwords entries for a service: by the name set on the service, else
+// by name or website address.
+function svcLogins(c) {
+    const V = VAULTS.passwords;
+    if (!V || !V.rows) return null;
+    const rows = V.rows.filter(r => !r.del && r.c);
+    const want = svcNorm(c.pwName);
+    if (want) return rows.filter(r => svcNorm(r.c.website) === want);
+    const n = svcNorm(c.business), dom = svcDomain(c.website);
+    return rows.filter(r => {
+        const w = svcNorm(r.c.website), d = svcDomain(r.c.link);
+        if (dom && d && (d === dom || d.endsWith('.' + dom) || dom.endsWith('.' + d))) return true;
+        return n.length >= 3 && w.length >= 3 && (w === n || w.includes(n) || n.includes(w));
+    });
+}
+// How-to guides for a service: the ones picked for it, then any whose title names it.
+function svcGuides(c) {
+    const picked = String(c.howtos || '').split('\n').map(x => x.trim()).filter(id => howtoVisible(HOWTO_GUIDES[id]));
+    const n = String(c.business || '').trim().toLowerCase();
+    const named = n.length >= 3 ? Object.keys(HOWTO_GUIDES).filter(id => howtoVisible(HOWTO_GUIDES[id]) && !picked.includes(id)
+        && new RegExp('(^|[^a-z0-9])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i').test(HOWTO_GUIDES[id].title || '')) : [];
+    return picked.concat(named);
+}
+function svcLogoHtml(c, cls) {
+    return c.logo
+        ? `<img class="${cls}" src="${escapeAttr(c.logo)}" alt="${escapeAttr(c.business || 'Logo')}">`
+        : `<span class="${cls} svc-noimg" style="--svc-h:${svcHue(c.business)};" aria-hidden="true">${escapeHtml(svcInitials(c.business))}</span>`;
+}
+function svcRender(L, api) {
+    const P = api.panel();
+    if (!P.dataset.svcBuilt) {
+        P.dataset.svcBuilt = '1';
+        P.innerHTML = `<p class="empty-note" style="font-size:12.5px;margin-top:0;">${L.cfg.intro} Click a card for its website, login, support contacts and How-to guides.</p>
+            <div class="svc-bar"><input type="search" class="wl-field svc-search" placeholder="Search services…" aria-label="Search services"><button type="button" class="btn small primary svc-add">+ Add Service</button></div>
+            <div class="svc-grid"></div>`;
+        P.querySelector('.svc-search').addEventListener('input', () => svcRender(L, api));
+        P.querySelector('.svc-add').addEventListener('click', () => svcEdit(L, api, null));
+        P.querySelector('.svc-grid').addEventListener('click', e => { const c = e.target.closest('[data-svc]'); if (c) svcOpen(L, api, c.dataset.svc); });
+    }
+    const q = (P.querySelector('.svc-search').value || '').trim().toLowerCase();
+    const rows = api.live().filter(r => r.c && (r.c.business || r.c.website))
+        .filter(r => !q || ['business', 'website', 'support', 'contact', 'phone', 'alt'].some(k => String(r.c[k] || '').toLowerCase().includes(q)))
+        .sort((a, b) => String(a.c.business || '').localeCompare(String(b.c.business || ''), 'en', { sensitivity: 'base', numeric: true }));
+    P.querySelector('.svc-grid').innerHTML = rows.length ? rows.map(r => `<button type="button" class="svc-card" data-svc="${escapeAttr(r.id)}">
+            <span class="svc-logo-box">${svcLogoHtml(r.c, 'svc-logo')}</span>
+            <span class="svc-name">${escapeHtml(r.c.business || svcDomain(r.c.website) || 'Service')}</span>
+            <span class="svc-dom">${escapeHtml(svcDomain(r.c.website))}</span>
+        </button>`).join('')
+        : `<div class="empty-note" style="grid-column:1/-1;text-align:center;padding:18px;">${q ? 'No services match.' : 'No services yet — click “+ Add Service”.'}</div>`;
+    if (SVC_OPEN) { const ov = document.querySelector('.svc-modal[data-kind="view"]'); if (ov && !ov.contains(document.activeElement)) svcOpen(L, api, SVC_OPEN); }
+}
+function svcModal(kind, html) {
+    document.querySelectorAll('.svc-modal').forEach(m => m.remove());
+    const m = document.createElement('div');
+    m.className = 'vault-modal svc-modal'; m.dataset.kind = kind; m.style.display = 'flex';
+    m.innerHTML = `<div class="vault-modal-card svc-modal-card" role="dialog" aria-modal="true">${html}</div>`;
+    m.addEventListener('click', e => { if (e.target === m) svcClose(); });
+    document.body.appendChild(m);
+    return m;
+}
+function svcClose() { SVC_OPEN = null; document.querySelectorAll('.svc-modal').forEach(m => m.remove()); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.svc-modal')) svcClose(); });
+function svcOpen(L, api, id) {
+    const r = api.live().find(x => x.id === id);
+    if (!r) { svcClose(); return; }
+    SVC_OPEN = id;
+    const c = r.c, url = normalizeWebUrl(c.website), V = VAULTS.passwords;
+    const logins = svcLogins(c);
+    let login;
+    if (!V) login = '';
+    else if (!logins) login = `<div class="svc-locked"><span class="svc-dots" aria-hidden="true">••••••••</span><span class="svc-muted">Saved logins are locked. Enter the Passwords passphrase to look this one up.</span>
+            <div class="svc-unlock"><input type="password" class="svc-pass" placeholder="Passwords passphrase" autocomplete="off" aria-label="Passwords passphrase"><button type="button" class="btn small primary svc-unlock-btn">Unlock</button></div><div class="svc-err" hidden></div></div>`;
+    else if (!logins.length) login = `<div class="svc-muted">No login for ${escapeHtml(c.business || 'this service')} in Admin › INFO › Passwords${c.pwName ? ` (looked for “${escapeHtml(c.pwName)}”)` : ''}. Add one there, or set the Passwords entry name under Edit.</div>`;
+    else login = logins.map(l => `<div class="svc-login">
+            ${logins.length > 1 ? `<div class="svc-login-h">${escapeHtml(l.c.website || '')}</div>` : ''}
+            ${l.c.username ? `<div class="svc-kv"><span>Username</span><code>${escapeHtml(l.c.username)}</code><button type="button" class="btn small svc-copy" data-copy="${escapeAttr(l.c.username)}">Copy</button></div>` : ''}
+            ${l.c.password ? `<div class="svc-kv"><span>Password</span><code class="svc-pw" data-pw="${escapeAttr(l.c.password)}">••••••••</code><button type="button" class="btn small svc-show">Show</button><button type="button" class="btn small svc-copy" data-copy="${escapeAttr(l.c.password)}">Copy</button></div>` : ''}
+            ${l.c.other ? `<div class="svc-kv"><span>Other</span><span>${svcContactHtml(l.c.other)}</span></div>` : ''}
+        </div>`).join('');
+    const guides = svcGuides(c);
+    const others = [['Business contact', c.contact], ['Phone', c.phone], ['Alt contact', c.alt]].filter(x => String(x[1] || '').trim());
+    const m = svcModal('view', `<div class="svc-head">${svcLogoHtml(c, 'svc-head-logo')}<div class="svc-head-t"><div class="vault-modal-h">${escapeHtml(c.business || 'Service')}</div>${url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener" class="svc-site">${escapeHtml(svcDomain(c.website) || url)} ↗</a>` : '<span class="svc-muted">No website saved</span>'}</div><button type="button" class="svc-x" aria-label="Close">&times;</button></div>
+        <div class="svc-sec"><div class="svc-sec-h">Login</div>${login}</div>
+        <div class="svc-sec"><div class="svc-sec-h">Customer support</div>${String(c.support || '').trim() ? `<div class="svc-contact">${svcContactHtml(c.support)}</div>` : '<div class="svc-muted">None saved.</div>'}</div>
+        ${others.length ? `<div class="svc-sec"><div class="svc-sec-h">Other contacts</div>${others.map(x => `<div class="svc-kv"><span>${x[0]}</span><span class="svc-contact">${svcContactHtml(x[1])}</span></div>`).join('')}</div>` : ''}
+        <div class="svc-sec"><div class="svc-sec-h">How-to</div>${guides.length ? `<div class="svc-howtos">${guides.map(g => `<button type="button" class="btn small svc-howto" data-guide="${escapeAttr(g)}">${escapeHtml((HOWTO_GUIDES[g].icon || '📄') + ' ' + HOWTO_GUIDES[g].title)}</button>`).join('')}</div>` : `<div class="svc-muted">No How-to guides for ${escapeHtml(c.business || 'this service')} yet. Add one in Help › How-To, then pick it under Edit.</div>`}</div>
+        <div class="vault-modal-foot">${url ? `<a class="btn small" href="${escapeAttr(url)}" target="_blank" rel="noopener">Open website</a>` : ''}<button type="button" class="btn small svc-edit">Edit</button><button type="button" class="btn small primary svc-done">Done</button></div>`);
+    const $ = sel => m.querySelector(sel);
+    $('.svc-x').onclick = svcClose; $('.svc-done').onclick = svcClose;
+    $('.svc-edit').onclick = () => svcEdit(L, api, id);
+    m.querySelectorAll('.svc-howto').forEach(b => b.onclick = () => { svcClose(); showHowToDetail(b.dataset.guide); });
+    m.querySelectorAll('.svc-copy').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1200); } catch (e) { b.textContent = 'Copy failed'; } });
+    m.querySelectorAll('.svc-show').forEach(b => b.onclick = () => {
+        const code = b.parentElement.querySelector('.svc-pw'), on = b.textContent === 'Show';
+        code.textContent = on ? code.dataset.pw : '••••••••'; b.textContent = on ? 'Hide' : 'Show';
+    });
+    const ub = $('.svc-unlock-btn');
+    if (ub) {
+        const go = async () => {
+            const pass = $('.svc-pass').value, err = $('.svc-err');
+            if (!pass) { $('.svc-pass').focus(); return; }
+            ub.disabled = true; ub.textContent = 'Checking…'; err.hidden = true;
+            let ok = false;
+            try { ok = await V.unlockWith(pass); } catch (e) { ok = false; }
+            if (SVC_OPEN !== id) return;
+            if (ok) { svcOpen(L, api, id); return; }
+            ub.disabled = false; ub.textContent = 'Unlock';
+            err.textContent = V.env ? 'Incorrect passphrase — try again.' : 'The Passwords table isn’t set up on this device yet (Admin › INFO › Passwords).';
+            err.hidden = false; $('.svc-pass').select();
+        };
+        ub.onclick = go;
+        $('.svc-pass').addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    }
+}
+function svcEdit(L, api, id) {
+    const r = id ? api.live().find(x => x.id === id) : null;
+    const c = Object.assign({}, r ? r.c : {});
+    let logo = c.logo || '';
+    const picked = new Set(String(c.howtos || '').split('\n').map(x => x.trim()).filter(Boolean));
+    const field = (k, label, ph, area) => `<label>${label}${area ? `<textarea rows="2" data-svc-f="${k}" placeholder="${escapeAttr(ph || '')}">${escapeHtml(c[k] || '')}</textarea>` : `<input type="text" data-svc-f="${k}" value="${escapeAttr(c[k] || '')}" placeholder="${escapeAttr(ph || '')}" autocomplete="off">`}</label>`;
+    const guideIds = Object.keys(HOWTO_GUIDES).filter(g => howtoVisible(HOWTO_GUIDES[g])).sort((a, b) => String(HOWTO_GUIDES[a].title).localeCompare(String(HOWTO_GUIDES[b].title)));
+    const m = svcModal('edit', `<div class="vault-modal-h">${r ? 'Edit ' + escapeHtml(c.business || 'service') : 'Add a service'}</div>
+        <div class="svc-logo-edit"><span class="svc-logo-box svc-logo-prev"></span><div class="svc-logo-btns"><label class="btn small svc-upload">Upload logo<input type="file" accept="image/*" hidden></label><button type="button" class="btn small svc-recrop" hidden>Adjust crop</button><button type="button" class="btn small svc-nologo" hidden>Remove logo</button></div></div>
+        <div class="svc-cropper" hidden></div>
+        ${field('business', 'Business', 'e.g. BlueMoon')}
+        ${field('website', 'Website', 'https://…')}
+        ${field('support', 'Customer support', 'Phone, email or chat link', true)}
+        ${field('contact', 'Business contact', 'Name, email', true)}
+        ${field('phone', 'Phone', '')}
+        ${field('alt', 'Alt contact', '', true)}
+        ${field('pwName', 'Passwords entry name (if different)', 'Name of its row in Admin › INFO › Passwords')}
+        <div class="svc-guides-pick"><div class="svc-sec-h">How-to buttons</div><input type="search" class="svc-guide-q" placeholder="Find a guide…" aria-label="Find a How-to guide"><div class="svc-guide-list">${guideIds.map(g => `<label class="svc-guide-opt"><input type="checkbox" value="${escapeAttr(g)}"${picked.has(g) ? ' checked' : ''}> ${escapeHtml(HOWTO_GUIDES[g].title)}</label>`).join('')}</div><div class="svc-muted" style="font-size:11.5px;">Guides whose title names the service are added on their own.</div></div>
+        <div class="vault-modal-foot">${r ? '<button type="button" class="btn small svc-del" style="margin-right:auto;color:#c0392b;">Delete</button>' : ''}<button type="button" class="btn small svc-cancel">Cancel</button><button type="button" class="btn small primary svc-save">Save</button></div>`);
+    const $ = sel => m.querySelector(sel);
+    let src = null;   // the uploaded image, while choosing its crop
+    const showLogo = () => {
+        $('.svc-logo-prev').innerHTML = logo ? `<img class="svc-logo" src="${escapeAttr(logo)}" alt="">` : `<span class="svc-logo svc-noimg" style="--svc-h:${svcHue($('[data-svc-f="business"]').value)};">${escapeHtml(svcInitials($('[data-svc-f="business"]').value))}</span>`;
+        $('.svc-nologo').hidden = !logo; $('.svc-recrop').hidden = !src;
+    };
+    showLogo();
+    $('[data-svc-f="business"]').addEventListener('input', () => { if (!logo) showLogo(); });
+    $('.svc-upload input').addEventListener('change', e => {
+        const f = e.target.files[0]; e.target.value = '';
+        if (!f) return;
+        const img = new Image();
+        img.onload = () => { src = img; svcCropper($('.svc-cropper'), img, url => { logo = url; showLogo(); }); showLogo(); };
+        img.onerror = () => alert('Couldn’t open that image — try a PNG or JPG.');
+        img.src = URL.createObjectURL(f);
+    });
+    $('.svc-recrop').onclick = () => { if (src) svcCropper($('.svc-cropper'), src, url => { logo = url; showLogo(); }); };
+    $('.svc-nologo').onclick = () => { logo = ''; $('.svc-cropper').hidden = true; showLogo(); };
+    $('.svc-guide-q').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); m.querySelectorAll('.svc-guide-opt').forEach(o => { o.hidden = !!q && !o.textContent.toLowerCase().includes(q); }); });
+    $('.svc-cancel').onclick = () => (r ? svcOpen(L, api, r.id) : svcClose());
+    $('.svc-save').onclick = () => {
+        const next = Object.assign({}, c);
+        m.querySelectorAll('[data-svc-f]').forEach(el => { next[el.dataset.svcF] = el.value.trim(); });
+        if (!next.business && !next.website) { alert('Give the service a name or website.'); $('[data-svc-f="business"]').focus(); return; }
+        next.logo = logo;
+        next.howtos = [...m.querySelectorAll('.svc-guide-opt input:checked')].map(x => x.value).join('\n');
+        Object.keys(next).forEach(k => { if (next[k] === '') delete next[k]; });
+        const row = r ? api.rowById(r.id) : api.newRow();
+        if (!r) L.rows.push(row);
+        row.c = next; row.t = Date.now();
+        api.changed();
+        svcRender(L, api);
+        svcOpen(L, api, row.id);
+    };
+    if (r) $('.svc-del').onclick = () => {
+        if (!confirm(`Delete ${c.business || 'this service'}?`)) return;
+        const row = api.rowById(r.id); row.del = true; row.c = {}; row.t = Date.now();
+        api.changed(); svcClose(); svcRender(L, api);
+    };
+    $('[data-svc-f="business"]').focus();
+}
+// Crop: the 2:1 frame is dragged over the image and resized from its corner
+// (it may reach past the image's edges to leave space around a logo).
+function svcCropper(box, img, onDone) {
+    box.hidden = false;
+    box.innerHTML = `<div class="svc-muted" style="font-size:12px;">Drag the frame over the logo; drag its corner to resize. Then click Use this crop.</div>
+        <div class="svc-crop-wrap"><div class="svc-crop-stage"><img alt="" draggable="false"><div class="svc-crop-frame"><span class="svc-crop-h" aria-hidden="true"></span></div></div></div>
+        <div class="svc-crop-foot"><input type="range" class="svc-crop-zoom" min="10" max="200" value="100" aria-label="Frame size"><button type="button" class="btn small primary svc-crop-use">Use this crop</button></div>`;
+    const stage = box.querySelector('.svc-crop-stage'), el = stage.querySelector('img'), frame = stage.querySelector('.svc-crop-frame'), zoom = box.querySelector('.svc-crop-zoom');
+    el.src = img.src;
+    const maxW = Math.min((box.clientWidth || 360) - 60, 380), maxH = 220;
+    const k = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1) || 1;   // displayed px per image px
+    const W = Math.round(img.naturalWidth * k), H = Math.round(img.naturalHeight * k);
+    stage.style.width = W + 'px'; stage.style.height = H + 'px';
+    // Frame in displayed px: start as the largest 2:1 frame covering the image's middle.
+    let fw = Math.min(W, H * 2), fh = fw / 2, fx = (W - fw) / 2, fy = (H - fh) / 2;
+    const base = fw;
+    const place = () => { frame.style.left = fx + 'px'; frame.style.top = fy + 'px'; frame.style.width = fw + 'px'; frame.style.height = fh + 'px'; };
+    const clamp = () => { fw = Math.max(24, Math.min(fw, W * 2)); fh = fw / 2; fx = Math.min(Math.max(fx, -fw + 12), W - 12); fy = Math.min(Math.max(fy, -fh + 12), H - 12); };
+    // The stage's own handlers below; the wrap leaves room around the image so the corner stays reachable.
+    place();
+    let drag = null;
+    stage.addEventListener('pointerdown', e => {
+        const resize = e.target.classList.contains('svc-crop-h');
+        if (!resize && !e.target.closest('.svc-crop-frame')) return;
+        e.preventDefault(); stage.setPointerCapture(e.pointerId);
+        drag = { resize, x: e.clientX, y: e.clientY, fx, fy, fw };
+    });
+    stage.addEventListener('pointermove', e => {
+        if (!drag) return;
+        const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (drag.resize) fw = drag.fw + Math.max(dx, dy * 2);
+        else { fx = drag.fx + dx; fy = drag.fy + dy; }
+        clamp(); place(); zoom.value = Math.round(fw / base * 100);
+    });
+    const end = () => { drag = null; };
+    stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+    zoom.addEventListener('input', () => { const cx = fx + fw / 2, cy = fy + fh / 2; fw = base * zoom.value / 100; clamp(); fx = cx - fw / 2; fy = cy - fh / 2; clamp(); place(); });
+    box.querySelector('.svc-crop-use').onclick = () => {
+        const cv = document.createElement('canvas'); cv.width = SVC_LOGO_W; cv.height = SVC_LOGO_H;
+        const g = cv.getContext('2d'), s = SVC_LOGO_W / (fw / k);   // output px per image px
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, -fx / k * s, -fy / k * s, img.naturalWidth * s, img.naturalHeight * s);
+        let url = cv.toDataURL('image/png');
+        if (url.length > 90000) {   // a photo: JPEG on white keeps the shared list small
+            const c2 = document.createElement('canvas'); c2.width = SVC_LOGO_W; c2.height = SVC_LOGO_H;
+            const g2 = c2.getContext('2d'); g2.fillStyle = '#fff'; g2.fillRect(0, 0, SVC_LOGO_W, SVC_LOGO_H); g2.drawImage(cv, 0, 0);
+            url = c2.toDataURL('image/jpeg', 0.85);
+        }
+        box.hidden = true; box.innerHTML = '';
+        onDone(url);
+    };
+}
 makeInfoList({
     id: 'services', key: 'info-services', localKey: 'reve-info-services',
     intro: 'Vendors and services the office uses &mdash; logins, support and contacts. Stored in your shared backend (not in the site&rsquo;s public code) and shared with everyone who can open Admin.',
@@ -17148,7 +17409,8 @@ makeInfoList({
     headerMap: { business: 'business', website: 'website', 'customer support': 'support', support: 'support', 'business contact': 'contact', contact: 'contact', phone: 'phone', 'alt contact': 'alt', alt: 'alt' },
     matchKey: c => String(c.business || '').trim().toLowerCase(),
     rowName: c => c.business,
-    sort: rows => rows.slice().sort((a, b) => (a.o || 0) - (b.o || 0))
+    sort: rows => rows.slice().sort((a, b) => (a.o || 0) - (b.o || 0)),
+    customRender: (L, api) => svcRender(L, api)
 });
 makeInfoList({
     id: 'birthdays', key: 'info-birthdays', localKey: 'reve-info-birthdays',
@@ -19118,7 +19380,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.226';
+const APP_VERSION = '1.227';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19930,7 +20192,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-face-id": {"title": "Sign In with Face ID", "icon": "🔑", "category": "General", "steps": ["On a phone or tablet, sign in with your password as usual, leaving \"Use Face ID next time on this device\" checked. Your phone asks for Face ID once to set it up.", "Next time, tap \"Unlock with Face ID\" instead of typing your password. On other devices it says \"Unlock with passkey\" and uses that device's fingerprint, face or screen lock.", "It's set up per device. If your password is changed or reset, Face ID stops working until you sign in with the new password once (with the box checked).", "Passwords and DOOR Accounts (Admin › INFO): unlock with the passphrase, then tap \"Set up Face ID\" in the table's bar (some phones ask for Face ID twice). Next time tap \"Unlock with Face ID\". This needs iOS 18 or a recent Android; if the passphrase changes, set it up again.", "See or remove what's set up on this device in Admin › Settings › Face ID Unlock.", "Face ID is only offered on phones and tablets; computers use the password."], "rev": 3},
     "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Property", "steps": ["Open Property › Info.", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity, Yardi type or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap; Yardi types feed the Market Rent Schedule counts and Admin › INFO › Maintenance."], "rev": 3},
     "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › INFO › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 3},
-    "builtin-info-tables": {"title": "Use the Admin › INFO Tables", "icon": "🗂️", "category": "Admin", "rev": 1, "steps": ["Open Admin › INFO and pick a sub-tab. Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap. Services: vendors the office uses, with websites, support and contacts.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought."]},
+    "builtin-info-tables": {"title": "Use the Admin › INFO Tables", "icon": "🗂️", "category": "Admin", "rev": 2, "steps": ["Open Admin › INFO and pick a sub-tab. Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap. Services: one card per vendor the office uses, with its logo. Click a card for its website, the login saved in Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support, other contacts and How-to buttons. Edit changes the details, uploads a logo (drag the frame over it and resize it from the corner, then Use this crop), sets the Passwords entry name when it differs, and picks the How-to guides to show; guides whose title names the service show on their own.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 3, "steps": ["Go to Admin › ⚙ Admin Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Admin › Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in Property › Info.", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 4},
@@ -20200,11 +20462,15 @@ document.addEventListener('click', e => {
     if (!a) return;
     e.preventDefault();
     let steps = null; try { steps = JSON.parse(a.getAttribute('data-howto-go')); } catch (x) { steps = null; }
-    if (steps) howtoGo(steps);
+    // Leaving the guide for the page it names: close the guide window.
+    if (steps) { const ov = document.getElementById('howtoDetailOverlay'); if (ov && ov.contains(a)) ov.style.display = 'none'; howtoGo(steps); }
 });
 function showHowToDetail(id) {
     const g = HOWTO_GUIDES[id];
     if (!howtoVisible(g)) return;
+    // The guide windows sit in the Help page; lift them out so a guide opened
+    // from another page (Admin › INFO › Services) shows there too.
+    ['howtoDetailOverlay', 'howtoEditOverlay'].forEach(oid => { const el = document.getElementById(oid); if (el && el.parentElement !== document.body) document.body.appendChild(el); });
     document.getElementById('howtoDetailIcon').textContent = g.icon || '\ud83d\udcc4';
     document.getElementById('howtoDetailTitle').textContent = g.title;
     document.getElementById('howtoDetailCategory').textContent = g.category || '';

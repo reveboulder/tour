@@ -325,6 +325,45 @@ async function check(name, fn) {
             assert.deepEqual(r, { busy: { ok: true, calls: 3 }, full: { ok: false, calls: 1 } });
         });
 
+        await check('Services: cards with logos; a card shows the login from Passwords after its passphrase, contacts and How-to buttons', async () => {
+            await p.evaluate(() => {
+                const L = INFO_LISTS.services;
+                L.rows = [{ id: 'e2esvc1', o: 1, t: 1, c: { business: 'Example Forms', website: 'https://www.example.com', support: 'Call 800-555-0100', contact: 'Pat Example' } }, { id: 'e2esvc2', o: 2, t: 1, c: { business: 'Other Co' } }];
+                switchTab('admin');
+            });
+            await p.click('[data-admin-subtab="info"]'); await p.waitForTimeout(200);
+            await p.click('[data-info-subtab="passwords"]'); await p.waitForTimeout(300);
+            await p.fill('#infoPanel-passwords .vault-pass', 'e2e-pass-123'); await p.fill('#infoPanel-passwords .vault-pass2', 'e2e-pass-123');
+            await p.click('#infoPanel-passwords .vault-unlock'); await p.waitForTimeout(600);
+            await p.evaluate(async () => { const V = VAULTS.passwords; V.rows = [{ id: 'e2epw', t: Date.now(), c: { website: 'Example Forms', link: 'https://example.com', username: 'office@example.com', password: 'Pw-123' } }]; await V.saveNow(); await V.lock(); });
+            await p.click('[data-info-subtab="services"]'); await p.waitForTimeout(300);
+            assert.deepEqual(await p.$$eval('#infoPanel-services .svc-card .svc-name', e => e.map(x => x.textContent)), ['Example Forms', 'Other Co']);
+            await p.click('.svc-card[data-svc="e2esvc1"]'); await p.waitForTimeout(200);
+            assert.ok(await p.isVisible('.svc-pass'), 'login locked');
+            assert.ok(!(await p.locator('.svc-modal').textContent()).includes('office@example.com'));
+            assert.ok(await p.locator('.svc-modal a[href^="tel:"]').count() === 1, 'support phone is a link');
+            await p.fill('.svc-pass', 'wrong-one'); await p.click('.svc-unlock-btn'); await p.waitForTimeout(500);
+            assert.match(await p.textContent('.svc-err'), /Incorrect/);
+            await p.fill('.svc-pass', 'e2e-pass-123'); await p.click('.svc-unlock-btn'); await p.waitForTimeout(600);
+            assert.ok((await p.textContent('.svc-login')).includes('office@example.com'));
+            assert.equal(await p.textContent('.svc-pw'), '\u2022'.repeat(8), 'password hidden until Show');
+            await p.click('.svc-show'); assert.equal(await p.textContent('.svc-pw'), 'Pw-123');
+            // Edit: a logo from an uploaded image (cropped to 2:1) and a How-to button.
+            await p.click('.svc-edit'); await p.waitForTimeout(200);
+            const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#36c'; g.fillRect(40, 100, 220, 100); return c.toDataURL('image/png').split(',')[1]; });
+            await p.setInputFiles('.svc-upload input', { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await p.waitForTimeout(400);
+            assert.ok(await p.isVisible('.svc-crop-frame'), 'crop frame shown');
+            await p.click('.svc-crop-use');
+            await p.check('.svc-guide-opt input[value="builtin-welcome-letter"]');
+            await p.click('.svc-save'); await p.waitForTimeout(300);
+            const saved = await p.evaluate(() => { const c = INFO_LISTS.services.rows.find(r => r.id === 'e2esvc1').c; const img = new Image(); return new Promise(res => { img.onload = () => res({ w: img.width, h: img.height, howtos: c.howtos }); img.src = c.logo; }); });
+            assert.deepEqual(saved, { w: 400, h: 200, howtos: 'builtin-welcome-letter' });
+            await p.click('.svc-howto'); await p.waitForTimeout(200);
+            assert.equal(await p.textContent('#howtoDetailTitle'), 'Prepare a Welcome Letter');
+            await p.click('#howtoDetailCloseBtn');
+            await p.evaluate(async () => { await VAULTS.passwords.lock(); INFO_LISTS.services.rows = []; });
+        });
+
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4, 5, 6, 7]).map(c => c.length).join('+')), '3+2+2');
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4]).map(c => c.length).join('+')), '2+2');
