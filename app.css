@@ -4431,3 +4431,60 @@ body.dark-mode .each-menu { background: var(--dm-card-alt); border-color: #444; 
 .ts-head-r { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-left: auto; }
 .ts-go-top { width: auto; padding: 8px 16px; white-space: nowrap; }
 @media (max-width: 600px) { .ts-head { flex-wrap: wrap; } .ts-head-r { align-items: stretch; width: 100%; } }
+
+/* Admin › INFO › Services cards */
+.svc-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+.svc-bar .svc-search { flex: 1 1 200px; max-width: 280px; padding: 6px 10px; }
+.svc-bar .btn { flex: none; width: auto; }
+.svc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.svc-card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 10px 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: box-shadow .15s, transform .15s, border-color .15s; }
+.svc-card:hover, .svc-card:focus-visible { border-color: var(--reve-orange); box-shadow: 0 6px 18px rgba(0,0,0,.08); transform: translateY(-1px); outline: none; }
+.svc-logo-box { display: block; aspect-ratio: 2 / 1; border-radius: 8px; overflow: hidden; background: #fff; border: 1px solid var(--line-soft, var(--line)); }
+.svc-logo { display: flex; width: 100%; height: 100%; object-fit: contain; }
+.svc-noimg { align-items: center; justify-content: center; font-weight: 800; font-size: 26px; letter-spacing: .04em; color: hsl(var(--svc-h), 45%, 32%); background: hsl(var(--svc-h), 55%, 90%); }
+.svc-name { font-weight: 700; font-size: 14px; margin-top: 6px; overflow-wrap: anywhere; }
+.svc-dom { font-size: 11.5px; color: var(--ink-soft); overflow-wrap: anywhere; min-height: 1em; }
+.svc-modal-card { max-width: 460px !important; max-height: calc(100vh - 32px); overflow: auto; }
+.svc-head { display: flex; gap: 12px; align-items: center; }
+.svc-head-logo { flex: none; width: 96px; height: 48px; border-radius: 6px; border: 1px solid var(--line); background: #fff; object-fit: contain; display: flex; font-size: 18px; }
+.svc-head-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.svc-site { font-size: 12.5px; color: var(--reve-orange-dark, var(--reve-orange)); overflow-wrap: anywhere; }
+.svc-x { flex: none; border: none; background: none; font-size: 22px; line-height: 1; color: var(--ink-soft); cursor: pointer; padding: 2px 6px; }
+.svc-sec { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.svc-sec-h { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.svc-muted { color: var(--ink-soft); font-size: 12.5px; }
+.svc-contact { overflow-wrap: anywhere; }
+.svc-contact a, .svc-kv a { color: var(--reve-orange-dark, var(--reve-orange)); }
+.svc-kv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.svc-kv > span:first-child { flex: 0 0 92px; font-size: 12px; color: var(--ink-soft); }
+.svc-kv code { font-family: var(--mono); font-size: 12.5px; background: var(--paper); border: 1px solid var(--line); border-radius: 5px; padding: 3px 7px; overflow-wrap: anywhere; }
+.svc-kv .btn, .svc-unlock .btn, .svc-howtos .btn { flex: none; width: auto; }
+.svc-login + .svc-login { border-top: 1px dashed var(--line); padding-top: 6px; }
+.svc-login-h { font-weight: 700; font-size: 12.5px; }
+.svc-locked { display: flex; flex-direction: column; gap: 6px; }
+.svc-dots { letter-spacing: .15em; color: var(--ink-soft); }
+.svc-unlock { display: flex; gap: 8px; }
+.svc-unlock input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; font: inherit; font-size: 13px; background: var(--panel); color: var(--ink); }
+.svc-err { color: #c0392b; font-size: 12.5px; }
+.svc-howtos { display: flex; flex-wrap: wrap; gap: 6px; }
+.svc-modal-card textarea, .svc-modal-card input[type="search"] { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 13px; background: var(--panel); color: var(--ink); resize: vertical; }
+.svc-logo-edit { display: flex; gap: 12px; align-items: center; }
+.svc-logo-edit .svc-logo-box { flex: none; width: 140px; }
+.svc-logo-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.svc-logo-btns .btn { flex: none; width: auto; cursor: pointer; }
+.svc-cropper { display: flex; flex-direction: column; gap: 8px; }
+.svc-cropper[hidden] { display: none; }
+.svc-crop-wrap { overflow: hidden; padding: 28px; border-radius: 6px; background: #8a8580; touch-action: none; }
+.svc-crop-stage { position: relative; margin: 0 auto; touch-action: none; user-select: none; background: repeating-conic-gradient(#e9e6e1 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.svc-crop-stage img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.svc-crop-frame { position: absolute; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); outline: 2px dashed var(--reve-orange); outline-offset: -1px; cursor: move; }
+.svc-crop-h { position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; background: var(--reve-orange); border: 2px solid #fff; border-radius: 50%; cursor: nwse-resize; }
+.svc-crop-foot { display: flex; gap: 10px; align-items: center; }
+.svc-crop-foot input[type="range"] { flex: 1; }
+.svc-crop-foot .btn { flex: none; width: auto; }
+.svc-guides-pick { display: flex; flex-direction: column; gap: 6px; }
+.svc-guide-list { max-height: 150px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; }
+.svc-modal-card label.svc-guide-opt { flex-direction: row; align-items: center; gap: 6px; font-weight: 500; color: var(--ink); }
+.svc-guide-opt[hidden] { display: none !important; }
+.svc-modal-card a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+@media (max-width: 640px) { .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .svc-kv > span:first-child { flex-basis: 100%; } }
