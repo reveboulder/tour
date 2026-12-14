@@ -342,6 +342,11 @@ async function check(name, fn) {
             assert.ok(await p.isVisible('.svc-pass'), 'login locked');
             assert.ok(!(await p.locator('.svc-modal').textContent()).includes('office@example.com'));
             assert.ok(await p.locator('.svc-modal a[href^="tel:"]').count() === 1, 'support phone is a link');
+            // Older free-text contacts split into name / phone / email; service How-to guides match by website.
+            const parts = await p.evaluate(() => ({ others: svcOthers({ contact: 'Pat Example pat@example.com', phone: '303-555-0123', alt: 'Night line 720-555-0199' }), sup: svcSupport({ support: 'Support: 800-555-0100' }),
+                bm: svcGuides({ business: 'Blue Moon', website: 'https://www.bluemoonforms.com' }).filter(g => g.startsWith('svc-')).length,
+                door: svcGuides({ business: 'DOOR', website: 'manager.door.com' }).filter(g => g.startsWith('svc-door')).length, none: svcGuides({ business: 'Other Co' }).length }));
+            assert.deepEqual(parts, { others: [{ name: 'Pat Example', phone: '303-555-0123', email: 'pat@example.com' }, { name: 'Night line', phone: '720-555-0199', email: '' }], sup: { phone: '800-555-0100', email: '', notes: '' }, bm: 3, door: 3, none: 0 });
             await p.fill('.svc-pass', 'wrong-one'); await p.click('.svc-unlock-btn'); await p.waitForTimeout(500);
             assert.match(await p.textContent('.svc-err'), /Incorrect/);
             await p.fill('.svc-pass', 'e2e-pass-123'); await p.click('.svc-unlock-btn'); await p.waitForTimeout(600);
@@ -355,9 +360,12 @@ async function check(name, fn) {
             assert.ok(await p.isVisible('.svc-crop-frame'), 'crop frame shown');
             await p.click('.svc-crop-use');
             await p.check('.svc-guide-opt input[value="builtin-welcome-letter"]');
+            await p.click('.svc-add-other'); await p.fill('.svc-other:last-child [data-o="name"]', 'Night line'); await p.fill('.svc-other:last-child [data-o="phone"]', '720-555-0199');
             await p.click('.svc-save'); await p.waitForTimeout(300);
             const saved = await p.evaluate(() => { const c = INFO_LISTS.services.rows.find(r => r.id === 'e2esvc1').c; const img = new Image(); return new Promise(res => { img.onload = () => res({ w: img.width, h: img.height, howtos: c.howtos }); img.src = c.logo; }); });
             assert.deepEqual(saved, { w: 400, h: 200, howtos: 'builtin-welcome-letter' });
+            assert.deepEqual(await p.evaluate(() => { const c = INFO_LISTS.services.rows.find(r => r.id === 'e2esvc1').c; return [c.supportPhone, c.others, c.contact]; }),
+                ['800-555-0100', [{ name: 'Pat Example', phone: '', email: '' }, { name: 'Night line', phone: '720-555-0199', email: '' }], undefined]);
             await p.click('.svc-howto'); await p.waitForTimeout(200);
             assert.equal(await p.textContent('#howtoDetailTitle'), 'Prepare a Welcome Letter');
             await p.click('#howtoDetailCloseBtn');

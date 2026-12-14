@@ -4488,3 +4488,19 @@ body.dark-mode .each-menu { background: var(--dm-card-alt); border-color: #444; 
 .svc-guide-opt[hidden] { display: none !important; }
 .svc-modal-card a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 640px) { .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .svc-kv > span:first-child { flex-basis: 100%; } }
+
+.svc-group { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.svc-group .btn { align-self: flex-start; flex: none; width: auto; }
+.svc-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.svc-modal-card input[type="tel"], .svc-modal-card input[type="email"] { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-size: 13px; background: var(--panel); color: var(--ink); min-width: 0; }
+.svc-others { display: flex; flex-direction: column; gap: 6px; }
+.svc-other { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 6px; align-items: center; padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.svc-other input[data-o="name"] { grid-column: 1 / 3; }
+.svc-other .svc-other-x { grid-column: 3; grid-row: 1; }
+.svc-two input, .svc-other input { width: 100%; box-sizing: border-box; }
+.svc-other input { border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; font: inherit; font-size: 12.5px; background: var(--panel); color: var(--ink); min-width: 0; }
+.svc-other-x { border: none; background: none; font-size: 18px; color: var(--ink-soft); cursor: pointer; padding: 0 4px; }
+.svc-person { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.svc-person a { color: var(--reve-orange-dark, var(--reve-orange)); overflow-wrap: anywhere; }
+.svc-kv > a { overflow-wrap: anywhere; }
+@media (max-width: 640px) { .svc-two { grid-template-columns: 1fr; } .svc-other { grid-template-columns: 1fr auto; } .svc-other input[data-o="name"] { grid-column: 1; } .svc-other input[data-o="phone"], .svc-other input[data-o="email"] { grid-column: 1; } }

@@ -17186,11 +17186,38 @@ function svcLogins(c) {
 // How-to guides for a service: the ones picked for it, then any whose title names it.
 function svcGuides(c) {
     const picked = String(c.howtos || '').split('\n').map(x => x.trim()).filter(id => howtoVisible(HOWTO_GUIDES[id]));
-    const n = String(c.business || '').trim().toLowerCase();
-    const named = n.length >= 3 ? Object.keys(HOWTO_GUIDES).filter(id => howtoVisible(HOWTO_GUIDES[id]) && !picked.includes(id)
-        && new RegExp('(^|[^a-z0-9])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i').test(HOWTO_GUIDES[id].title || '')) : [];
-    return picked.concat(named);
+    const n = String(c.business || '').trim().toLowerCase(), nn = svcNorm(n), dom = svcDomain(c.website);
+    const named = new RegExp('(^|[^a-z0-9])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])', 'i');
+    // A guide's `service` list: website addresses (www.x.com, sub.x.com match x.com) and names.
+    const forService = g => (g.service || []).some(k => /\./.test(k) ? !!dom && (dom === k || dom.endsWith('.' + k) || k.endsWith('.' + dom)) : !!nn && svcNorm(k) === nn);
+    const auto = Object.keys(HOWTO_GUIDES).filter(id => howtoVisible(HOWTO_GUIDES[id]) && !picked.includes(id)
+        && (forService(HOWTO_GUIDES[id]) || (n.length >= 3 && named.test(HOWTO_GUIDES[id].title || ''))));
+    return picked.concat(auto);
 }
+const SVC_EMAIL_RE = /[\w.+-]+@[\w-]+\.[\w.-]+/, SVC_PHONE_RE = /(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?:\s*(?:x|ext\.?)\s*\d+)?/i;
+// Older rows kept contacts as free text (contact / phone / alt); newer ones as
+// supportPhone / supportEmail and others: [{ name, phone, email }].
+function svcSplitContact(text) {
+    let t = String(text || ''); const email = (t.match(SVC_EMAIL_RE) || [''])[0]; if (email) t = t.replace(email, ' ');
+    const phone = (t.match(SVC_PHONE_RE) || [''])[0]; if (phone) t = t.replace(phone, ' ');
+    let name = t.replace(/\s+/g, ' ').replace(/^[\s,;:|\/-]+|[\s,;:|\/-]+$/g, '').trim();
+    if (/^(customer\s+)?(support|service|phone|tel|email|e-mail|call|contact|main)?(\s*(line|number))?$/i.test(name)) name = '';   // just a label left over
+    return { name, phone: phone.trim(), email };
+}
+function svcOthers(c) {
+    if (Array.isArray(c.others)) return c.others.filter(o => o && (o.name || o.phone || o.email));
+    const out = [];
+    if (c.contact || c.phone) { const a = svcSplitContact(c.contact); out.push({ name: a.name, phone: a.phone || String(c.phone || '').trim(), email: a.email }); }
+    if (c.alt) out.push(svcSplitContact(c.alt));
+    return out.filter(o => o.name || o.phone || o.email);
+}
+function svcSupport(c) {
+    if (c.supportPhone || c.supportEmail || c.supportV) return { phone: c.supportPhone || '', email: c.supportEmail || '', notes: c.support || '' };
+    const a = svcSplitContact(c.support);
+    return { phone: a.phone, email: a.email, notes: String(c.support || '').trim() && (a.phone || a.email) ? a.name : String(c.support || '') };
+}
+const svcTel = v => `<a href="tel:${escapeAttr(String(v).replace(/[^\d+x]/gi, ''))}">${escapeHtml(v)}</a>`;
+const svcMail = v => `<a href="mailto:${escapeAttr(v)}">${escapeHtml(v)}</a>`;
 function svcLogoHtml(c, cls) {
     return c.logo
         ? `<img class="${cls}" src="${escapeAttr(c.logo)}" alt="${escapeAttr(c.business || 'Logo')}">`
@@ -17209,7 +17236,7 @@ function svcRender(L, api) {
     }
     const q = (P.querySelector('.svc-search').value || '').trim().toLowerCase();
     const rows = api.live().filter(r => r.c && (r.c.business || r.c.website))
-        .filter(r => !q || ['business', 'website', 'support', 'contact', 'phone', 'alt'].some(k => String(r.c[k] || '').toLowerCase().includes(q)))
+        .filter(r => !q || ['business', 'website', 'support', 'supportPhone', 'supportEmail', 'contact', 'phone', 'alt'].some(k => String(r.c[k] || '').toLowerCase().includes(q)) || svcOthers(r.c).some(o => [o.name, o.phone, o.email].join(' ').toLowerCase().includes(q)))
         .sort((a, b) => String(a.c.business || '').localeCompare(String(b.c.business || ''), 'en', { sensitivity: 'base', numeric: true }));
     P.querySelector('.svc-grid').innerHTML = rows.length ? rows.map(r => `<button type="button" class="svc-card" data-svc="${escapeAttr(r.id)}">
             <span class="svc-logo-box">${svcLogoHtml(r.c, 'svc-logo')}</span>
@@ -17248,11 +17275,13 @@ function svcOpen(L, api, id) {
             ${l.c.other ? `<div class="svc-kv"><span>Other</span><span>${svcContactHtml(l.c.other)}</span></div>` : ''}
         </div>`).join('');
     const guides = svcGuides(c);
-    const others = [['Business contact', c.contact], ['Phone', c.phone], ['Alt contact', c.alt]].filter(x => String(x[1] || '').trim());
+    const sup = svcSupport(c), others = svcOthers(c);
+    const supHtml = [sup.phone && `<div class="svc-kv"><span>Phone</span>${svcTel(sup.phone)}</div>`, sup.email && `<div class="svc-kv"><span>Email</span>${svcMail(sup.email)}</div>`,
+        String(sup.notes || '').trim() && `<div class="svc-kv"><span>${sup.phone || sup.email ? 'Notes' : 'Details'}</span><span class="svc-contact">${svcContactHtml(sup.notes)}</span></div>`].filter(Boolean).join('');
     const m = svcModal('view', `<div class="svc-head">${svcLogoHtml(c, 'svc-head-logo')}<div class="svc-head-t"><div class="vault-modal-h">${escapeHtml(c.business || 'Service')}</div>${url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener" class="svc-site">${escapeHtml(svcDomain(c.website) || url)} ↗</a>` : '<span class="svc-muted">No website saved</span>'}</div><button type="button" class="svc-x" aria-label="Close">&times;</button></div>
         <div class="svc-sec"><div class="svc-sec-h">Login</div>${login}</div>
-        <div class="svc-sec"><div class="svc-sec-h">Customer support</div>${String(c.support || '').trim() ? `<div class="svc-contact">${svcContactHtml(c.support)}</div>` : '<div class="svc-muted">None saved.</div>'}</div>
-        ${others.length ? `<div class="svc-sec"><div class="svc-sec-h">Other contacts</div>${others.map(x => `<div class="svc-kv"><span>${x[0]}</span><span class="svc-contact">${svcContactHtml(x[1])}</span></div>`).join('')}</div>` : ''}
+        <div class="svc-sec"><div class="svc-sec-h">Customer support</div>${supHtml || '<div class="svc-muted">None saved.</div>'}</div>
+        ${others.length ? `<div class="svc-sec"><div class="svc-sec-h">Other contacts</div>${others.map(o => `<div class="svc-person">${o.name ? `<b>${escapeHtml(o.name)}</b>` : ''}${o.phone ? `<span>${svcTel(o.phone)}</span>` : ''}${o.email ? `<span>${svcMail(o.email)}</span>` : ''}</div>`).join('')}</div>` : ''}
         <div class="svc-sec"><div class="svc-sec-h">How-to</div>${guides.length ? `<div class="svc-howtos">${guides.map(g => `<button type="button" class="btn small svc-howto" data-guide="${escapeAttr(g)}">${escapeHtml((HOWTO_GUIDES[g].icon || '📄') + ' ' + HOWTO_GUIDES[g].title)}</button>`).join('')}</div>` : `<div class="svc-muted">No How-to guides for ${escapeHtml(c.business || 'this service')} yet. Add one in Help › How-To, then pick it under Edit.</div>`}</div>
         <div class="vault-modal-foot">${url ? `<a class="btn small" href="${escapeAttr(url)}" target="_blank" rel="noopener">Open website</a>` : ''}<button type="button" class="btn small svc-edit">Edit</button><button type="button" class="btn small primary svc-done">Done</button></div>`);
     const $ = sel => m.querySelector(sel);
@@ -17285,6 +17314,7 @@ function svcOpen(L, api, id) {
 function svcEdit(L, api, id) {
     const r = id ? api.live().find(x => x.id === id) : null;
     const c = Object.assign({}, r ? r.c : {});
+    const sup0 = svcSupport(c);
     let logo = c.logo || '';
     const picked = new Set(String(c.howtos || '').split('\n').map(x => x.trim()).filter(Boolean));
     const field = (k, label, ph, area) => `<label>${label}${area ? `<textarea rows="2" data-svc-f="${k}" placeholder="${escapeAttr(ph || '')}">${escapeHtml(c[k] || '')}</textarea>` : `<input type="text" data-svc-f="${k}" value="${escapeAttr(c[k] || '')}" placeholder="${escapeAttr(ph || '')}" autocomplete="off">`}</label>`;
@@ -17294,14 +17324,18 @@ function svcEdit(L, api, id) {
         <div class="svc-cropper" hidden></div>
         ${field('business', 'Business', 'e.g. BlueMoon')}
         ${field('website', 'Website', 'https://…')}
-        ${field('support', 'Customer support', 'Phone, email or chat link', true)}
-        ${field('contact', 'Business contact', 'Name, email', true)}
-        ${field('phone', 'Phone', '')}
-        ${field('alt', 'Alt contact', '', true)}
+        <div class="svc-group"><div class="svc-sec-h">Customer support</div>
+            <div class="svc-two"><label>Phone<input type="tel" data-sup="phone" value="${escapeAttr(sup0.phone)}" placeholder="(800) 555-0100" autocomplete="off"></label><label>Email<input type="email" data-sup="email" value="${escapeAttr(sup0.email)}" placeholder="support@\u2026" autocomplete="off"></label></div>
+            <label>Notes<textarea rows="2" data-sup="notes" placeholder="Hours, chat link, account number\u2026">${escapeHtml(sup0.notes)}</textarea></label></div>
+        <div class="svc-group"><div class="svc-sec-h">Other contacts</div><div class="svc-others"></div><button type="button" class="btn small svc-add-other">+ Add contact</button></div>
         ${field('pwName', 'Passwords entry name (if different)', 'Name of its row in Admin › INFO › Passwords')}
         <div class="svc-guides-pick"><div class="svc-sec-h">How-to buttons</div><input type="search" class="svc-guide-q" placeholder="Find a guide…" aria-label="Find a How-to guide"><div class="svc-guide-list">${guideIds.map(g => `<label class="svc-guide-opt"><input type="checkbox" value="${escapeAttr(g)}"${picked.has(g) ? ' checked' : ''}> ${escapeHtml(HOWTO_GUIDES[g].title)}</label>`).join('')}</div><div class="svc-muted" style="font-size:11.5px;">Guides whose title names the service are added on their own.</div></div>
         <div class="vault-modal-foot">${r ? '<button type="button" class="btn small svc-del" style="margin-right:auto;color:#c0392b;">Delete</button>' : ''}<button type="button" class="btn small svc-cancel">Cancel</button><button type="button" class="btn small primary svc-save">Save</button></div>`);
     const $ = sel => m.querySelector(sel);
+    const otherRow = o => `<div class="svc-other"><input type="text" data-o="name" value="${escapeAttr(o.name || '')}" placeholder="Name or role" aria-label="Contact name or role"><input type="tel" data-o="phone" value="${escapeAttr(o.phone || '')}" placeholder="Phone" aria-label="Contact phone"><input type="email" data-o="email" value="${escapeAttr(o.email || '')}" placeholder="Email" aria-label="Contact email"><button type="button" class="svc-other-x" aria-label="Remove contact">&times;</button></div>`;
+    $('.svc-others').innerHTML = svcOthers(c).map(otherRow).join('');
+    $('.svc-add-other').onclick = () => { $('.svc-others').insertAdjacentHTML('beforeend', otherRow({})); $('.svc-others .svc-other:last-child input').focus(); };
+    $('.svc-others').addEventListener('click', e => { const x = e.target.closest('.svc-other-x'); if (x) x.parentElement.remove(); });
     let src = null;   // the uploaded image, while choosing its crop
     const showLogo = () => {
         $('.svc-logo-prev').innerHTML = logo ? `<img class="svc-logo" src="${escapeAttr(logo)}" alt="">` : `<span class="svc-logo svc-noimg" style="--svc-h:${svcHue($('[data-svc-f="business"]').value)};">${escapeHtml(svcInitials($('[data-svc-f="business"]').value))}</span>`;
@@ -17324,10 +17358,14 @@ function svcEdit(L, api, id) {
     $('.svc-save').onclick = () => {
         const next = Object.assign({}, c);
         m.querySelectorAll('[data-svc-f]').forEach(el => { next[el.dataset.svcF] = el.value.trim(); });
+        next.supportPhone = $('[data-sup="phone"]').value.trim(); next.supportEmail = $('[data-sup="email"]').value.trim(); next.support = $('[data-sup="notes"]').value.trim();
+        next.supportV = '1';   // support kept as phone / email / notes
+        next.others = [...m.querySelectorAll('.svc-other')].map(el => ({ name: el.querySelector('[data-o="name"]').value.trim(), phone: el.querySelector('[data-o="phone"]').value.trim(), email: el.querySelector('[data-o="email"]').value.trim() })).filter(o => o.name || o.phone || o.email);
+        delete next.contact; delete next.phone; delete next.alt;
         if (!next.business && !next.website) { alert('Give the service a name or website.'); $('[data-svc-f="business"]').focus(); return; }
         next.logo = logo;
         next.howtos = [...m.querySelectorAll('.svc-guide-opt input:checked')].map(x => x.value).join('\n');
-        Object.keys(next).forEach(k => { if (next[k] === '') delete next[k]; });
+        Object.keys(next).forEach(k => { if (next[k] === '' || (Array.isArray(next[k]) && !next[k].length && k !== 'others')) delete next[k]; });
         const row = r ? api.rowById(r.id) : api.newRow();
         if (!r) L.rows.push(row);
         row.c = next; row.t = Date.now();
@@ -19380,7 +19418,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.227';
+const APP_VERSION = '1.228';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -20147,6 +20185,455 @@ function seedHowToGuides() {
 // guides still gets them, and nothing existing is overwritten. Deleting a
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
+    // Services (Admin › INFO › Services shows each on its service's card; `service` lists its website and names).
+    "svc-amazon-add": {
+        "title": "Amazon Hub: Add a New Resident at Move-In",
+        "icon": "📦",
+        "category": "Services",
+        "service": [
+            "thehub.amazon.com",
+            "amazon hub",
+            "amazonhub",
+            "amazon"
+        ],
+        "steps": [
+            "Sign in at thehub.amazon.com with the office login (Admin › INFO › Services › Amazon Hub shows it once the Passwords passphrase is entered).",
+            "Open Residents and choose Add resident.",
+            "Enter the resident’s first and last name, email, mobile number and apartment number exactly as on the lease, then save.",
+            "Amazon emails the resident an invitation to set up locker access; the move-in email already tells them to watch for it near their move-in date.",
+            "Repeat for each adult on the lease who will pick up packages.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-amazon-remove": {
+        "title": "Amazon Hub: Remove a Resident at Move-Out",
+        "icon": "📦",
+        "category": "Services",
+        "service": [
+            "thehub.amazon.com",
+            "amazon hub",
+            "amazonhub",
+            "amazon"
+        ],
+        "steps": [
+            "Sign in at thehub.amazon.com.",
+            "Open Residents and search by name or apartment number.",
+            "Select the resident and choose Remove (or Deactivate). Do this on their move-out date so packages stop being sent to the locker for them.",
+            "Check the package list for anything still waiting for them and let them know to pick it up before they hand in keys.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-amazon-package": {
+        "title": "Amazon Hub: Find a Package or Help a Resident Pick One Up",
+        "icon": "📦",
+        "category": "Services",
+        "service": [
+            "thehub.amazon.com",
+            "amazon hub",
+            "amazonhub",
+            "amazon"
+        ],
+        "steps": [
+            "Sign in at thehub.amazon.com and open Packages (package activity).",
+            "Search by the resident’s name, apartment number or tracking number to see whether it was delivered to a locker and when.",
+            "If the resident lost the pickup notice, have them check the Amazon Hub email or text, or resend the pickup code from the package details if that option is shown.",
+            "Packages left too long are returned by the carrier; tell the resident the pickup deadline shown on the package.",
+            "Non-Amazon carriers that don’t use the lockers deliver to the package room in the Rêve North Garage.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-bilt-setup": {
+        "title": "Bilt: Help a New Resident Set Up Their Payment Account",
+        "icon": "💳",
+        "category": "Services",
+        "service": [
+            "biltrewards.com",
+            "bilt.com",
+            "bilt",
+            "bilt rewards"
+        ],
+        "steps": [
+            "Send the resident to https://www.biltrewards.com/paywithbilt/account/enter-email (the same link is in the move-in email).",
+            "They must use the same email address that is on their lease and application, so Bilt can find their account.",
+            "A newly approved resident may not show up in Bilt until 4:00 AM MT the morning after approval; if they can’t find their account, have them try again then.",
+            "Once linked, they see rent, utilities and other charges in one place and can pay the Holding Fee and move-in balance there.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-bilt-pay": {
+        "title": "Bilt: Help a Resident Make a Payment or Pay a Different Amount",
+        "icon": "💳",
+        "category": "Services",
+        "service": [
+            "biltrewards.com",
+            "bilt.com",
+            "bilt",
+            "bilt rewards"
+        ],
+        "steps": [
+            "Have the resident sign in to Bilt and open their home (rent) page.",
+            "Choose Make a payment.",
+            "To pay something other than the full balance (for example only the Holding Fee), choose Edit amount, type the amount and continue.",
+            "Pick the bank account or card and confirm. Bank transfers can take a few business days; rent is due on the 1st, so remind them to pay early enough.",
+            "For a payment that didn’t go through, check the resident’s ledger in Yardi first, then contact Bilt support with the resident’s name and unit.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-bilt-trouble": {
+        "title": "Bilt: Resident Can’t Find Their Account or Balance",
+        "icon": "💳",
+        "category": "Services",
+        "service": [
+            "biltrewards.com",
+            "bilt.com",
+            "bilt",
+            "bilt rewards"
+        ],
+        "steps": [
+            "Confirm the email the resident is using matches the one on their lease in Yardi; a different email starts a new, unlinked account.",
+            "If they were approved today, the account links after the overnight update (4:00 AM MT the next morning).",
+            "If the balance looks wrong, compare it with the resident’s ledger in Yardi; Bilt shows what Yardi sends it.",
+            "Still stuck: contact Bilt support (Admin › INFO › Services › Bilt) with the resident’s name, unit and the email they used.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-bluemoon-lease": {
+        "title": "BlueMoon: Create a New Lease",
+        "icon": "📝",
+        "category": "Services",
+        "service": [
+            "bluemoonforms.com",
+            "bluemoon",
+            "blue moon"
+        ],
+        "steps": [
+            "Sign in at bluemoonforms.com with the office login.",
+            "Choose Leases, then New Lease.",
+            "Fill in the property, apartment number, every resident and occupant, lease start and end dates, monthly rent, deposit and any concession, using the Welcome Letter and Lease tabs here as the source.",
+            "Add the addenda the lease needs (pets, parking, utilities, community policies and so on) and fill in their fields.",
+            "Save, then use Preview / Print to check every page before sending it for signatures.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-bluemoon-esign": {
+        "title": "BlueMoon: Send a Lease for eSignature and Countersign",
+        "icon": "📝",
+        "category": "Services",
+        "service": [
+            "bluemoonforms.com",
+            "bluemoon",
+            "blue moon"
+        ],
+        "steps": [
+            "Open the lease in BlueMoon (Leases, then search by apartment or resident).",
+            "Choose eSignature (Request Signatures), check each resident’s email address and send.",
+            "Track progress on the lease’s signature status; resend the request to anyone who hasn’t signed.",
+            "When every resident has signed, sign as the owner’s representative to execute the lease.",
+            "Download the fully signed PDF and file it with the resident’s records; the lease must be signed by all parties before move-in.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-bluemoon-forms": {
+        "title": "BlueMoon: Fill Out a Notice or Other Form",
+        "icon": "📝",
+        "category": "Services",
+        "service": [
+            "bluemoonforms.com",
+            "bluemoon",
+            "blue moon"
+        ],
+        "steps": [
+            "Sign in at bluemoonforms.com and open the forms list (Forms).",
+            "Pick the form you need, for example a notice to vacate, a lease violation notice or an inventory and condition form.",
+            "Choose the resident’s lease so names, unit and dates fill in, then complete the rest of the form.",
+            "Save, then print it or send it for eSignature like a lease.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-handytrac-audit": {
+        "title": "HandyTrac: View the Key Audit Report",
+        "icon": "🔑",
+        "category": "Services",
+        "service": [
+            "new.handytrac.com",
+            "handytrac.com",
+            "handytrac"
+        ],
+        "steps": [
+            "Sign in at new.handytrac.com with the office login.",
+            "Open Reports and choose Key Audit.",
+            "Pick the date range (and key box, if there is more than one) and run the report.",
+            "Check each key’s status against the board: in, out, overdue or missing. Follow up on any key that is out longer than allowed.",
+            "Print or export the report for the office’s key-control records.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-handytrac-out": {
+        "title": "HandyTrac: See Which Keys Are Out and Who Has Them",
+        "icon": "🔑",
+        "category": "Services",
+        "service": [
+            "new.handytrac.com",
+            "handytrac.com",
+            "handytrac"
+        ],
+        "steps": [
+            "Sign in at new.handytrac.com.",
+            "Open Reports and choose the keys-out (key activity / key status) report.",
+            "The list shows each key that is checked out, who took it and when.",
+            "Search a single key or apartment number to see its full history of check-outs and returns.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-handytrac-users": {
+        "title": "HandyTrac: Add or Remove a User",
+        "icon": "🔑",
+        "category": "Services",
+        "service": [
+            "new.handytrac.com",
+            "handytrac.com",
+            "handytrac"
+        ],
+        "steps": [
+            "Sign in at new.handytrac.com as an administrator.",
+            "Open Users and choose Add user for a new team member or vendor.",
+            "Enter their name, set their access (which keys or key groups and what hours) and give them their user code.",
+            "When someone leaves, open their user and deactivate or delete them the same day so their code stops working.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-happyco-inspect": {
+        "title": "HappyCo: Do a Move-In or Move-Out Inspection",
+        "icon": "📋",
+        "category": "Services",
+        "service": [
+            "happy.co",
+            "happyco.com",
+            "manage.happyco.com",
+            "happyco"
+        ],
+        "steps": [
+            "Open the HappyCo app on the phone or tablet and sign in.",
+            "Start a new inspection, pick the property and the apartment, and choose the Move-In or Move-Out template.",
+            "Walk the apartment room by room: rate each item, add notes and take photos of anything damaged or dirty.",
+            "Finish the inspection and sync it while connected, so the report appears in the HappyCo web dashboard.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-happyco-report": {
+        "title": "HappyCo: Find and Share an Inspection Report",
+        "icon": "📋",
+        "category": "Services",
+        "service": [
+            "happy.co",
+            "happyco.com",
+            "manage.happyco.com",
+            "happyco"
+        ],
+        "steps": [
+            "Sign in to the HappyCo web dashboard.",
+            "Open Inspections (Reports) and filter by property, apartment or date.",
+            "Open the inspection to see every item, note and photo.",
+            "Download the PDF or copy the share link to send to the resident or to attach to the move-out statement.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-happyco-workorder": {
+        "title": "HappyCo: Turn Inspection Items into Work Orders",
+        "icon": "📋",
+        "category": "Services",
+        "service": [
+            "happy.co",
+            "happyco.com",
+            "manage.happyco.com",
+            "happyco"
+        ],
+        "steps": [
+            "Open the finished inspection in HappyCo.",
+            "For each item that needs repair, create an action (work order) from it, describing the fix.",
+            "Assign it to the maintenance team member and set a due date before the next move-in.",
+            "Track progress on the work list and mark items complete; check the apartment is ready on the Turns tab here.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-door-movein": {
+        "title": "DOOR: Give a New Resident Access at Move-In",
+        "icon": "🚪",
+        "category": "Services",
+        "service": [
+            "manager.door.com",
+            "door.com",
+            "door",
+            "latch"
+        ],
+        "steps": [
+            "Sign in at manager.door.com with the office login (DOOR Accounts in Admin › INFO holds the property accounts).",
+            "Find the apartment and add a resident to it: name, email and phone, with access starting on the move-in date.",
+            "The resident gets an invitation to the DOOR app to unlock their apartment and the building doors.",
+            "Give them the How to Use DOOR handout (Documents › Move-in Docs), and a key card if they asked for one.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-door-moveout": {
+        "title": "DOOR: Remove a Resident’s Access at Move-Out",
+        "icon": "🚪",
+        "category": "Services",
+        "service": [
+            "manager.door.com",
+            "door.com",
+            "door",
+            "latch"
+        ],
+        "steps": [
+            "Sign in at manager.door.com.",
+            "Open the apartment (or search the resident) and remove the resident, or set their access to end on the move-out date.",
+            "Deactivate any key card they had and collect it with their keys.",
+            "Check the apartment’s access list is empty (or only the new residents) before the next move-in.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-door-guest": {
+        "title": "DOOR: Give a Vendor or Guest Temporary Access and Check Door Activity",
+        "icon": "🚪",
+        "category": "Services",
+        "service": [
+            "manager.door.com",
+            "door.com",
+            "door",
+            "latch"
+        ],
+        "steps": [
+            "Sign in at manager.door.com.",
+            "Choose the door (apartment, building entrance or amenity) and create guest / temporary access for the vendor, with a start and end time.",
+            "Send the code or invitation to the vendor; it stops working when the time ends.",
+            "To see who opened a door and when, open the door’s activity (access log) and filter by date.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-quantum-refer": {
+        "title": "Quantum Fiber: Refer a New Resident",
+        "icon": "🌐",
+        "category": "Services",
+        "service": [
+            "quantumfiber.com",
+            "quantum fiber",
+            "quantum"
+        ],
+        "steps": [
+            "Each agent has their own Quantum Fiber referral ID (Admin › Agents › QF referral).",
+            "The Welcome Letter email attaches the Quantum Fiber flyer with your referral ID; the resident signs up at QuantumFiber.com/Instant or by scanning the QR code.",
+            "Remind the resident that referral and promo codes only work at first setup, so they should enter the ID when they sign up, at or before move-in.",
+            "Residents set up and manage their own service; the office doesn’t sign up on their behalf.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-quantum-support": {
+        "title": "Quantum Fiber: Report a Building Outage or Service Problem",
+        "icon": "🌐",
+        "category": "Services",
+        "service": [
+            "quantumfiber.com",
+            "quantum fiber",
+            "quantum"
+        ],
+        "steps": [
+            "First check whether it’s one apartment or many: ask a few residents or check the other units’ complaints.",
+            "One apartment: the resident calls Quantum Fiber internet tech support at (833) 250-6306 or chats at QuantumFiber.com.",
+            "Several apartments or a whole building: contact the property’s dedicated Quantum Fiber representative (on the Quantum Fiber flyer and in Admin › INFO › Services) with the buildings and apartments affected and when it started.",
+            "Post a note for residents if the outage will last, and log the dates.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-quantum-manager": {
+        "title": "Quantum Fiber: Check an Apartment’s Service as the Property Manager",
+        "icon": "🌐",
+        "category": "Services",
+        "service": [
+            "quantumfiber.com",
+            "quantum fiber",
+            "quantum"
+        ],
+        "steps": [
+            "Sign in to the Quantum Fiber property manager account (the office login, not a resident account).",
+            "Look up the address or apartment to see whether service is active and when it started.",
+            "At move-out, the resident cancels their own service; at move-in, the new resident can connect within minutes to the already-on internet.",
+            "For anything the portal doesn’t show, ask the dedicated representative.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-roost-invite": {
+        "title": "Roost: Set Up a New Resident’s Security Deposit",
+        "icon": "🏦",
+        "category": "Services",
+        "service": [
+            "joinroost.com",
+            "roost"
+        ],
+        "steps": [
+            "Sign in at joinroost.com with the office login.",
+            "Add the new lease (or check that it came over from Yardi): residents, apartment, lease dates and the deposit amount.",
+            "Roost emails the residents to fund the deposit into their own Roost deposit account.",
+            "Check the deposit shows as funded before move-in, and follow up with anyone who hasn’t finished.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-roost-status": {
+        "title": "Roost: Check a Resident’s Deposit Status",
+        "icon": "🏦",
+        "category": "Services",
+        "service": [
+            "joinroost.com",
+            "roost"
+        ],
+        "steps": [
+            "Sign in at joinroost.com.",
+            "Search the resident or apartment.",
+            "The deposit shows as invited, pending, funded or released, with the amount held.",
+            "If a resident says they paid but it shows pending, ask them to check their email from Roost for a step left to finish.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    },
+    "svc-roost-moveout": {
+        "title": "Roost: Handle the Deposit at Move-Out",
+        "icon": "🏦",
+        "category": "Services",
+        "service": [
+            "joinroost.com",
+            "roost"
+        ],
+        "steps": [
+            "After the move-out inspection (HappyCo), work out any deductions with their costs and photos.",
+            "In Roost, open the resident’s deposit and start the move-out (deposit release).",
+            "Enter each deduction with its amount and description and attach the inspection report; Roost returns the rest to the resident.",
+            "Submit within the deposit-return deadline in the lease, and keep the itemized statement with the resident’s records.",
+            "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
+        ],
+        "rev": 1
+    }
+,
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Click a section to see its pages in the second row (it opens the page you used last there).", "Turns: the unit turn tracker.", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist (prospects and the storage locker waitlist) and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data), Renewals (renewal decisions & offers) and Lockers (rented storage lockers).", "Property: Sitemap (site map, video tours and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup, Email Templates and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO tables, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for agents, the shared backend, Backend Health and the property profile) and Settings (Light/Dark, Refresh, Live/Test mode, Offline Use, Face ID Unlock, Market Rent Schedule). Signing in is the only password.", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 10},
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin › INFO still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title. The Owner also sets each agent's Quantum Fiber referral ID (QF referral); the Welcome Letter email attaches the Quantum Fiber flyer with the signed-in agent's ID.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 6},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
@@ -20192,7 +20679,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-face-id": {"title": "Sign In with Face ID", "icon": "🔑", "category": "General", "steps": ["On a phone or tablet, sign in with your password as usual, leaving \"Use Face ID next time on this device\" checked. Your phone asks for Face ID once to set it up.", "Next time, tap \"Unlock with Face ID\" instead of typing your password. On other devices it says \"Unlock with passkey\" and uses that device's fingerprint, face or screen lock.", "It's set up per device. If your password is changed or reset, Face ID stops working until you sign in with the new password once (with the box checked).", "Passwords and DOOR Accounts (Admin › INFO): unlock with the passphrase, then tap \"Set up Face ID\" in the table's bar (some phones ask for Face ID twice). Next time tap \"Unlock with Face ID\". This needs iOS 18 or a recent Android; if the passphrase changes, set it up again.", "See or remove what's set up on this device in Admin › Settings › Face ID Unlock.", "Face ID is only offered on phones and tablets; computers use the password."], "rev": 3},
     "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Property", "steps": ["Open Property › Info.", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity, Yardi type or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap; Yardi types feed the Market Rent Schedule counts and Admin › INFO › Maintenance."], "rev": 3},
     "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › INFO › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 3},
-    "builtin-info-tables": {"title": "Use the Admin › INFO Tables", "icon": "🗂️", "category": "Admin", "rev": 2, "steps": ["Open Admin › INFO and pick a sub-tab. Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap. Services: one card per vendor the office uses, with its logo. Click a card for its website, the login saved in Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support, other contacts and How-to buttons. Edit changes the details, uploads a logo (drag the frame over it and resize it from the corner, then Use this crop), sets the Passwords entry name when it differs, and picks the How-to guides to show; guides whose title names the service show on their own.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought."]},
+    "builtin-info-tables": {"title": "Use the Admin › INFO Tables", "icon": "🗂️", "category": "Admin", "rev": 3, "steps": ["Open Admin › INFO and pick a sub-tab. Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap. Services: one card per vendor the office uses, with its logo. Click a card for its website, the login saved in Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support, other contacts and How-to buttons. Customer support has its own Phone, Email and Notes, and Other contacts lists each person with a phone and email (+ Add contact). Edit changes the details, uploads a logo (drag the frame over it and resize it from the corner, then Use this crop), sets the Passwords entry name when it differs, and picks the How-to guides to show; guides whose title names the service show on their own.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 3, "steps": ["Go to Admin › ⚙ Admin Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Admin › Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in Property › Info.", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 4},
@@ -20518,6 +21005,7 @@ document.getElementById('howtoEditForm').addEventListener('submit', (e) => {
         icon: document.getElementById('howtoEditIconInput').value.trim() || '\ud83d\udcc4',
         category: document.getElementById('howtoEditCategoryInput').value.trim(),
         steps: document.getElementById('howtoEditStepsInput').value.split('\n').map(s => s.trim()).filter(Boolean),
+        service: (howtoEditingId && HOWTO_GUIDES[howtoEditingId] && HOWTO_GUIDES[howtoEditingId].service) || undefined,   // its Services card
         edited: true   // kept as is when a newer built-in version comes out
     };
     HOWTO_DIRTY.add(id);
