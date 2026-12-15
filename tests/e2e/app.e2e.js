@@ -405,6 +405,38 @@ async function check(name, fn) {
             await p.evaluate(() => { MMR_REPORTS = window.__mmrKeep; renderMmrReportsStatus(); });
         });
 
+        await check('Version history opens with each update and its notes', async () => {
+            await p.click('#appVersionBtn'); await p.waitForTimeout(800);
+            const r = await p.evaluate(() => ({ items: document.querySelectorAll('#versionPanel .vh-item').length, notes: document.querySelectorAll('#versionPanel .vh-notes li').length }));
+            assert.ok(r.items > 100 && r.notes > 100, JSON.stringify(r));
+            await p.keyboard.press('Escape');
+        });
+        await check('Today\'s Tours › Inquiry Information sets the filters and units; Proceed steps through each unit\'s terms; Prospects picks terms per pamphlet', async () => {
+            await p.evaluate(() => { switchTab('tour'); TOURS.list.push({ id: 'e2einq', name: 'Inq Person' }); toursSave(); renderTourBar(); tourEnter('e2einq'); });
+            await p.click('#ttInqBtn');
+            await p.fill('#ttInqText', 'Email: inq@example.com; looking for a 1 bed under $2,800, move in Feb 1, 12 months'); await p.waitForTimeout(800);
+            const a = await p.evaluate(() => ({ type: activeTypeFilter.slice(), max: document.getElementById('priceMax').value, units: selectedUnits.length, chips: document.querySelectorAll('#ttInqOut [data-ttinq-rm]').length }));
+            assert.deepEqual(a.type, ['1-Bed']); assert.equal(a.max, '2800'); assert.ok(a.units >= 2 && a.chips === a.units, JSON.stringify(a));
+            await p.click('#ttInqProceed'); await p.waitForTimeout(300);
+            let steps = 0;
+            while (await p.evaluate(() => !!TOUR_SETUP) && steps < 6) { steps++; await p.locator('[data-ts-go]').first().click(); await p.waitForTimeout(200); }
+            assert.equal(steps, a.units, 'one setup step per unit');
+            const terms = await p.evaluate(() => selectedUnits.map(u => (loadDraft(u).otherTerms || []).map(t => parseInt(t.term, 10))));
+            assert.ok(terms.every(t => t.includes(12)), 'the lead\'s 12-month term on every pamphlet: ' + JSON.stringify(terms));
+            await p.evaluate(() => { tourExit(); TOURS.list = TOURS.list.filter(t => t.id !== 'e2einq'); toursSave(); renderTourBar(); switchTab('prospects'); });
+            await p.fill('#prText', 'Email: ana@example.com; 2 bed, budget $3,500, move-in Mar 1, 12 months'); await p.waitForTimeout(700);
+            assert.match(await p.textContent('#prTermsState'), /12 months and the nearest/);
+            await p.click('#prTermsProceed'); await p.waitForTimeout(200);
+            await p.locator('.pr-steps [data-pts].ts-picked').first().click();   // drop one term on the first pamphlet
+            const n = await p.evaluate(() => PR.sel.length);
+            for (let k = 0; k < n; k++) await p.click('[data-pts-next]');
+            const t = await p.evaluate(() => PR.sel.map(u => (PR.terms[u] || []).length));
+            assert.equal(t[0], 3); assert.ok(t.slice(1).every(x => x === 4), JSON.stringify(t));
+            await p.click('#prTermsDefault');
+            assert.match(await p.textContent('#prTermsState'), /default/);
+            await p.click('#prClear');
+        });
+
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4, 5, 6, 7]).map(c => c.length).join('+')), '3+2+2');
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4]).map(c => c.length).join('+')), '2+2');

@@ -1,51 +1,86 @@
 [
  {
+  "v": "1.232",
+  "date": "2026-12-15",
+  "title": "Inquiry Information in Today's Tours; lease terms per pamphlet",
+  "notes": [
+   "Today's Tours: Inquiry Information (below + Add a unit) reads a pasted inquiry, sets the filters and adds the suggested units; Continue with default or Proceed to pick each unit's lease terms.",
+   "Prospects: Continue with default or Proceed to pick lease terms for each pamphlet.",
+   "Version history opens again (it showed an empty box)."
+  ]
+ },
+ {
   "v": "1.231",
   "date": "2026-12-15",
   "title": "New Admin layout; Services and Reports under Property",
-  "notes": "Services and Reports are their own pages under Property. Admin's sub-tabs are Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail, with Birthdays, Garden Beds and Storage Lockers (moved from Residents) on the right. Vendors have a Vendor type (Paint, Flooring, Clean, Other) that lists them in the Turns vendor choices with Maint., the maintenance techs and ?. MMR asks for new weekly reports when they're over 3 days old."
+  "notes": [
+   "Services and Reports are their own pages under Property.",
+   "Admin's sub-tabs are Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail, with Birthdays, Garden Beds and Storage Lockers (moved from Residents) on the right.",
+   "Vendors have a Vendor type (Paint, Flooring, Clean, Other) that lists them in the Turns vendor choices with Maint., the maintenance techs and ?.",
+   "MMR asks for new weekly reports when they're over 3 days old."
+  ]
  },
  {
   "v": "1.230",
   "date": "2026-12-15",
   "title": "Phone layout fixes",
-  "notes": "Tour search results span the full phone width. The Availability calendar shows full unit numbers on phones. Saved Prospects entries have a soft gray background. Residents cards on phones list the checklist steps still to do as tags under the status."
+  "notes": [
+   "Tour search results span the full phone width.",
+   "The Availability calendar shows full unit numbers on phones.",
+   "Saved Prospects entries have a soft gray background.",
+   "Residents cards on phones list the checklist steps still to do as tags under the status."
+  ]
  },
  {
   "v": "1.229",
   "date": "2026-12-14",
   "title": "Web services and vendors; Quick Guides",
-  "notes": "Admin › INFO › Services is split into Web services and Vendors (type set in Edit). + Add a Quick Guide saves a description of a How-to guide for later (Help › How-To › Saved for later), to be turned into a guide in a future update."
+  "notes": [
+   "Admin › INFO › Services is split into Web services and Vendors (type set in Edit).",
+   "+ Add a Quick Guide saves a description of a How-to guide for later (Help › How-To › Saved for later), to be turned into a guide in a future update."
+  ]
  },
  {
   "v": "1.228",
   "date": "2026-12-14",
   "title": "Service contacts and How-to drafts",
-  "notes": "Services: customer support has Phone, Email and Notes, and other contacts each have a name, phone and email. 24 draft How-to guides (category Services) for Amazon Hub, Bilt, BlueMoon, HandyTrac, HappyCo, DOOR, Quantum Fiber and Roost show on each service's card."
+  "notes": [
+   "Services: customer support has Phone, Email and Notes, and other contacts each have a name, phone and email. 24 draft How-to guides (category Services) for Amazon Hub, Bilt, BlueMoon, HandyTrac, HappyCo, DOOR, Quantum Fiber and Roost show on each service's card."
+  ]
  },
  {
   "v": "1.227",
   "date": "2026-12-14",
   "title": "Services as cards",
-  "notes": "Admin › INFO › Services shows a card per service with its logo (upload and crop). A card opens the website, the login from Passwords (unlocked with the Passwords passphrase), support and other contacts, and How-to buttons."
+  "notes": [
+   "Admin › INFO › Services shows a card per service with its logo (upload and crop).",
+   "A card opens the website, the login from Passwords (unlocked with the Passwords passphrase), support and other contacts, and How-to buttons."
+  ]
  },
  {
   "v": "1.226",
   "date": "2026-12-14",
   "title": "Pricing upload saves reliably",
-  "notes": "Uploading the pricing sheet now saves to the shared backend, Google Drive and Documents one after another instead of all at once, and a save the backend turns away as busy (\"Lock timeout\") is tried again automatically."
+  "notes": [
+   "Uploading the pricing sheet now saves to the shared backend, Google Drive and Documents one after another instead of all at once, and a save the backend turns away as busy (\"Lock timeout\") is tried again automatically."
+  ]
  },
  {
   "v": "1.225",
   "date": "2026-12-12",
   "title": "Quantum Fiber referral IDs per agent",
-  "notes": "The Owner sets each agent's Quantum Fiber referral ID in Admin › Agents. Move-in Docs has a Quantum Fiber copy for each ID, and the Welcome Letter email attaches only the signed-in agent's copy (a new ID gets its copy made automatically)."
+  "notes": [
+   "The Owner sets each agent's Quantum Fiber referral ID in Admin › Agents.",
+   "Move-in Docs has a Quantum Fiber copy for each ID, and the Welcome Letter email attaches only the signed-in agent's copy (a new ID gets its copy made automatically)."
+  ]
  },
  {
   "v": "1.224",
   "date": "2026-12-11",
   "title": "Print button label",
-  "notes": "The Tour page's Printable buttons now read \"Print\" so the label fits inside the button."
+  "notes": [
+   "The Tour page's Printable buttons now read \"Print\" so the label fits inside the button."
+  ]
  },
  {
   "v": "1.223",
