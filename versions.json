@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.233",
+  "date": "2026-12-15",
+  "title": "Edit Lease Terms; vendors grouped by type",
+  "notes": [
+   "Today's Tours › Inquiry Information: Proceed is now Edit Lease Terms.",
+   "Property › Services: Vendors are grouped by Vendor type (Paint, Flooring, Clean, Other), A–Z within each."
+  ]
+ },
+ {
   "v": "1.232",
   "date": "2026-12-15",
   "title": "Inquiry Information in Today's Tours; lease terms per pamphlet",

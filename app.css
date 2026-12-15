@@ -4620,3 +4620,6 @@ body.dark-mode .mmr-stale { background: rgba(240,160,40,.14); color: #f3c27a; bo
 .pr-steps .vault-modal-foot .btn { flex: none; width: auto; }
 .tt-active-btns { flex-wrap: wrap; }
 #ttInqBtn { order: 10; flex: 1 1 100%; width: 100%; }
+/* Services › Vendors: a heading per Vendor type */
+.svc-group-h { grid-column: 1 / -1; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); margin: 4px 0 -4px; }
+.svc-group-h:first-child { margin-top: 0; }
