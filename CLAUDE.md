@@ -15,8 +15,9 @@ support) and the static `documents/`, `floorplans/`, `MEDIA_Floorplans/` and
 - Every deploy is a new version: bump `APP_VERSION` in `app.js` (1.N, one
   higher than the last), and the `?v=1.N` on the `app.js` and `app.css` links
   in `index.html`, and add a matching entry at the top of `versions.json`
-  (`v`, `date`, `title`, `notes` — short, plain summaries; no resident,
-  prospect or report details). The app's top banner shows this history.
+  (`v`, `date`, `title`, `notes` — short, plain summaries; `notes` is a list
+  of strings, one per point, or the version history shows nothing; no
+  resident, prospect or report details). The app's top banner shows this history.
   Also set `CACHE` in `sw.js` to `reve-office-<version>` so devices pick up
   the new files (the offline copies of the old version are cleared).
 - Tests: `node --test tests/suggestions.test.js` (unit),

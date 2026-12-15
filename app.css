@@ -4599,3 +4599,24 @@ body.dark-mode .rc-tag.due { background: rgba(179,38,30,.18); color: #f0a39b; }
 .mmr-stale .file-label { margin-left: auto; }
 .mmr-stale-modal label.btn { display: inline-flex; align-items: center; cursor: pointer; flex: none; width: auto; }
 body.dark-mode .mmr-stale { background: rgba(240,160,40,.14); color: #f3c27a; border-color: rgba(240,160,40,.35); }
+/* Today's Tours › Inquiry Information */
+.tt-inq { border: 1px solid var(--reve-orange); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; background: color-mix(in srgb, var(--reve-orange) 5%, var(--panel, #fff)); }
+.tt-inq[hidden] { display: none; }
+.tt-inq-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-size: 13.5px; }
+.tt-inq-x { border: none; background: none; font-size: 20px; line-height: 1; color: var(--ink-soft); cursor: pointer; padding: 0 4px; }
+.tt-inq-want { font-size: 12.5px; margin: 8px 0 6px; }
+.tt-inq-units { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; font-size: 12.5px; }
+.tt-inq-terms { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; font-size: 12px; }
+.tt-inq-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tt-inq-btns .btn { width: auto; flex: 1 1 auto; }
+#ttInqBtn.active { border-color: var(--reve-orange); color: var(--reve-orange-dark, var(--reve-orange)); }
+/* Prospects › lease terms per pamphlet */
+.pr-terms { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin: 10px 0 4px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; font-size: 12.5px; }
+.pr-terms[hidden] { display: none; }
+.pr-terms-btns { display: flex; gap: 6px; }
+.pr-terms-btns .btn { width: auto; flex: none; }
+.pr-steps-card { max-width: 640px !important; max-height: calc(100vh - 32px); overflow: auto; }
+.pr-steps-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.pr-steps .vault-modal-foot .btn { flex: none; width: auto; }
+.tt-active-btns { flex-wrap: wrap; }
+#ttInqBtn { order: 10; flex: 1 1 100%; width: 100%; }
