@@ -1,5 +1,11 @@
 [
  {
+  "v": "1.230",
+  "date": "2026-12-15",
+  "title": "Phone layout fixes",
+  "notes": "Tour search results span the full phone width. The Availability calendar shows full unit numbers on phones. Saved Prospects entries have a soft gray background. Residents cards on phones list the checklist steps still to do as tags under the status."
+ },
+ {
   "v": "1.229",
   "date": "2026-12-14",
   "title": "Web services and vendors; Quick Guides",

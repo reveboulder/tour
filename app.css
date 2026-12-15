@@ -4533,3 +4533,40 @@ body.dark-mode .each-menu { background: var(--dm-card-alt); border-color: #444; 
     .svc-half + .svc-half { margin-top: 18px; padding-top: 16px; border-top: 3px solid var(--line); }
     .svc-half .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Availability calendar on phones: the unit number first and in full ("Apt" and the floor plan drop off). */
+.cal-unit-pill .cp-num { font-weight: 700; }
+@media (max-width: 640px) {
+    .cal-unit-pill .cp-apt, .cal-unit-pill .cp-fp { display: none; }
+    #calGrid .cal-unit-pill { font-size: 10px; padding: 1px 2px; text-align: center; text-overflow: clip; letter-spacing: -0.02em; }
+    #calGrid .cal-unit-pill .turn-dot { width: 5px; height: 5px; margin: 0 1px 0 0; vertical-align: middle; }
+}
+/* Tour search on phones: the results drop down across the whole search row (full screen width). */
+@media (max-width: 640px) {
+    .pv-search-row { position: relative; }
+    .pv-search-row .pv-search { position: static !important; }   /* addSearchClear sets relative inline */
+    .pv-search-row .pv-search .pv-search-icon { left: 11px; top: 11px; }
+    .pv-search-row .pv-search .unit-results { left: 0; right: 0; width: auto; max-height: min(65vh, 520px); }
+}
+/* Saved Prospects: each entry on a soft gray gradient, set apart from the page. */
+.pr-list tbody tr { background: linear-gradient(180deg, #f8f7f4 0%, #efede8 100%); }
+.pr-list tbody tr td { background: transparent; }
+.pr-list tbody tr td textarea, .pr-list tbody tr td input { background: #fff; }
+body.dark-mode .pr-list tbody tr { background: linear-gradient(180deg, var(--dm-card-alt, #2a2723) 0%, var(--dm-card, #221f1c) 100%); }
+body.dark-mode .pr-list tbody tr td textarea, body.dark-mode .pr-list tbody tr td input { background: var(--dm-card, #221f1c); }
+@media (min-width: 861px) {
+    .pr-list { border-collapse: separate; border-spacing: 0 8px; }
+    .pr-list tbody td { border-bottom: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .pr-list tbody td:first-child { border-left: 1px solid var(--line); border-radius: 10px 0 0 10px; }
+    .pr-list tbody td:last-child { border-right: 1px solid var(--line); border-radius: 0 10px 10px 0; }
+}
+@media (max-width: 860px) { .pr-list tr { box-shadow: 0 1px 3px rgba(20,15,5,.06); } }
+
+/* Residents cards (phones): the steps still to do as tags under the status. */
+.rc-top { align-items: flex-start; }
+.rc-side { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; max-width: 66%; }
+.rc-miss { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.rc-tag { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #f1efea; color: var(--ink-soft); border: 1px solid var(--line); white-space: nowrap; }
+.rc-tag.due { background: #fde8e6; color: #b3261e; border-color: #f2b8a6; }
+body.dark-mode .rc-tag { background: var(--dm-card-alt, #2b2b2b); }
+body.dark-mode .rc-tag.due { background: rgba(179,38,30,.18); color: #f0a39b; }
