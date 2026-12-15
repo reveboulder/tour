@@ -93,8 +93,7 @@ const cellV = (ws, ref) => ws && ws[ref] ? ws[ref].v : undefined;
         return page;
     }
     async function openReports(p, sub) {
-        await p.evaluate(() => switchTab('admin'));
-        await p.click('[data-admin-subtab="reports"]');
+        await p.evaluate(() => switchTab('reports'));
         await p.click(`[data-reports-sub="${sub}"]`);
         await p.waitForTimeout(300);
     }

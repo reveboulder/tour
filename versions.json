@@ -1,5 +1,11 @@
 [
  {
+  "v": "1.231",
+  "date": "2026-12-15",
+  "title": "New Admin layout; Services and Reports under Property",
+  "notes": "Services and Reports are their own pages under Property. Admin's sub-tabs are Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail, with Birthdays, Garden Beds and Storage Lockers (moved from Residents) on the right. Vendors have a Vendor type (Paint, Flooring, Clean, Other) that lists them in the Turns vendor choices with Maint., the maintenance techs and ?. MMR asks for new weekly reports when they're over 3 days old."
+ },
+ {
   "v": "1.230",
   "date": "2026-12-15",
   "title": "Phone layout fixes",

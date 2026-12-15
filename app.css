@@ -4570,3 +4570,32 @@ body.dark-mode .pr-list tbody tr td textarea, body.dark-mode .pr-list tbody tr t
 .rc-tag.due { background: #fde8e6; color: #b3261e; border-color: #f2b8a6; }
 body.dark-mode .rc-tag { background: var(--dm-card-alt, #2b2b2b); }
 body.dark-mode .rc-tag.due { background: rgba(179,38,30,.18); color: #f0a39b; }
+
+/* Admin sub-tabs: the main ones A–Z in two rows; Birthdays, Garden Beds and
+   Storage Lockers stacked on the right (below a line on phones). */
+.admin-subnav { display: flex; align-items: flex-start; gap: 16px; margin: 0 0 16px; }
+.admin-subnav-main { display: grid; grid-template-columns: repeat(3, max-content); gap: 8px; align-content: start; }
+.admin-subnav-side { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-left: auto; padding-left: 16px; border-left: 1px solid var(--line); }
+.admin-subnav .wl-subtab { justify-content: flex-start; white-space: nowrap; }
+@media (max-width: 700px) {
+    .admin-subnav { flex-direction: column; align-items: stretch; gap: 0; }
+    .admin-subnav-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .admin-subnav-side { margin: 12px 0 0; padding: 12px 0 0; border-left: 0; border-top: 2px solid var(--line); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .admin-subnav .wl-subtab { padding: 8px 10px; }
+}
+.lockers-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; }
+.reports-page { display: block; }
+/* Services: a vendor's types */
+.svc-vt { font-size: 11px; font-weight: 700; color: var(--reve-orange-dark, var(--reve-orange)); letter-spacing: .02em; }
+.svc-vtypes { display: flex; flex-direction: column; gap: 6px; }
+.svc-vtypes[hidden] { display: none; }
+.svc-vtype-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.svc-modal-card label.svc-vtype-opt { flex-direction: row; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 7px 6px; font-size: 12.5px; color: var(--ink); cursor: pointer; }
+.svc-modal-card label.svc-vtype-opt:has(input:checked) { border-color: var(--reve-orange); background: color-mix(in srgb, var(--reve-orange) 10%, transparent); font-weight: 700; }
+@media (max-width: 420px) { .svc-vtype-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* MMR: weekly reports over 3 days old */
+.mmr-stale { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0; padding: 9px 12px; border-radius: 8px; background: #fff4e0; border: 1px solid #f0c98a; color: #7a4b00; font-size: 12.5px; }
+.mmr-stale[hidden] { display: none; }
+.mmr-stale .file-label { margin-left: auto; }
+.mmr-stale-modal label.btn { display: inline-flex; align-items: center; cursor: pointer; flex: none; width: auto; }
+body.dark-mode .mmr-stale { background: rgba(240,160,40,.14); color: #f3c27a; border-color: rgba(240,160,40,.35); }
