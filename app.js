@@ -1423,7 +1423,7 @@ function seedLockerRows() {
     return rows;
 }
 function persistLockersLocal() { try { localStorage.setItem(LOCKERS_KEY, JSON.stringify(LOCKER_ROWS)); } catch (e) {} }
-function renderLockersIfIdle() { const p = document.getElementById('tab-lockers'); if (p && p.classList.contains('active') && !rowBeingEdited('lockersList')) renderLockers(); }
+function renderLockersIfIdle() { const p = document.getElementById('tab-admin'); if (p && p.classList.contains('active') && typeof adminSubTab !== 'undefined' && adminSubTab === 'lockers' && !rowBeingEdited('lockersList')) renderLockers(); }
 const pushLockersDirty = makeRowPusher({
     backendKey: LOCKERS_BACKEND_KEY, dirty: LOCKER_DIRTY, rows: () => LOCKER_ROWS,
     persist: () => persistLockersLocal(), render: renderLockersIfIdle,
@@ -2769,8 +2769,8 @@ document.getElementById('resetBtn').addEventListener('click', () => {
 // Which first-row section each page belongs to (pages without a button
 // of their own, like Concession, light up their section's parent page).
 const NAV_GROUP_OF = { home: 'home', prospects: 'leasing', tour: 'leasing', availability: 'leasing', expiring: 'leasing', waitlist: 'leasing', concession: 'leasing',
-    turns: 'turns', residents: 'residents', wl: 'residents', lease: 'residents', renewals: 'residents', lockers: 'residents',
-    media: 'property', documents: 'property', info: 'property', games: 'property',
+    turns: 'turns', residents: 'residents', wl: 'residents', lease: 'residents', renewals: 'residents',
+    media: 'property', documents: 'property', info: 'property', services: 'property', reports: 'property', games: 'property',
     howto: 'help', admin: 'admin', settings: 'admin' };
 const NAV_PARENT_TAB = { concession: 'tour' };
 // Page headers: each section page's header shows its section icon, colour and name.
@@ -2818,6 +2818,8 @@ function agentEmailVars() {
     return { agentName: n, agentFirst: n.split(/\s+/)[0] || '', agentTitle: title };
 }
 function switchTab(name) {
+    // Storage Lockers moved to Admin › Storage Lockers (old links and buttons land there).
+    if (name === 'lockers') { switchTab('admin'); if (typeof adminSelect === 'function' && adminUnlocked) adminSelect('lockers'); return; }
     const lit = NAV_PARENT_TAB[name] || name;
     document.querySelectorAll('.top-tab').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-tab') === lit);
@@ -2835,7 +2837,8 @@ function switchTab(name) {
     if (name === 'wl') wlEnsureFormVisible();
     if (name === 'lease' && typeof lsOnShow === 'function') lsOnShow();
     if (name === 'renewals') requestAnimationFrame(renewalNotesFitAll);
-    if (name === 'lockers' && typeof renderLockers === 'function') renderLockers();
+    if (name === 'services' && typeof INFO_LISTS !== 'undefined' && INFO_LISTS.services) INFO_LISTS.services.render();
+    if (name === 'reports' && typeof SECTION_LOCKS !== 'undefined' && SECTION_LOCKS.reports) SECTION_LOCKS.reports.show();
     // Any signed-in agent opens Admin without the Admin password.
     if (name === 'admin' && !adminUnlocked) { if (agentSignedIn()) adminShowContent(); else adminAuthLoad(); }
     if (name === 'media' && typeof renderSitemap === 'function') renderSitemap();
@@ -5635,7 +5638,7 @@ function renderWaitlist() {
 
 function updateWaitlistViewVisibility() {
     const isStorage = waitlistSubTab === 'storage';
-    const isLockers = false;   // Rented Lockers now lives at Residents › Lockers
+    const isLockers = false;   // Rented Lockers now lives at Admin › Storage Lockers
     document.getElementById('waitlistProspectView').style.display = isStorage ? 'none' : 'block';
     document.getElementById('waitlistStorageView').style.display = isStorage ? 'block' : 'none';
     document.getElementById('waitlistAddBtn').style.display = isStorage ? 'none' : 'inline-block';
@@ -5647,7 +5650,7 @@ function updateWaitlistViewVisibility() {
 
 [...document.querySelectorAll('.wl-subtab[data-subtab]')].forEach(btn => {
     btn.addEventListener('click', () => {
-        // Rented Lockers moved to Residents › Lockers: this button goes there.
+        // Rented Lockers moved to Admin › Storage Lockers: this button goes there.
         if (btn.getAttribute('data-subtab') === 'lockers') { switchTab('lockers'); return; }
         waitlistSubTab = btn.getAttribute('data-subtab');
         [...document.querySelectorAll('.wl-subtab[data-subtab]')].forEach(b => b.classList.toggle('active', b === btn));
@@ -5664,7 +5667,7 @@ document.getElementById('wlFilterClearBtn').addEventListener('click', () => {
     renderWaitlist();
 });
 
-// Residents › Lockers › Waitlist: back to the storage locker waitlist (Leasing › Waitlist › Storage).
+// Admin › Storage Lockers › Waitlist: back to the storage locker waitlist (Leasing › Waitlist › Storage).
 document.getElementById('lockersWaitlistBtn').addEventListener('click', () => {
     switchTab('waitlist');
     const b = document.querySelector('.wl-subtab[data-subtab="storage"]');
@@ -6697,7 +6700,7 @@ function adminShowContent() {
     document.getElementById('adminPasswordError').style.display = 'none';
     ['adminPasswordInput', 'adminPasswordInput2', 'adminPasswordNew', 'adminPasswordOwner'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
     if (typeof OWNER_AUTH !== 'undefined') OWNER_AUTH.load().then(ownerRefreshButton);
-    if (adminSubTab === 'info') infoOnShow(); // INFO opens first
+    if (adminSubTab !== 'settings') adminSelect(adminSubTab);
 }
 async function tryAdminUnlock() {
     const err = msg => { const e = document.getElementById('adminPasswordError'); e.textContent = msg; e.style.display = 'block'; };
@@ -6897,22 +6900,30 @@ document.querySelector('#tab-settings .brand-strip .mark').addEventListener('cli
 });
 document.getElementById('gamesBackBtn').addEventListener('click', () => switchTab('settings'));
 
-let adminSubTab = 'info';
-[...document.querySelectorAll('#adminTopSubtabs .wl-subtab')].forEach(btn => {
-    btn.addEventListener('click', () => {
-        adminSubTab = btn.getAttribute('data-admin-subtab');
-        [...document.querySelectorAll('#adminTopSubtabs .wl-subtab')].forEach(b => b.classList.toggle('active', b === btn));
-        ['reports', 'blueprints', 'settings', 'info'].forEach(name => {
-            document.getElementById('adminPanel-' + name).style.display = (name === adminSubTab) ? 'block' : 'none';
-        });
-        if (SECTION_LOCKS[adminSubTab]) SECTION_LOCKS[adminSubTab].show();   // Commissions / PCard: own password
-        if (adminSubTab === 'blueprints') bpOnShow();
-        if (adminSubTab === 'info') infoOnShow();
-    });
-});
+/* Admin sub-tabs: Blueprints, the former INFO tables (Retail, DOOR Accounts,
+   Passwords, Birthdays, Garden Beds, Maintenance, Inventory) and Storage
+   Lockers. Reports and Services are their own pages under Property. The
+   last one opened is remembered on this device. */
+const ADMIN_SUBS = ['birthdays', 'blueprints', 'door', 'garden', 'inventory', 'lockers', 'maintenance', 'passwords', 'retail'];
+const ADMIN_INFO_SUBS = ['retail', 'door', 'passwords', 'birthdays', 'garden', 'maintenance', 'inventory'];
+let adminSubTab = 'birthdays';
+try { const v = localStorage.getItem('reve-admin-sub'); if (ADMIN_SUBS.includes(v)) adminSubTab = v; } catch (e) {}
+function adminSelect(sub) {
+    if (!ADMIN_SUBS.includes(sub)) sub = 'birthdays';
+    adminSubTab = sub;
+    try { localStorage.setItem('reve-admin-sub', sub); } catch (e) {}
+    document.querySelectorAll('#adminTopSubtabs .wl-subtab').forEach(b => b.classList.toggle('active', b.getAttribute('data-admin-subtab') === sub));
+    const sb = document.getElementById('adminSettingsBtn'); if (sb) sb.classList.remove('active');
+    const isInfo = ADMIN_INFO_SUBS.includes(sub), shown = isInfo ? 'info' : sub;
+    ['blueprints', 'settings', 'info', 'lockers'].forEach(name => { document.getElementById('adminPanel-' + name).style.display = name === shown ? 'block' : 'none'; });
+    if (isInfo) { infoSubTab = sub; infoOnShow(); }
+    if (sub === 'blueprints') bpOnShow();
+    if (sub === 'lockers' && typeof renderLockers === 'function') renderLockers();
+}
+document.querySelectorAll('#adminTopSubtabs .wl-subtab').forEach(btn => btn.addEventListener('click', () => adminSelect(btn.getAttribute('data-admin-subtab'))));
 
 /* ============================================================
-   Admin › INFO › encrypted tables (DOOR Accounts, Passwords). The admin
+   Admin › encrypted tables (DOOR Accounts, Passwords). The admin
    password lives in this page's public source, so it can't protect
    secrets. Instead each table is encrypted in the browser (AES-GCM, key
    from its own passphrase via PBKDF2) before it touches localStorage or
@@ -7003,7 +7014,7 @@ function makeVault(cfg) {
         const isNew = mode === 'new', busy = mode === 'loading' || mode === 'offline';
         $('.vault-lock-title').textContent = isNew ? `Set up ${cfg.title}` : `${cfg.title} are locked`;
         $('.vault-lock-note').textContent = note || (isNew
-            ? `Choose a passphrase for this table. It is encrypted with the passphrase before it is saved or shared, and everyone who needs the table will need the passphrase too. It is separate from your Agent Login password${cfg.otherVaults ? ' and the ' + cfg.otherVaults + ' passphrase' : ''}, and it cannot be recovered if lost. If you already set this table up on another device, don’t create a new one here — open Admin › INFO on that device first so it can share the table.`
+            ? `Choose a passphrase for this table. It is encrypted with the passphrase before it is saved or shared, and everyone who needs the table will need the passphrase too. It is separate from your Agent Login password${cfg.otherVaults ? ' and the ' + cfg.otherVaults + ' passphrase' : ''}, and it cannot be recovered if lost. If you already set this table up on another device, don’t create a new one here — open Admin on that device first so it can share the table.`
             : `Enter the ${cfg.title} passphrase to view and edit this table.`);
         $('.vault-pass').style.display = mode === 'offline' ? 'none' : '';
         $('.vault-pass').disabled = mode === 'loading';
@@ -7225,7 +7236,7 @@ function makeVault(cfg) {
     function startPoll() {
         if (V.pollTimer || !doorBackendOn()) return;
         V.pollTimer = setInterval(() => {
-            const visible = document.getElementById('tab-admin').classList.contains('active') && adminSubTab === 'info';
+            const visible = document.getElementById('tab-admin').classList.contains('active') && adminSubTab === cfg.id;
             if (!V.key || !visible || V.saving || V.savePending) return;
             pullMerge();
         }, 20000);
@@ -7499,6 +7510,7 @@ function reportsShowSub() {
     document.querySelectorAll('#reportsSubtabs [data-reports-sub]').forEach(b => b.classList.toggle('active', b.getAttribute('data-reports-sub') === reportsSub));
     ['mmr', 'commissions', 'pcard', 'deposit'].forEach(n => { document.getElementById('adminPanel-' + n).style.display = n === reportsSub ? '' : 'none'; });
     if (reportsSub === 'commissions' && typeof renderCommSuggested === 'function') renderCommSuggested();
+    if (reportsSub === 'mmr' && document.getElementById('tab-reports').classList.contains('active')) mmrStalePrompt();
 }
 document.getElementById('reportsSubtabs').addEventListener('click', e => {
     const b = e.target.closest('[data-reports-sub]');
@@ -7512,8 +7524,8 @@ makeSectionLock({ id: 'reports', title: 'Reports', key: 'comm-auth', localKey: '
 // Password and Lock live here (their in-page buttons are hidden and driven
 // from these rows, so the logic is unchanged).
 const PAGE_LOCKS = [
-    { label: 'Admin › INFO › Passwords', sub: 'Encrypted website logins', panel: '#infoPanel-passwords', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true },
-    { label: 'Admin › INFO › DOOR Accounts', sub: 'Encrypted door codes and logins', panel: '#infoPanel-door', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true }
+    { label: 'Admin › Passwords', sub: 'Encrypted website logins', panel: '#infoPanel-passwords', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true },
+    { label: 'Admin › DOOR Accounts', sub: 'Encrypted door codes and logins', panel: '#infoPanel-door', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true }
 ];
 function pageLockIsOpen(L) { const el = document.querySelector(L.panel + ' ' + L.open); return !!(el && el.style.display !== 'none'); }
 function renderPageLocks() {
@@ -7523,7 +7535,7 @@ function renderPageLocks() {
         const open = pageLockIsOpen(L);
         return `<div class="page-lock-row"><div class="pl-name"><b>${escapeHtml(L.label)}</b><span class="muted-line">${escapeHtml(L.sub)}</span></div>
             <span class="pl-state ${open ? 'open' : 'locked'}">${open ? 'Unlocked' : 'Locked'}</span>
-            <button type="button" class="btn small" data-pl-change="${i}"${L.needOpen && !open ? ' title="Open it in Admin › INFO first"' : ''}>Change Password</button>
+            <button type="button" class="btn small" data-pl-change="${i}"${L.needOpen && !open ? ' title="Open it in Admin first"' : ''}>Change Password</button>
             <button type="button" class="btn small" data-pl-lock="${i}"${open ? '' : ' disabled'}>Lock</button></div>`;
     }).join('');
 }
@@ -7531,7 +7543,7 @@ document.getElementById('pageLocksList').addEventListener('click', e => {
     const c = e.target.closest('[data-pl-change]'), l = e.target.closest('[data-pl-lock]');
     const L = PAGE_LOCKS[(c || l) ? +(c || l).getAttribute(c ? 'data-pl-change' : 'data-pl-lock') : -1];
     if (!L) return;
-    if (c && L.needOpen && !pageLockIsOpen(L)) { alert(`Open ${L.label.split(' › ').pop()} first (Admin › INFO), then change its passphrase here.`); return; }
+    if (c && L.needOpen && !pageLockIsOpen(L)) { alert(`Open ${L.label.split(' › ').pop()} first (Admin), then change its passphrase here.`); return; }
     const btn = document.querySelector(L.panel + ' ' + (c ? L.change : L.lock));
     if (btn) btn.click();
     setTimeout(renderPageLocks, 50);
@@ -7542,7 +7554,7 @@ document.getElementById('adminSettingsBtn').addEventListener('click', () => {
     if (!adminUnlocked) return;
     adminSubTab = 'settings';
     document.querySelectorAll('#adminTopSubtabs .wl-subtab').forEach(b => b.classList.remove('active'));
-    ['reports', 'blueprints', 'settings', 'info'].forEach(n => { document.getElementById('adminPanel-' + n).style.display = n === 'settings' ? 'block' : 'none'; });
+    ['blueprints', 'settings', 'info', 'lockers'].forEach(n => { document.getElementById('adminPanel-' + n).style.display = n === 'settings' ? 'block' : 'none'; });
     document.getElementById('adminSettingsBtn').classList.add('active');
     if (typeof agentAdminRender === 'function') agentAdminRender(true);
     if (typeof bhCheck === 'function') bhCheck(false);
@@ -7550,15 +7562,10 @@ document.getElementById('adminSettingsBtn').addEventListener('click', () => {
 });
 document.getElementById('adminTopSubtabs').addEventListener('click', e => { if (e.target.closest('.wl-subtab')) document.getElementById('adminSettingsBtn').classList.remove('active'); });
 
-// Admin › INFO sub-tabs. Only the encrypted tables have their own passphrase.
-let infoSubTab = 'retail';   // Unit Info moved to its own Info tab
-document.querySelectorAll('#infoSubtabs .wl-subtab').forEach(btn => btn.addEventListener('click', () => {
-    infoSubTab = btn.dataset.infoSubtab;
-    document.querySelectorAll('#infoSubtabs .wl-subtab').forEach(b => b.classList.toggle('active', b === btn));
-    infoOnShow();
-}));
+// Admin sub-tabs. Only the encrypted tables have their own passphrase.
+let infoSubTab = 'retail';   // the Admin sub-tab showing one of these tables (set by adminSelect)
 function infoOnShow() {
-    ['retail', 'services', 'door', 'passwords', 'birthdays', 'garden', 'maintenance', 'inventory'].forEach(n => { document.getElementById('infoPanel-' + n).style.display = n === infoSubTab ? '' : 'none'; });
+    ['retail', 'door', 'passwords', 'birthdays', 'garden', 'maintenance', 'inventory'].forEach(n => { document.getElementById('infoPanel-' + n).style.display = n === infoSubTab ? '' : 'none'; });
     if (infoSubTab === 'retail') renderRetailInfoTable();
     else if (INFO_LISTS[infoSubTab]) INFO_LISTS[infoSubTab].render();
     else if (VAULTS[infoSubTab]) VAULTS[infoSubTab].onShow();
@@ -8871,11 +8878,51 @@ function renderMmrReportsStatus() {
         cnt.className = 'mmr-rep-count' + (done === keys.length ? ' all' : done ? ' some' : '');
         cnt.textContent = done === keys.length ? `${done}/${keys.length} uploaded — proceed with review below` : `${done}/${keys.length} uploaded`;
     }
+    mmrStaleRender();
     // Model / Down from the BoxScore, for reference (they stay manual).
     const md = document.getElementById('mmrBoxModelDown');
     if (md) md.textContent = R.box && (R.box.model !== null || R.box.down !== null) ? `BoxScore shows Model ${R.box.model ?? '—'} · Down ${R.box.down ?? '—'} (not filled in — manual only)` : '';
     renderMmrTrafficTotal();
     renderMmrNotes();
+}
+/* Reports over 3 days old (from the newest upload): a notice on the card, and
+   when MMR opens, one prompt per visit to upload this week's reports. */
+const MMR_STALE_DAYS = 3;
+let mmrStaleAsked = false;
+function mmrReportsAgeDays() {
+    const ts = Object.values(MMR_REPORTS || {}).map(r => r && Date.parse(r.uploadedAt)).filter(Number.isFinite);
+    return ts.length ? (Date.now() - Math.max(...ts)) / 86400000 : null;
+}
+function mmrStaleRender() {
+    const card = document.querySelector('#mmrPanel-weekly .mmr-reports');
+    if (!card) return;
+    let el = document.getElementById('mmrReportsStale');
+    if (!el) { el = document.createElement('div'); el.id = 'mmrReportsStale'; el.className = 'mmr-stale'; el.setAttribute('role', 'status'); card.querySelector('.mmr-reports-head').after(el); }
+    const age = mmrReportsAgeDays();
+    el.hidden = !(age !== null && age > MMR_STALE_DAYS);
+    if (!el.hidden) {
+        const ts = Math.max(...Object.values(MMR_REPORTS).map(r => r && Date.parse(r.uploadedAt)).filter(Number.isFinite));
+        el.innerHTML = `<span>\u26a0 These reports were last updated <b>${Math.floor(age)} days ago</b> (${escapeHtml(new Date(ts).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}). Upload this week\u2019s reports.</span><label class="file-label" for="mmrReportsInput">Upload this week\u2019s</label>`;
+    }
+}
+function mmrStalePrompt() {
+    if (mmrStaleAsked) return;
+    const age = mmrReportsAgeDays();
+    if (age === null || age <= MMR_STALE_DAYS) return;
+    mmrStaleAsked = true;
+    // The Upload button is a label for the file box, so the file picker opens on every device.
+    const m = document.createElement('div');
+    m.className = 'vault-modal mmr-stale-modal'; m.style.display = 'flex';
+    m.innerHTML = `<div class="vault-modal-card" role="dialog" aria-modal="true" aria-labelledby="mmrStaleH">
+        <div class="vault-modal-h" id="mmrStaleH">Upload this week\u2019s reports?</div>
+        <div class="empty-note" style="margin:0;">The MMR weekly reports were last updated <b>${Math.floor(age)} days ago</b>. Upload this week\u2019s BoxScore Summary, Unit Vacancy, Notices, Expiring Leases and Scheduled Renewals (all five at once).</div>
+        <div class="vault-modal-foot"><button type="button" class="btn small mmr-stale-later">Not now</button><label class="btn small primary mmr-stale-up" for="mmrReportsInput">Upload now</label></div>
+    </div>`;
+    const close = () => { m.remove(); document.removeEventListener('keydown', onKey, true); };
+    const onKey = e => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey, true);
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('.mmr-stale-later')) close(); else if (e.target.closest('.mmr-stale-up')) setTimeout(close, 0); });
+    document.body.appendChild(m);
 }
 document.getElementById('mmrReportsToggle').addEventListener('click', () => {
     const card = document.getElementById('mmrReportsStatus').closest('.mmr-reports');
@@ -13401,6 +13448,16 @@ let TURN_LISTS = {};
 try { TURN_LISTS = JSON.parse(localStorage.getItem(TURN_LISTS_KEY) || '{}') || {}; } catch (e) { TURN_LISTS = {}; }
 let TURN_LISTS_DIRTY = false;
 function turnList(k) { return Array.isArray(TURN_LISTS[k]) ? TURN_LISTS[k] : TURN_LIST_DEFS[k].def; }
+/* A trade's vendor choices: Maint., the maintenance techs (the "Turn
+   (maintenance)" list), ?, then the vendors in Property › Services whose
+   Vendor type matches (Paint, Flooring for Carpet, Clean, Other). */
+const TURN_TRADE_VTYPE = { paintVendor: 'paint', carpetVendor: 'flooring', cleanVendor: 'clean', otherVendor: 'other' };
+function turnVendorChoices(listKey) {
+    const techs = turnList('tech').map(v => String(v || '').trim()).filter(v => v && v !== '?' && v !== '-' && v !== 'Maint.');
+    const out = [];
+    ['Maint.'].concat(techs, ['?'], svcVendorsOfType(TURN_TRADE_VTYPE[listKey])).forEach(v => { if (!out.includes(v)) out.push(v); });
+    return out;
+}
 // The trades: done checkbox, dates and vendor field names.
 const TURN_TRADES = [
     { id: 'paint', label: 'Paint', vendorList: 'paintVendor' },
@@ -13598,7 +13655,7 @@ function turnAddRow() {
     if (existing && !confirm(`Unit ${u} is already on the list. Add another row for it?`)) return;
     const id = newTurnId();
     const row = { unit: u, fp: turnFpFor(u), moveOut: '', moveIn: '', lease: 'Vacant', entry: '', tech: '?', maintDone: false, comments: '', flag: false };
-    TURN_TRADES.forEach(t => { row[t.id + 'Done'] = false; row[t.id + 'Dates'] = []; row[t.id + 'Vendor'] = turnList(t.vendorList)[0] || ''; });
+    TURN_TRADES.forEach(t => { row[t.id + 'Done'] = false; row[t.id + 'Dates'] = []; row[t.id + 'Vendor'] = '?'; });
     Object.keys(row).forEach(k => residentTouch(row, k));
     TURN_ROWS[id] = row;
     TURN_DIRTY.add(id);
@@ -13705,10 +13762,12 @@ function turnNeedsVideo(unit) {
 }
 // ---- Rendering ----
 function turnSelect(id, field, listKey, value) {
-    const list = turnList(listKey).slice();
+    const vendor = !!TURN_TRADE_VTYPE[listKey];
+    const list = (vendor ? turnVendorChoices(listKey) : turnList(listKey)).slice();
     if (value && !list.includes(value)) list.push(value);
+    const edit = vendor ? '<option value="__edit_tech">Edit maintenance techs…</option><option value="__svc">Add a vendor in Services…</option>' : '<option value="__edit">Edit list…</option>';
     // A label (which can be struck through / colored) over an invisible native select.
-    return `<div class="tn-selwrap"><span class="tn-sel-label">${escapeHtml(value || '')}</span><span class="tn-caret">▾</span><select class="tn-sel" data-id="${id}" data-f="${field}" data-list="${listKey}" aria-label="${escapeAttr(TURN_LIST_DEFS[listKey].label)}"><option value=""${value ? '' : ' selected'}></option>${list.map(v => `<option value="${escapeAttr(v)}"${v === value ? ' selected' : ''}>${escapeHtml(v)}</option>`).join('')}<option value="__edit">Edit list…</option></select></div>`;
+    return `<div class="tn-selwrap"><span class="tn-sel-label">${escapeHtml(value || '')}</span><span class="tn-caret">▾</span><select class="tn-sel" data-id="${id}" data-f="${field}" data-list="${listKey}" aria-label="${escapeAttr(TURN_LIST_DEFS[listKey].label)}"><option value=""${value ? '' : ' selected'}></option>${list.map(v => `<option value="${escapeAttr(v)}"${v === value ? ' selected' : ''}>${escapeHtml(v)}</option>`).join('')}${edit}</select></div>`;
 }
 function turnDateCell(id, field, value, multi, cls) {
     const ds = turnDates(value);
@@ -14068,6 +14127,8 @@ function turnEditList(key) {
         if (!id || !f || !TURN_ROWS[id]) return;
         if (el.tagName === 'SELECT') {
             if (el.value === '__edit') { el.value = TURN_ROWS[id][f] || ''; turnEditList(el.getAttribute('data-list')); return; }
+            if (el.value === '__edit_tech') { el.value = TURN_ROWS[id][f] || ''; turnEditList('tech'); return; }
+            if (el.value === '__svc') { el.value = TURN_ROWS[id][f] || ''; switchTab('services'); return; }
             turnSet(id, f, el.value);
         } else if (el.type === 'checkbox') turnSet(id, f, el.checked);
         else if (f === 'unit') {
@@ -16401,7 +16462,7 @@ document.getElementById('forceRefreshBtn').addEventListener('click', (e) => forc
 document.getElementById('residentRefreshBtn').addEventListener('click', (e) => forceSiteRefresh(e.currentTarget));
 
 /* ============================================================
-   UNIT INFO — an editable view of the full unit roster, in Admin › INFO.
+   UNIT INFO — an editable view of the full unit roster, in Admin.
    Edits mutate byUnit/UNITS directly (the same live objects everything
    else in the app reads from), so a corrected sqft or floorplan shows
    up immediately in Tour, Waitlist matching, etc. Only the OVERRIDES
@@ -16684,7 +16745,7 @@ document.getElementById('unitRentPasteImport').addEventListener('click', () => {
 });
 
 /* ============================================================
-   RETAIL INFO (Admin › INFO) — the Level 1 retail suites' businesses and
+   RETAIL INFO (Admin) — the Level 1 retail suites' businesses and
    contacts. Only suite numbers and business names ship in the page;
    contact details live in localStorage + the shared backend, never in
    the site's (public) code. A suite's Website is its link on the
@@ -16933,7 +16994,7 @@ document.getElementById('retailInfoImportBtn').addEventListener('click', () => {
 });
 
 /* ============================================================
-   Admin › INFO › Services and Birthdays — simple shared tables.
+   Property › Services and Birthdays — simple shared tables.
    Like Retail, the contents (contacts, names, birthdays) live only in
    localStorage + the shared backend, never in this public page; they are
    filled in by hand or with "Paste from Spreadsheet". Rows carry an id
@@ -17136,7 +17197,8 @@ ${cfg.controlsTop ? "" : CTRL_TOP}`;
     function importSummary(n) {
         return `Imported: ${n.updated} updated${n.added ? `, ${n.added} added` : ''}.` + (n.skipped && n.skipped.length ? ` Skipped ${n.skipped.length} not in Unit Info: ${n.skipped.slice(0, 8).join(', ')}${n.skipped.length > 8 ? '\u2026' : ''}` : '');
     }
-    L.render = () => { if (adminUnlocked && adminSubTab === 'info' && infoSubTab === cfg.id) render(); };
+    // Shown on its page: Property › Services, or its Admin sub-tab.
+    L.render = () => { if (cfg.id === 'services' ? document.getElementById('tab-services').classList.contains('active') : (adminUnlocked && adminSubTab === cfg.id)) render(); };
     L.pull = async () => {
         if (!BACKEND_URL || APP_MODE === 'test') return;
         const remote = await backendPullChecked(cfg.key);
@@ -17152,10 +17214,10 @@ ${cfg.controlsTop ? "" : CTRL_TOP}`;
     INFO_LISTS[cfg.id] = L;
     return L;
 }
-/* ---- Admin › INFO › Services: one card per service ----
+/* ---- Property › Services: one card per service ----
    Same shared rows as before (info-services), drawn as cards with the
    company logo. A card opens its details: website, the login from
-   Admin › INFO › Passwords (hidden until that table's passphrase is
+   Admin › Passwords (hidden until that table's passphrase is
    entered), customer support, other contacts and How-to buttons.
    Extra fields kept in each row: logo (a cropped image, data: URL),
    pwName (the Passwords entry's name when it differs from the service's),
@@ -17165,6 +17227,15 @@ let SVC_OPEN = null;   // id of the service whose details are open
 // Two halves of the page: web services (logins) and vendors. kind is set in Edit; older rows are web services.
 const SVC_KINDS = [{ id: 'web', label: 'Web services', one: 'Service' }, { id: 'vendor', label: 'Vendors', one: 'Vendor' }];
 function svcKind(c) { return c && c.kind === 'vendor' ? 'vendor' : 'web'; }
+// A vendor's trades (Edit › Vendor type); they put it in the matching Turns vendor list.
+const SVC_VTYPES = [{ id: 'paint', label: 'Paint' }, { id: 'flooring', label: 'Flooring' }, { id: 'clean', label: 'Clean' }, { id: 'other', label: 'Other' }];
+function svcVtypes(c) { return c && svcKind(c) === 'vendor' && Array.isArray(c.vtypes) ? c.vtypes.filter(v => SVC_VTYPES.some(t => t.id === v)) : []; }
+function svcVtypeText(c) { return svcVtypes(c).map(v => SVC_VTYPES.find(t => t.id === v).label).join(' \u00b7 '); }
+// Vendors (Services) with this Vendor type, A–Z. Safe to call before Services has loaded.
+function svcVendorsOfType(vt) {
+    try { return INFO_LISTS.services.rows.filter(r => !r.del && r.c && svcVtypes(r.c).includes(vt) && String(r.c.business || '').trim()).map(r => String(r.c.business).trim()).sort((a, b) => a.localeCompare(b)); }
+    catch (e) { return []; }
+}
 function svcNorm(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
 function svcDomain(v) { const u = normalizeWebUrl(v); if (!u) return ''; try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } }
 function svcInitials(n) { const w = String(n || '?').trim().split(/\s+/); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : (w[0] || '')[1] || '')).toUpperCase(); }
@@ -17255,7 +17326,7 @@ function svcRender(L, api) {
         half.querySelector('.svc-grid').innerHTML = mine.length ? mine.map(r => `<button type="button" class="svc-card" data-svc="${escapeAttr(r.id)}">
             <span class="svc-logo-box">${svcLogoHtml(r.c, 'svc-logo')}</span>
             <span class="svc-name">${escapeHtml(r.c.business || svcDomain(r.c.website) || 'Service')}</span>
-            <span class="svc-dom">${escapeHtml(svcDomain(r.c.website))}</span>
+            <span class="svc-dom">${escapeHtml(svcDomain(r.c.website))}</span>${svcVtypes(r.c).length ? `<span class="svc-vt">${escapeHtml(svcVtypeText(r.c))}</span>` : ''}
         </button>`).join('')
             : `<div class="empty-note svc-empty">${q ? 'None match.' : `None yet \u2014 click \u201c+ Add ${k.one}\u201d.`}</div>`;
     });
@@ -17282,7 +17353,7 @@ function svcOpen(L, api, id) {
     if (!V) login = '';
     else if (!logins) login = `<div class="svc-locked"><span class="svc-dots" aria-hidden="true">••••••••</span><span class="svc-muted">Saved logins are locked. Enter the Passwords passphrase to look this one up.</span>
             <div class="svc-unlock"><input type="password" class="svc-pass" placeholder="Passwords passphrase" autocomplete="off" aria-label="Passwords passphrase"><button type="button" class="btn small primary svc-unlock-btn">Unlock</button></div><div class="svc-err" hidden></div></div>`;
-    else if (!logins.length) login = `<div class="svc-muted">No login for ${escapeHtml(c.business || 'this service')} in Admin › INFO › Passwords${c.pwName ? ` (looked for “${escapeHtml(c.pwName)}”)` : ''}. Add one there, or set the Passwords entry name under Edit.</div>`;
+    else if (!logins.length) login = `<div class="svc-muted">No login for ${escapeHtml(c.business || 'this service')} in Admin › Passwords${c.pwName ? ` (looked for “${escapeHtml(c.pwName)}”)` : ''}. Add one there, or set the Passwords entry name under Edit.</div>`;
     else login = logins.map(l => `<div class="svc-login">
             ${logins.length > 1 ? `<div class="svc-login-h">${escapeHtml(l.c.website || '')}</div>` : ''}
             ${l.c.username ? `<div class="svc-kv"><span>Username</span><code>${escapeHtml(l.c.username)}</code><button type="button" class="btn small svc-copy" data-copy="${escapeAttr(l.c.username)}">Copy</button></div>` : ''}
@@ -17293,7 +17364,7 @@ function svcOpen(L, api, id) {
     const sup = svcSupport(c), others = svcOthers(c);
     const supHtml = [sup.phone && `<div class="svc-kv"><span>Phone</span>${svcTel(sup.phone)}</div>`, sup.email && `<div class="svc-kv"><span>Email</span>${svcMail(sup.email)}</div>`,
         String(sup.notes || '').trim() && `<div class="svc-kv"><span>${sup.phone || sup.email ? 'Notes' : 'Details'}</span><span class="svc-contact">${svcContactHtml(sup.notes)}</span></div>`].filter(Boolean).join('');
-    const m = svcModal('view', `<div class="svc-head">${svcLogoHtml(c, 'svc-head-logo')}<div class="svc-head-t"><div class="vault-modal-h">${escapeHtml(c.business || 'Service')}</div>${url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener" class="svc-site">${escapeHtml(svcDomain(c.website) || url)} ↗</a>` : '<span class="svc-muted">No website saved</span>'}</div><button type="button" class="svc-x" aria-label="Close">&times;</button></div>
+    const m = svcModal('view', `<div class="svc-head">${svcLogoHtml(c, 'svc-head-logo')}<div class="svc-head-t"><div class="vault-modal-h">${escapeHtml(c.business || 'Service')}</div>${url ? `<a href="${escapeAttr(url)}" target="_blank" rel="noopener" class="svc-site">${escapeHtml(svcDomain(c.website) || url)} ↗</a>` : '<span class="svc-muted">No website saved</span>'}${svcVtypes(c).length ? `<span class="svc-vt">${escapeHtml(svcVtypeText(c))}</span>` : ''}</div><button type="button" class="svc-x" aria-label="Close">&times;</button></div>
         <div class="svc-sec"><div class="svc-sec-h">Login</div>${login}</div>
         <div class="svc-sec"><div class="svc-sec-h">Customer support</div>${supHtml || '<div class="svc-muted">None saved.</div>'}</div>
         ${others.length ? `<div class="svc-sec"><div class="svc-sec-h">Other contacts</div>${others.map(o => `<div class="svc-person">${o.name ? `<b>${escapeHtml(o.name)}</b>` : ''}${o.phone ? `<span>${svcTel(o.phone)}</span>` : ''}${o.email ? `<span>${svcMail(o.email)}</span>` : ''}</div>`).join('')}</div>` : ''}
@@ -17319,7 +17390,7 @@ function svcOpen(L, api, id) {
             if (SVC_OPEN !== id) return;
             if (ok) { svcOpen(L, api, id); return; }
             ub.disabled = false; ub.textContent = 'Unlock';
-            err.textContent = V.env ? 'Incorrect passphrase — try again.' : 'The Passwords table isn’t set up on this device yet (Admin › INFO › Passwords).';
+            err.textContent = V.env ? 'Incorrect passphrase — try again.' : 'The Passwords table isn’t set up on this device yet (Admin › Passwords).';
             err.hidden = false; $('.svc-pass').select();
         };
         ub.onclick = go;
@@ -17337,6 +17408,7 @@ function svcEdit(L, api, id, kind0) {
     const guideIds = Object.keys(HOWTO_GUIDES).filter(g => howtoVisible(HOWTO_GUIDES[g])).sort((a, b) => String(HOWTO_GUIDES[a].title).localeCompare(String(HOWTO_GUIDES[b].title)));
     const m = svcModal('edit', `<div class="vault-modal-h">${r ? 'Edit ' + escapeHtml(c.business || 'service') : kind === 'vendor' ? 'Add a vendor' : 'Add a web service'}</div>
         <div class="svc-kind" role="radiogroup" aria-label="Type">${SVC_KINDS.map(k => `<label class="svc-kind-opt"><input type="radio" name="svcKind" value="${k.id}"${k.id === kind ? ' checked' : ''}> ${k.id === 'web' ? 'Web service' : 'Vendor'}</label>`).join('')}</div>
+        <div class="svc-vtypes"${kind === 'vendor' ? '' : ' hidden'}><div class="svc-sec-h">Vendor type <span class="svc-muted" style="text-transform:none;letter-spacing:0;font-weight:500;">(lists it on Turns for these)</span></div><div class="svc-vtype-opts">${SVC_VTYPES.map(t => `<label class="svc-vtype-opt"><input type="checkbox" value="${t.id}"${(c.vtypes || []).includes(t.id) ? ' checked' : ''}> ${t.label}</label>`).join('')}</div></div>
         <div class="svc-logo-edit"><span class="svc-logo-box svc-logo-prev"></span><div class="svc-logo-btns"><label class="btn small svc-upload">Upload logo<input type="file" accept="image/*" hidden></label><button type="button" class="btn small svc-recrop" hidden>Adjust crop</button><button type="button" class="btn small svc-nologo" hidden>Remove logo</button></div></div>
         <div class="svc-cropper" hidden></div>
         ${field('business', 'Business', 'e.g. BlueMoon')}
@@ -17345,10 +17417,11 @@ function svcEdit(L, api, id, kind0) {
             <div class="svc-two"><label>Phone<input type="tel" data-sup="phone" value="${escapeAttr(sup0.phone)}" placeholder="(800) 555-0100" autocomplete="off"></label><label>Email<input type="email" data-sup="email" value="${escapeAttr(sup0.email)}" placeholder="support@\u2026" autocomplete="off"></label></div>
             <label>Notes<textarea rows="2" data-sup="notes" placeholder="Hours, chat link, account number\u2026">${escapeHtml(sup0.notes)}</textarea></label></div>
         <div class="svc-group"><div class="svc-sec-h">Other contacts</div><div class="svc-others"></div><button type="button" class="btn small svc-add-other">+ Add contact</button></div>
-        ${field('pwName', 'Passwords entry name (if different)', 'Name of its row in Admin › INFO › Passwords')}
+        ${field('pwName', 'Passwords entry name (if different)', 'Name of its row in Admin › Passwords')}
         <div class="svc-guides-pick"><div class="svc-sec-h">How-to buttons</div><input type="search" class="svc-guide-q" placeholder="Find a guide…" aria-label="Find a How-to guide"><div class="svc-guide-list">${guideIds.map(g => `<label class="svc-guide-opt"><input type="checkbox" value="${escapeAttr(g)}"${picked.has(g) ? ' checked' : ''}> ${escapeHtml(HOWTO_GUIDES[g].title)}</label>`).join('')}</div><div class="svc-muted" style="font-size:11.5px;">Guides whose title names the service are added on their own.</div></div>
         <div class="vault-modal-foot">${r ? '<button type="button" class="btn small svc-del" style="margin-right:auto;color:#c0392b;">Delete</button>' : ''}<button type="button" class="btn small svc-cancel">Cancel</button><button type="button" class="btn small primary svc-save">Save</button></div>`);
     const $ = sel => m.querySelector(sel);
+    m.querySelectorAll('input[name="svcKind"]').forEach(r => r.addEventListener('change', () => { $('.svc-vtypes').hidden = (m.querySelector('input[name="svcKind"]:checked') || {}).value !== 'vendor'; }));
     const otherRow = o => `<div class="svc-other"><input type="text" data-o="name" value="${escapeAttr(o.name || '')}" placeholder="Name or role" aria-label="Contact name or role"><input type="tel" data-o="phone" value="${escapeAttr(o.phone || '')}" placeholder="Phone" aria-label="Contact phone"><input type="email" data-o="email" value="${escapeAttr(o.email || '')}" placeholder="Email" aria-label="Contact email"><button type="button" class="svc-other-x" aria-label="Remove contact">&times;</button></div>`;
     $('.svc-others').innerHTML = svcOthers(c).map(otherRow).join('');
     $('.svc-add-other').onclick = () => { $('.svc-others').insertAdjacentHTML('beforeend', otherRow({})); $('.svc-others .svc-other:last-child input').focus(); };
@@ -17382,8 +17455,9 @@ function svcEdit(L, api, id, kind0) {
         if (!next.business && !next.website) { alert('Give the service a name or website.'); $('[data-svc-f="business"]').focus(); return; }
         next.logo = logo;
         next.kind = (m.querySelector('input[name="svcKind"]:checked') || {}).value === 'vendor' ? 'vendor' : 'web';
+        if (next.kind === 'vendor') next.vtypes = [...m.querySelectorAll('.svc-vtype-opt input:checked')].map(x => x.value); else delete next.vtypes;
         next.howtos = [...m.querySelectorAll('.svc-guide-opt input:checked')].map(x => x.value).join('\n');
-        Object.keys(next).forEach(k => { if (next[k] === '' || (Array.isArray(next[k]) && !next[k].length && k !== 'others')) delete next[k]; });
+        Object.keys(next).forEach(k => { if (next[k] === '' || (Array.isArray(next[k]) && !next[k].length && k !== 'others' && k !== 'vtypes')) delete next[k]; });
         const row = r ? api.rowById(r.id) : api.newRow();
         if (!r) L.rows.push(row);
         row.c = next; row.t = Date.now();
@@ -19436,7 +19510,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.230';
+const APP_VERSION = '1.231';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -20203,7 +20277,7 @@ function seedHowToGuides() {
 // guides still gets them, and nothing existing is overwritten. Deleting a
 // built-in leaves a { deleted: true } marker so it isn't re-added.
 const HOWTO_BUILTIN_GUIDES = {
-    // Services (Admin › INFO › Services shows each on its service's card; `service` lists its website and names).
+    // Services (Property › Services shows each on its service's card; `service` lists its website and names).
     "svc-amazon-add": {
         "title": "Amazon Hub: Add a New Resident at Move-In",
         "icon": "📦",
@@ -20215,14 +20289,14 @@ const HOWTO_BUILTIN_GUIDES = {
             "amazon"
         ],
         "steps": [
-            "Sign in at thehub.amazon.com with the office login (Admin › INFO › Services › Amazon Hub shows it once the Passwords passphrase is entered).",
+            "Sign in at thehub.amazon.com with the office login (Property › Services › Amazon Hub shows it once the Passwords passphrase is entered).",
             "Open Residents and choose Add resident.",
             "Enter the resident’s first and last name, email, mobile number and apartment number exactly as on the lease, then save.",
             "Amazon emails the resident an invitation to set up locker access; the move-in email already tells them to watch for it near their move-in date.",
             "Repeat for each adult on the lease who will pick up packages.",
             "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
         ],
-        "rev": 1
+        "rev": 2
     },
     "svc-amazon-remove": {
         "title": "Amazon Hub: Remove a Resident at Move-Out",
@@ -20316,10 +20390,10 @@ const HOWTO_BUILTIN_GUIDES = {
             "Confirm the email the resident is using matches the one on their lease in Yardi; a different email starts a new, unlinked account.",
             "If they were approved today, the account links after the overnight update (4:00 AM MT the next morning).",
             "If the balance looks wrong, compare it with the resident’s ledger in Yardi; Bilt shows what Yardi sends it.",
-            "Still stuck: contact Bilt support (Admin › INFO › Services › Bilt) with the resident’s name, unit and the email they used.",
+            "Still stuck: contact Bilt support (Property › Services › Bilt) with the resident’s name, unit and the email they used.",
             "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
         ],
-        "rev": 1
+        "rev": 2
     },
     "svc-bluemoon-lease": {
         "title": "BlueMoon: Create a New Lease",
@@ -20500,13 +20574,13 @@ const HOWTO_BUILTIN_GUIDES = {
             "latch"
         ],
         "steps": [
-            "Sign in at manager.door.com with the office login (DOOR Accounts in Admin › INFO holds the property accounts).",
+            "Sign in at manager.door.com with the office login (DOOR Accounts in Admin holds the property accounts).",
             "Find the apartment and add a resident to it: name, email and phone, with access starting on the move-in date.",
             "The resident gets an invitation to the DOOR app to unlock their apartment and the building doors.",
             "Give them the How to Use DOOR handout (Documents › Move-in Docs), and a key card if they asked for one.",
             "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
         ],
-        "rev": 1
+        "rev": 2
     },
     "svc-door-moveout": {
         "title": "DOOR: Remove a Resident’s Access at Move-Out",
@@ -20576,11 +20650,11 @@ const HOWTO_BUILTIN_GUIDES = {
         "steps": [
             "First check whether it’s one apartment or many: ask a few residents or check the other units’ complaints.",
             "One apartment: the resident calls Quantum Fiber internet tech support at (833) 250-6306 or chats at QuantumFiber.com.",
-            "Several apartments or a whole building: contact the property’s dedicated Quantum Fiber representative (on the Quantum Fiber flyer and in Admin › INFO › Services) with the buildings and apartments affected and when it started.",
+            "Several apartments or a whole building: contact the property’s dedicated Quantum Fiber representative (on the Quantum Fiber flyer and in Property › Services) with the buildings and apartments affected and when it started.",
             "Post a note for residents if the outage will last, and log the dates.",
             "Draft guide: written before checking the live site. If a menu or button is named differently, fix the step with Edit so the next person has it right."
         ],
-        "rev": 1
+        "rev": 2
     },
     "svc-quantum-manager": {
         "title": "Quantum Fiber: Check an Apartment’s Service as the Property Manager",
@@ -20653,7 +20727,7 @@ const HOWTO_BUILTIN_GUIDES = {
     }
 ,
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Click a section to see its pages in the second row (it opens the page you used last there).", "Turns: the unit turn tracker.", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist (prospects and the storage locker waitlist) and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data), Renewals (renewal decisions & offers) and Lockers (rented storage lockers).", "Property: Sitemap (site map, video tours and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup, Email Templates and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO tables, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for agents, the shared backend, Backend Health and the property profile) and Settings (Light/Dark, Refresh, Live/Test mode, Offline Use, Face ID Unlock, Market Rent Schedule). Signing in is the only password.", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 10},
-    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin › INFO still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title. The Owner also sets each agent's Quantum Fiber referral ID (QF referral); the Welcome Letter email attaches the Quantum Fiber flyer with the signed-in agent's ID.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 6},
+    "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title. The Owner also sets each agent's Quantum Fiber referral ID (QF referral); the Welcome Letter email attaches the Quantum Fiber flyer with the signed-in agent's ID.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 7},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospect-site": {"title": "Publish Today's Pricing to the Prospect Site", "icon": "🌐", "category": "Leasing", "rev": 1, "steps": ["Upload today's pricing sheet as usual (Tour › Daily pricing sheet › Upload CSV). REVE Office then publishes the available units, move-in dates and rents to the prospect site (reveboulder.github.io/prospect) and confirms \"Prospect site published with pricing as of …\". It shows there in a minute or two.", "Prospects can only view it. Prices show for 48 hours after the sheet was uploaded; after that the site shows availability only, with a note to contact the office, until the next upload.", "A quote on the site (an apartment's prices) is valid for 48 hours from the hour it's viewed, rounded up: viewed at 9:27 AM, valid until 10:00 AM two days later.", "If it says the prospect site isn't set up, or the publish key was refused, the Owner adds a new key in Admin › Settings › Prospect Site (steps in the prospect repo's README). \"Publish now\" there publishes the current sheet again; it doesn't extend the 48 hours."]},
     "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS, and website forms that put each label (Name, Email, Phone…) on its own line. Apartments asked for by number (e.g. \"Unit 1332\") are ticked first when available. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; \"Create email draft\" and \"Save to Waitlist\" are at the top of that card. Every other available unit is listed below the matches in the same scrolling box, and the Find a unit box narrows it (e.g. 1204, A3, 2-Bed, Bldg 4); tick any of them, up to 5. The ticked units are shown above the list; click one to untick it. Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Every lead you create an email draft for is saved to the Prospects list at the bottom of the page (shared with the other agents), with the units sent and the date. \"Save to Waitlist\" also adds them (tagged Waitlist), and a tour completed in Today's Tours adds them tagged Toured, with the tour date in the notes. Sending the same person more pamphlets adds to their units. Entries with the same email, phone or name are flagged \"Possible duplicate\" (hover to see which).", "In the list, type notes and a Last contacted note (e.g. \"12/12 called, left VM\"). \"Edit\" lets you change the name, phone, email and date sent, remove a unit (click its ×) or add one (type the unit number and click Add); click Done when finished. \"Add to Waitlist\" moves them to the Waitlist, \"Applied\" starts a new Residents row (name, agent, Date Applied today and their move-in), and \"Cancel\" deletes them from the list.", "Prospect link (under the two buttons, Link on each saved prospect, and Link next to PDF / Printable / Each on the Tour page, using the units added there and the Tour filters) makes a link to the Available Apartments page (reveboulder.github.io/prospect) with their apartments starred and highlighted and the filters set to what they asked for. Tick \"Greet them by first name\" for \"Hello, NAME\". The email draft includes the link when \"Include an Available Apartments link\" is ticked; Today's Tours › Complete Tour offers the same two options.", "Clear empties the top of the page; the saved list stays."], "rev": 8},
@@ -20669,8 +20743,8 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-expiring": {"title": "Find Upcoming Units on the Expiring Tab", "icon": "📆", "category": "Expiring", "steps": ["Export the lease expiration report and upload it on the Expiring tab (\"Upload file\").", "Every unit with an upcoming lease end is listed with a status: Notice, Current, or Renewed.", "Renewed comes from the Renewals tab — checking \"Renewed?\" there updates it here.", "Use \"Move-in before\" (and optionally \"Move-in after\") to show leases ending in a date range, plus Beds, Floorplan, Floor, Building, Amenity or Status (Notice, Current, Renewed).", "Click a unit to open it in the Tour tab and make an \"available soon\" flyer.", "The same report suggests \"Possible upcoming units\" on the Waitlist, and grayed matches in Tour's search when filters are set."], "rev": 3},
     "builtin-review-renewals": {"title": "Review Monthly Renewals", "icon": "🔁", "category": "Renewals", "steps": ["Export the Renewal Offer Analysis report and upload it on the Renewals tab (\"Upload file\").", "The cards at the top show each month's Pending, Renewed and Notice counts.", "The list defaults to Status: Pending. Use the Month dropdown to focus on one month.", "For each unit, check \"Renewed?\" when the resident renews or \"Notice?\" when they give notice — only one can be checked.", "Add notes in the Notes column (the box grows as you type). Tip: start typing \"leas\" and press Tab to fill in \"lease is out for signature\".", "A 🚩 flag means the lease ends within 30 days (or has already ended) with no decision recorded — follow up on those first.", "Generate Renewal Offer PDF downloads the offer and also saves it to Documents › Renewal Offers and the \"Renewal Offers\" Google Drive folder as \"Renewal Offer - Apartment <unit>_<Last name>\" (a newer one replaces the older).", "Re-uploading a newer report keeps your checkboxes and notes for the same lease; only dates and rates refresh. If a unit comes back with a later lease end (e.g. after a short-term renewal), it starts fresh as Pending with blank notes, and the old decision and notes show in gray under the notes box. For older records made before this, click \"Start fresh for this lease\" under the notes.", "Renewed units also show as Renewed on the Expiring tab and stop being suggested on the Waitlist."], "rev": 3},
     "builtin-waitlist": {"title": "Add and Follow Up with Waitlist Prospects", "icon": "📝", "category": "Waitlist", "steps": ["Open Leasing › Waitlist and click \"+ Add Prospect\" (or save a lead from Prospects).", "Fill in Agent, Prospect name, Beds, Move-In Date, Phone and Email (Rent is optional).", "Amenity preferences: tick Corner and/or Mountain View and pick any preferred floors (1–4). They show as tags on the row.", "Use \"Prospect Details & Notes\" for other preferences, and \"Agent Follow-Up Notes\" for each contact — include the date (e.g. \"Notified of 4420 on 7/2\").", "\"Possible upcoming units\" lists units from the Expiring tab that match the prospect's Beds and end before their Move-In Date. Units that meet more of their amenity preferences are listed first; the others still show after them. Renewed units drop off.", "Check Cancel or Leased when they drop off or sign — they move to the Cancelled or Leased tab.", "Filter by Agent, Beds or Move-In Month; \"Clear filters\" resets them. The × button removes a prospect."], "rev": 2},
-    "builtin-storage": {"title": "Track Storage Locker Interest", "icon": "📦", "category": "Waitlist", "steps": ["Open Leasing › Waitlist and click the Storage tab on the right — or click Waitlist on Residents › Lockers.", "Click \"+ Add Entry\" and fill in Name, Unit, and Email or phone.", "Check \"Contacted\" once you've reached out.", "Drag the ≡ handle at the left of a row to move it up or down (or focus it and use the arrow keys) — the order is shared with the team.", "Use the × button to remove an entry permanently. Rented lockers themselves are tracked on Residents › Lockers."], "rev": 2},
-    "builtin-lockers": {"title": "Track Rented Storage Lockers", "icon": "🔑", "category": "Residents", "rev": 1, "steps": ["Open Residents › Lockers. Each row is one storage locker: Building, Location, Room, Locker #, Status, Resident Name / Unit Number, Key Cylinder Code and # of Keys in HandyTrac.", "Edit any cell directly; changes are shared with all agents. Status is FULL (rented), EMPTY or ? (unknown).", "The line at the top counts lockers, full, empty and unknown, and the keys in HandyTrac.", "\"+ Add Locker\" adds a row; × removes a locker from the list.", "Waitlist opens the storage locker waitlist (Leasing › Waitlist › Storage) for residents waiting for one."]},
+    "builtin-storage": {"title": "Track Storage Locker Interest", "icon": "📦", "category": "Waitlist", "steps": ["Open Leasing › Waitlist and click the Storage tab on the right — or click Waitlist on Admin › Storage Lockers.", "Click \"+ Add Entry\" and fill in Name, Unit, and Email or phone.", "Check \"Contacted\" once you've reached out.", "Drag the ≡ handle at the left of a row to move it up or down (or focus it and use the arrow keys) — the order is shared with the team.", "Use the × button to remove an entry permanently. Rented lockers themselves are tracked on Admin › Storage Lockers."], "rev": 3},
+    "builtin-lockers": {"title": "Track Rented Storage Lockers", "icon": "🔑", "category": "Admin", "rev": 2, "steps": ["Open Admin › Storage Lockers. Each row is one storage locker: Building, Location, Room, Locker #, Status, Resident Name / Unit Number, Key Cylinder Code and # of Keys in HandyTrac.", "Edit any cell directly; changes are shared with all agents. Status is FULL (rented), EMPTY or ? (unknown).", "The line at the top counts lockers, full, empty and unknown, and the keys in HandyTrac.", "\"+ Add Locker\" adds a row; × removes a locker from the list.", "Waitlist opens the storage locker waitlist (Leasing › Waitlist › Storage) for residents waiting for one."]},
     "builtin-site-map": {"title": "Use the Interactive Site Map", "icon": "🗺️", "category": "Sitemap", "rev": 2, "steps": ["Open the Sitemap tab and pick a floor with the 1–4 buttons in the map's upper-left corner (the colour legend sits just below them). Tap the round center button in the map's upper-right corner to fit the whole floor on screen.", "Orange units are available now (from today's pricing sheet); gray units aren't currently available.", "Hover (or tap) a unit for options: \"Load in Tour\" opens it in the Tour tab, \"Watch Video\" plays its video tour when one is on file, and \"See Floorplan\" opens its floorplan from Documents \u203a Floorplans (a Measurements version first, otherwise any matching floorplan).", "Retail suites and the Leasing Office are clickable when they have a website — they open it in a new tab.", "\"E\" boxes mark elevators; light corridors show the interior hallways.", "On the 2nd floor, gray outlined numbers mark the upper floor of the two-story townhomes below."]},
     "builtin-door-devices": {"title": "Find Door Devices, Photos and Keys (Sitemap › DOOR Devices)", "icon": "🔑", "category": "Sitemap", "steps": ["Open Property › Sitemap and pick \"DOOR Devices\". Every door access device shows as a dot on the 1st and 2nd floor maps and the P1 / P2 garage maps; hover a dot for its name. Green-ringed dots have photos.", "Search highlights matching devices. Named Keys (e.g. \"Common Doors\") highlight a saved set of doors together: \"+ Add New Key\", pick the doors and Save Key. Keys are shared with the team.", "Click a dot to see its photos: the view zooms from Wide to Standard to the Device close-up. The Device identifier finds the black reader in the photo so the zoom heads straight for it. Use the chips to jump to a view, or Replay.", "Zoom boxes (in the photo viewer) sets where each closer view sits: drag the box, resize from its corner, or click \"Device identifier\" to place it automatically, then Save boxes. A box saved here always wins.", "Upload Images: name each photo after its device, e.g. \"DOOR-B1 Pearl - North Hallway Entry.jpg\", adding -wide or -device for those views. Photos are saved to Documents › Sitemaps › DOOR Devices and linked automatically; the newest photo of a view wins.", "The \"images still needed\" lists show which devices are missing each view. \"Download still-needed PDF\" prints a one-page checklist of devices still missing a Standard, Wide or Device photo, with a tag per missing view, as of the moment you click.", "Resident Site opens the public Door Devices page for residents (reveboulder.github.io/doordevices). Download Page saves this map's data and photos to update that site.", "Admin Edit moves dots and adds, renames or deletes devices; click Save when done."], "rev": 4},
     "builtin-print-docs": {"title": "Print Move-in Documents and Signs", "icon": "🖨️", "category": "Documents", "steps": ["Open the Documents tab and pick a section: Move-in Docs, Building Signs, Forms or Bulletin.", "Click Print on a document. Most print two half-sheets per page, ready to cut; each card says \"Prints 2 per page\" or \"Prints full sheet\".", "Open shows the document in a new tab; Download saves the original file.", "Use Details (top right) for a compact list that fits everything on one screen, or Preview for page thumbnails."]},
@@ -20684,21 +20758,22 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "The draft attaches the Move-in Docs, with only your Quantum Fiber flyer: the copy carrying your referral ID (set by the Owner in Admin › Agents). An ID with no copy in Move-in Docs gets one made with that ID; with no ID, the Owner's copy is attached.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."], "rev": 1},
     "builtin-lease-questions": {"title": "Ask Questions About the Sample Lease", "icon": "\u2753", "category": "Lease", "steps": ["Open the Lease tab and click \"Upload sample lease\" to load the current lease PDF (only needed when a new version comes out).", "The lease text is shared with the team, so everyone can ask questions after one upload; the PDF itself stays in the browser that uploaded it.", "Type a question in the bar (e.g. \"What is the late fee?\", \"How long can guests stay?\") and press Enter, or click an example.", "The answer quotes the matching sentences with the section and page. \"Read the whole section\" shows the full paragraph, and \"Open page\" opens the PDF there.", "\"Also see\" lists other sections that mention the same thing \u2014 click one to see its answer."]},
     "builtin-new-lease": {"title": "Fill Out a New Lease", "icon": "🖊️", "category": "Lease", "steps": ["Complete the resident's Welcome Letter first — the Lease tab pulls from it and from Residents.", "Open the Lease tab and search for the resident by unit or name.", "Each section (Lease Terms, Cover Sheet, Animal, Buyout, Inventory, Parking, Rent Concession, Special Provisions) shows the values to enter.", "Click the copy button next to any value to copy it, then paste it into the lease.", "For a renewal, check \"Select if Renewal Lease\" — the new dates start the day after the current lease ends.", "Click × next to the search to clear the selection."]},
-    "builtin-mmr-traffic": {"title": "Record Weekly Traffic for the MMR", "icon": "🚶", "category": "Admin", "steps": ["Go to Admin › Reports › MMR › Weekly Traffic Detail.", "For each reason, write one sentence per show, starting with the prospect's first and last name and ending with a period.", "Each sentence that starts with a name counts as one show; follow-up sentences about the same prospect don't add to the count.", "Tours finished with Tour › Today's Tours › Complete Tour are added automatically: a sentence from their filters (e.g. \"looking for a 1-Bed in November, under $2,500\") under Future (over 30 days), or Future (over 90 Days) for a later move-in. Specific Notes like \"not sure about moving\" put it under the matching reason instead.", "Weekly Stats › Total Weekly Traffic shows whether it matches the shows counted here, and the Notes column lists the names being counted so you can remove one.", "Download New MMR replaces last week's numbers in the uploaded file."], "rev": 4},
-    "builtin-mmr-weekly": {"title": "Fill In the Weekly MMR from Reports", "icon": "📊", "category": "Admin", "steps": ["Go to Admin › Reports › MMR. Upload last week's MMR file under \"Upload Previous Week's MMR\" — the export keeps its formatting.", "Set the Date to this week's Sunday (it fills in the next Sunday on upload); a red alert shows if it isn't.", "Weekly reports: click \"Upload Weekly Reports\" on Saturday and pick all five at once (any file names, any order): BoxScore Summary, Unit Vacancy and the three DataGridExports (Notices, Expiring, Renewals). \"Show reports\" lists each one with where to find it in Yardi (✎ edits that note).", "The status reads \"5/5 uploaded — proceed with review below\" when all are in. Fields they fill turn green.", "Rent Ready = Vacant Unrented Ready + Vacant Rented Ready from Unit Vacancy. Notices, Leases Expiring and Leases Renewed count the month after the Date; changing the Date re-counts them.", "The Notes column shows which units or prospect names each number counts, for checking by hand. It's for reference only and never goes into the downloaded file.", "New Leases: Suggested New Leases from the reports and Residents can be added with one click. Unit Renewals are entered by hand (the report dates are when a renewal was processed, not when it starts).", "Click \"Download New MMR\" — the stats, new rows and traffic are written into last week's file.", "\"Clear All\" starts a new week (keeps Model/Guest Suite and Down Units). It also clears automatically every Monday at 9:00 am MT, keeping a backup of last week."], "rev": 4},
+    "builtin-mmr-traffic": {"title": "Record Weekly Traffic for the MMR", "icon": "🚶", "category": "Admin", "steps": ["Go to Property › Reports › MMR › Weekly Traffic Detail.", "For each reason, write one sentence per show, starting with the prospect's first and last name and ending with a period.", "Each sentence that starts with a name counts as one show; follow-up sentences about the same prospect don't add to the count.", "Tours finished with Tour › Today's Tours › Complete Tour are added automatically: a sentence from their filters (e.g. \"looking for a 1-Bed in November, under $2,500\") under Future (over 30 days), or Future (over 90 Days) for a later move-in. Specific Notes like \"not sure about moving\" put it under the matching reason instead.", "Weekly Stats › Total Weekly Traffic shows whether it matches the shows counted here, and the Notes column lists the names being counted so you can remove one.", "Download New MMR replaces last week's numbers in the uploaded file."], "rev": 5},
+    "builtin-mmr-weekly": {"title": "Fill In the Weekly MMR from Reports", "icon": "📊", "category": "Admin", "steps": ["Go to Property › Reports › MMR. Upload last week's MMR file under \"Upload Previous Week's MMR\" — the export keeps its formatting.", "Set the Date to this week's Sunday (it fills in the next Sunday on upload); a red alert shows if it isn't.", "Weekly reports: click \"Upload Weekly Reports\" on Saturday and pick all five at once (any file names, any order): BoxScore Summary, Unit Vacancy and the three DataGridExports (Notices, Expiring, Renewals). \"Show reports\" lists each one with where to find it in Yardi (✎ edits that note).", "The status reads \"5/5 uploaded — proceed with review below\" when all are in. Fields they fill turn green.", "If the uploaded reports are over 3 days old, the Weekly reports card says so, and opening MMR asks whether to upload this week’s (Upload now opens the file picker).", "Rent Ready = Vacant Unrented Ready + Vacant Rented Ready from Unit Vacancy. Notices, Leases Expiring and Leases Renewed count the month after the Date; changing the Date re-counts them.", "The Notes column shows which units or prospect names each number counts, for checking by hand. It's for reference only and never goes into the downloaded file.", "New Leases: Suggested New Leases from the reports and Residents can be added with one click. Unit Renewals are entered by hand (the report dates are when a renewal was processed, not when it starts).", "Click \"Download New MMR\" — the stats, new rows and traffic are written into last week's file.", "\"Clear All\" starts a new week (keeps Model/Guest Suite and Down Units). It also clears automatically every Monday at 9:00 am MT, keeping a backup of last week."], "rev": 6},
     "builtin-blueprints": {"title": "Measure and Search Blueprints", "icon": "📐", "category": "Admin", "steps": ["Go to Admin > Blueprints and click \"Open Blueprint PDF\". The file stays in this browser only and reopens next time; it is never uploaded.", "Traced units, sheet scales and measurements are shared with the team through the backend: anyone who opens the same PDF file (same name and size) sees them, and changes sync about every 25 seconds.", "Read the PDF check: \"Vector drawing\" + \"Real text\" means search and dimension reading work. A scanned set can still be measured.", "Pick a sheet on the left. Zoom with \u2212/+ or Ctrl/\u2318 + scroll; drag to pan.", "Set the sheet's scale: choose the printed scale (e.g. 1/4\" = 1'-0\"), or click Calibrate, click both ends of a known dimension (e.g. 43'-7\") and type it. Enlarged plans and details have their own scale.", "Length: click two points. Area: click each corner and click the first point again to get square feet. Zoom in for precise clicks.", "Clicks snap to the drawn corners (green square). Hold Ctrl to move freely without snapping, Shift to keep the line perfectly straight across or up/down (snapping then only sets the length), or Ctrl+Shift for both.", "Edit: drag any orange corner of a traced outline or measurement to move it, or click one corner, then a second corner on the same outline, click the new corners and finish on the second one to redraw that stretch. Delete removes a selected corner.", "Load a trace: pick a unit you traced (on any sheet) from \"Load a trace\u2026\" to copy it onto this sheet under a new name, then drag it into place with Move unit (its nearest corner snaps to the drawn lines). Rotate 90\u00b0 and Mirror handle mirrored units.", "Search any text (unit number, sheet number, a dimension) and click a result to jump to it.", "\"Dimensions on this sheet\" lists every dimension string in inches; tick several to add up a chain along a wall.", "Unit area takeoff: name the unit, enter its known sq ft and what it's measured to, click \"Trace outer boundary\" and click around the outside of its walls, then trace the inside face of the walls. The table shows each boundary's area and which one the known sq ft matches.", "\"Create blank floorplan\" draws a plain line floorplan from the outer and inner traces (the part of the inner trace outside the outer one is labeled Balcony). Download it, or click \"Use as this unit\u2019s floorplan\" to save it to Documents \u203a Floorplans and place the traced shape exactly on it, then add the measurements with \"Place traced shape on floorplan\".", "For a marketing floorplan image, use \"Open Blueprint PDF or Floorplan Image\" or pick one from \"Or open a site floorplan\", enter the known sq ft and trace just the outer boundary.", "To put the traced shape on a 2D floorplan: under \"Floorplan image with measurements\", choose a site floorplan or upload one, then click \"Place traced shape on floorplan\". Drag the shape onto the walls, resize from its corner square, rotate or mirror as needed, and click \"Download PNG\". Wall lengths always come from the blueprint."]},
-    "builtin-commissions": {"title": "Run Commissions for the Pay Period", "icon": "💼", "category": "Admin", "steps": ["Go to Admin › Reports › Commissions and check the Current pay period (change its start date if needed).", "Review Suggested Move-Ins (residents moving in this pay period): + adds one officially, × rejects it.", "Add anything missing with \"+ Add Move-In\" or \"+ Add Renewal\", or use \"Import Renewals\" with the Resident Activity Detail export.", "Optional: upload last period's Commissions file to keep its formatting.", "Click \"Export to Excel\" — only officially added Move-Ins and Renewals are included."], "rev": 3},
-    "builtin-pcard": {"title": "Reconcile the PCard", "icon": "💳", "category": "Admin", "steps": ["Go to Admin › Reports › PCard and click \"Upload Previous PCard File (.xlsx/.xls)\". The file stays in your browser tab only and is never saved.", "Optional: \"Upload GL Code File (.pdf/.xls/.xlsx)\" with the Chart of Accounts (a PDF needs selectable text). It stays in this browser and lets GL codes fill in automatically.", "Choose \"Add to the file's existing items\" to continue the current sheet, or \"Clear the file's items\" to start fresh.", "Click \"+ Add Item\" for each charge: Date, GL Code, To, Amount and For. With a GL file, a clear match fills in (green); otherwise the cell turns yellow with a short list to pick from. Specific phrases in For (e.g. \"carpet cleaning\") count most, and codes you pick are remembered per vendor.", "Several lines from one receipt: put the receipt total in To on the first line (e.g. \"Home Depot ($70.76)\") and type \" in To on the next lines. They stay together under it, and their Date is written as \" too.", "Enter the first line's part of the receipt; the next \" line shows what's left in gray (e.g. 45.72). It isn't saved — press Enter in that Amount box to use it, or type your own. The summary under the table says whether each split receipt adds up.", "Check \"Items being added\" under the items already in the file: it shows the exact rows, dates and \" marks the export will write (new rows highlighted). Items are sorted by date, so an earlier-dated item can land between existing ones.", "Use the cards on the right: Pre-Tax → Adjusted Total, $ per Item × # of Items, and a standard Calculator (click the keys, or click the card and type). \"+ Add as item\" drops the result in as a new item.", "Click \"Export to Excel\". The approval date is set to today and the rest of the file is unchanged. When asked, clear the exported items so they aren't added twice next time."], "rev": 5},
-    "builtin-deposit": {"title": "Work Out Move-Out Charges (Deposit Accounting)", "icon": "💻", "category": "Admin", "rev": 1, "steps": ["Go to Admin › Reports › Deposit Accounting.", "Enter the Unit: the resident's name and rent fill in from Residents when those boxes are blank. Add their email if you'll send it.", "Enter the Move-Out Date and Rent. The table shows the start of the month, the date range, days in the month, prorated days, each charge and the TOTAL.", "Monthly charges start from Admin Settings › Default Charges and are prorated the same way; set one to 0 or blank if it isn't charged. Flat-rate charges are added as entered, with an optional description.", "The email preview on the right updates as you type, with the total highlighted. Copy puts the text on the clipboard; Draft opens it in your mail app addressed to the resident."]},
+    "builtin-commissions": {"title": "Run Commissions for the Pay Period", "icon": "💼", "category": "Admin", "steps": ["Go to Property › Reports › Commissions and check the Current pay period (change its start date if needed).", "Review Suggested Move-Ins (residents moving in this pay period): + adds one officially, × rejects it.", "Add anything missing with \"+ Add Move-In\" or \"+ Add Renewal\", or use \"Import Renewals\" with the Resident Activity Detail export.", "Optional: upload last period's Commissions file to keep its formatting.", "Click \"Export to Excel\" — only officially added Move-Ins and Renewals are included."], "rev": 4},
+    "builtin-pcard": {"title": "Reconcile the PCard", "icon": "💳", "category": "Admin", "steps": ["Go to Property › Reports › PCard and click \"Upload Previous PCard File (.xlsx/.xls)\". The file stays in your browser tab only and is never saved.", "Optional: \"Upload GL Code File (.pdf/.xls/.xlsx)\" with the Chart of Accounts (a PDF needs selectable text). It stays in this browser and lets GL codes fill in automatically.", "Choose \"Add to the file's existing items\" to continue the current sheet, or \"Clear the file's items\" to start fresh.", "Click \"+ Add Item\" for each charge: Date, GL Code, To, Amount and For. With a GL file, a clear match fills in (green); otherwise the cell turns yellow with a short list to pick from. Specific phrases in For (e.g. \"carpet cleaning\") count most, and codes you pick are remembered per vendor.", "Several lines from one receipt: put the receipt total in To on the first line (e.g. \"Home Depot ($70.76)\") and type \" in To on the next lines. They stay together under it, and their Date is written as \" too.", "Enter the first line's part of the receipt; the next \" line shows what's left in gray (e.g. 45.72). It isn't saved — press Enter in that Amount box to use it, or type your own. The summary under the table says whether each split receipt adds up.", "Check \"Items being added\" under the items already in the file: it shows the exact rows, dates and \" marks the export will write (new rows highlighted). Items are sorted by date, so an earlier-dated item can land between existing ones.", "Use the cards on the right: Pre-Tax → Adjusted Total, $ per Item × # of Items, and a standard Calculator (click the keys, or click the card and type). \"+ Add as item\" drops the result in as a new item.", "Click \"Export to Excel\". The approval date is set to today and the rest of the file is unchanged. When asked, clear the exported items so they aren't added twice next time."], "rev": 6},
+    "builtin-deposit": {"title": "Work Out Move-Out Charges (Deposit Accounting)", "icon": "💻", "category": "Admin", "rev": 2, "steps": ["Go to Property › Reports › Deposit Accounting.", "Enter the Unit: the resident's name and rent fill in from Residents when those boxes are blank. Add their email if you'll send it.", "Enter the Move-Out Date and Rent. The table shows the start of the month, the date range, days in the month, prorated days, each charge and the TOTAL.", "Monthly charges start from Admin Settings › Default Charges and are prorated the same way; set one to 0 or blank if it isn't charged. Flat-rate charges are added as entered, with an optional description.", "The email preview on the right updates as you type, with the total highlighted. Copy puts the text on the clipboard; Draft opens it in your mail app addressed to the resident."]},
     "builtin-test-mode": {"title": "Practice Safely with Test Mode", "icon": "🧪", "category": "Settings", "steps": ["Open Admin › Settings and click Test under App Mode.", "Every tab switches to sample data, and a \"Test Mode\" badge appears at the top.", "Try anything — changes in Test mode stay in your browser and never touch real data.", "Click Live to go back to the real data, exactly as it was."], "rev": 2},
     "builtin-refresh-theme": {"title": "Update the App and Change Light/Dark Mode", "icon": "🌓", "category": "Settings", "steps": ["Open Admin › Settings.", "Under Appearance, click Light or Dark to change the look.", "Click \"Refresh Site to Update\" to load the latest version of the app — do this if a new feature or fix isn't showing. Or click the version label in the top bar and Update; it also shows what changed in each version."], "rev": 2},
-    "builtin-quick-guides": {"title": "Ask for a How-to Guide (Quick Guide)", "icon": "✍️", "category": "Help", "rev": 1, "steps": ["Click \"+ Add a Quick Guide\" on Help › How-To, on Admin › INFO › Services, or in the How-to part of a service card (the service's name is filled in).", "Type what the guide should cover: the task, and any steps you already know. Click Save for later.", "It's listed under Help › How-To › Saved for later (shared with the team; ✕ deletes one) and copied to Google Drive › REVE Office/How-to requests.md.", "In a later update, each request is written up as a How-to guide (on its service's card when it's about a service) and drops off the Saved for later list."]},
+    "builtin-quick-guides": {"title": "Ask for a How-to Guide (Quick Guide)", "icon": "✍️", "category": "Help", "rev": 2, "steps": ["Click \"+ Add a Quick Guide\" on Help › How-To, on Property › Services, or in the How-to part of a service card (the service's name is filled in).", "Type what the guide should cover: the task, and any steps you already know. Click Save for later.", "It's listed under Help › How-To › Saved for later (shared with the team; ✕ deletes one) and copied to Google Drive › REVE Office/How-to requests.md.", "In a later update, each request is written up as a How-to guide (on its service's card when it's about a service) and drops off the Saved for later list."]},
     "builtin-suggestions": {"title": "Suggest Improvements for Future Updates", "icon": "💡", "category": "Help", "rev": 5, "steps": ["Go to Help › Suggest Improvements and type your idea, then click \"Save suggestion\". It's saved on this device right away, even offline.", "The list shows newest first, with the date and whether each one has been copied off the device yet. ✕ deletes one.", "When online, the whole list is copied to Google Drive › REVE Office/Suggested improvements.md (plain text, not encrypted), replacing the file each time, so Claude Code can read it in a later session.", "If it can't copy, the status says why: offline (it copies when you're back online), not connected (add the backend URL in Admin › Settings › Shared Backend, or the backend script needs the v7 update), or the error."]},
     "builtin-offline": {"title": "Use the App Offline (Tours Without a Connection)", "icon": "📶", "category": "Settings", "steps": ["Open the app once while online: it stores itself, the web libraries, floorplans and built-in documents on the device. Admin › Settings › Offline Use shows \"Ready offline\" when everything is stored (or click Download for offline).", "Optional: install it — Admin › Settings › Offline Use › Install app, or on iPhone/iPad: Safari › Share › Add to Home Screen.", "Offline, the app opens with the last synced data: pricing sheet, units, concession, Today's Tours, flyers and PDF downloads all work.", "The dot in the top banner turns gray (Offline). Edits are kept on the device and sent when you're back online; if a teammate changed the same thing meanwhile, their newer copy is kept and the dot's panel says so.", "Uploading reports, Google Drive filing and new data from the team need a connection."], "rev": 6},
-    "builtin-face-id": {"title": "Sign In with Face ID", "icon": "🔑", "category": "General", "steps": ["On a phone or tablet, sign in with your password as usual, leaving \"Use Face ID next time on this device\" checked. Your phone asks for Face ID once to set it up.", "Next time, tap \"Unlock with Face ID\" instead of typing your password. On other devices it says \"Unlock with passkey\" and uses that device's fingerprint, face or screen lock.", "It's set up per device. If your password is changed or reset, Face ID stops working until you sign in with the new password once (with the box checked).", "Passwords and DOOR Accounts (Admin › INFO): unlock with the passphrase, then tap \"Set up Face ID\" in the table's bar (some phones ask for Face ID twice). Next time tap \"Unlock with Face ID\". This needs iOS 18 or a recent Android; if the passphrase changes, set it up again.", "See or remove what's set up on this device in Admin › Settings › Face ID Unlock.", "Face ID is only offered on phones and tablets; computers use the password."], "rev": 3},
-    "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Property", "steps": ["Open Property › Info.", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity, Yardi type or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap; Yardi types feed the Market Rent Schedule counts and Admin › INFO › Maintenance."], "rev": 3},
-    "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › INFO › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 3},
-    "builtin-info-tables": {"title": "Use the Admin › INFO Tables", "icon": "🗂️", "category": "Admin", "rev": 4, "steps": ["Open Admin › INFO and pick a sub-tab. Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap. Services: one card per vendor the office uses, with its logo. Click a card for its website, the login saved in Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support, other contacts and How-to buttons. Customer support has its own Phone, Email and Notes, and Other contacts lists each person with a phone and email (+ Add contact). Edit changes the details, uploads a logo (drag the frame over it and resize it from the corner, then Use this crop), sets the Passwords entry name when it differs, and picks the How-to guides to show; guides whose title names the service show on their own. The page is split into Web services (left) and Vendors (right; below a divider on phones): + Add Service / + Add Vendor, and Type in Edit moves a card between them. + Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought."]},
+    "builtin-face-id": {"title": "Sign In with Face ID", "icon": "🔑", "category": "General", "steps": ["On a phone or tablet, sign in with your password as usual, leaving \"Use Face ID next time on this device\" checked. Your phone asks for Face ID once to set it up.", "Next time, tap \"Unlock with Face ID\" instead of typing your password. On other devices it says \"Unlock with passkey\" and uses that device's fingerprint, face or screen lock.", "It's set up per device. If your password is changed or reset, Face ID stops working until you sign in with the new password once (with the box checked).", "Passwords and DOOR Accounts (Admin): unlock with the passphrase, then tap \"Set up Face ID\" in the table's bar (some phones ask for Face ID twice). Next time tap \"Unlock with Face ID\". This needs iOS 18 or a recent Android; if the passphrase changes, set it up again.", "See or remove what's set up on this device in Admin › Settings › Face ID Unlock.", "Face ID is only offered on phones and tablets; computers use the password."], "rev": 4},
+    "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Property", "steps": ["Open Property › Info.", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity, Yardi type or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap; Yardi types feed the Market Rent Schedule counts and Admin › Maintenance."], "rev": 4},
+    "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 4},
+    "builtin-info-tables": {"title": "Use the Admin Tables", "icon": "🗂️", "category": "Admin", "rev": 5, "steps": ["Open Admin and pick a sub-tab: Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail (A–Z, in two rows), with Birthdays, Garden Beds and Storage Lockers on the right (below a line on phones). Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought.", "Storage Lockers: the rented storage lockers; its Waitlist button opens the locker waitlist (Leasing › Waitlist › Storage).", "Services (web services and vendors) and Reports (MMR, Commissions, PCard, Deposit Accounting) are their own pages under Property."]},
+    "builtin-services": {"title": "Use Services (Web Services and Vendors)", "icon": "🧰", "category": "Property", "rev": 1, "steps": ["Open Property › Services. Web services are on the left and Vendors on the right (below a divider on phones); + Add Service and + Add Vendor add a card to each.", "Click a card for its website, the login saved in Admin › Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support (phone, email, notes), other contacts and How-to buttons.", "Edit changes the details: Type (Web service or Vendor), and for a vendor its Vendor Type (Paint, Flooring, Clean, Other — tick each that applies), a logo (drag the frame over it and resize it from the corner, then Use this crop), the Passwords entry name when it differs, and the How-to guides to show (guides whose title names the service show on their own).", "A vendor's Vendor Type puts it in the vendor lists on Turns: Paint vendors under Paint, Flooring under Carpet, Clean under Clean and Other under Other.", "+ Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 3, "steps": ["Go to Admin › ⚙ Admin Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Admin › Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in Property › Info.", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 4},
@@ -20818,25 +20893,25 @@ function renderHowTo() {
     });
 }
 
-/* How-To links: page paths in a guide ("Residents › Lockers", "Admin › Reports
+/* How-To links: page paths in a guide ("Admin › Storage Lockers", "Property › Reports
    › MMR", "Admin › Settings › Offline Use") become links, one per part, and a
    lone name written as "the Expiring tab" or "the Questions sub-tab" links too.
    Each link carries the steps to get there: open a page or section, click a
    sub-tab by its label, or scroll to a section heading. Works for guides the
    team writes as well, since it reads the text when the guide is shown. */
 const HT_PAGE = { 'Turns': 'turns', 'Tour': 'tour', 'Availability': 'availability', 'Expiring': 'expiring', 'Waitlist': 'waitlist', 'Prospects': 'prospects',
-    'Residents': 'residents', 'WL': 'wl', 'Lease': 'lease', 'Renewals': 'renewals', 'Lockers': 'lockers', 'Sitemap': 'media', 'Documents': 'documents', 'Info': 'info',
+    'Residents': 'residents', 'WL': 'wl', 'Lease': 'lease', 'Renewals': 'renewals', 'Sitemap': 'media', 'Documents': 'documents', 'Info': 'info', 'Services': 'services', 'Reports': 'reports',
     'Help': 'howto', 'Admin': 'admin', 'Settings': 'settings' };
-const HT_GROUP_PAGES = { 'Leasing': ['Tour', 'Availability', 'Expiring', 'Waitlist', 'Prospects'], 'Residents': ['Residents', 'WL', 'Lease', 'Renewals', 'Lockers'], 'Property': ['Sitemap', 'Documents', 'Info'] };
+const HT_GROUP_PAGES = { 'Leasing': ['Tour', 'Availability', 'Expiring', 'Waitlist', 'Prospects'], 'Residents': ['Residents', 'WL', 'Lease', 'Renewals'], 'Property': ['Sitemap', 'Documents', 'Info', 'Services', 'Reports'] };
 // Sub-tab buttons whose own panel holds the next level.
 const HT_SUBPANEL = [['data-admin-subtab', 'adminPanel-'], ['data-reports-sub', 'adminPanel-'], ['data-info-subtab', 'infoPanel-'], ['data-mmr-subtab', 'mmrPanel-']];
 const HT_SUB_ALONE = { 'How-To': ['Help', 'How-To'], 'Questions': ['Help', 'Questions'], 'Suggest Improvements': ['Help', 'Suggest Improvements'], 'Storage': ['Waitlist', 'Storage'],
-    'INFO': ['Admin', 'INFO'], 'Reports': ['Admin', 'Reports'], 'Blueprints': ['Admin', 'Blueprints'], 'MMR': ['Admin', 'Reports', 'MMR'], 'Commissions': ['Admin', 'Reports', 'Commissions'],
-    'PCard': ['Admin', 'Reports', 'PCard'], 'Deposit Accounting': ['Admin', 'Reports', 'Deposit Accounting'], 'Retail': ['Admin', 'INFO', 'Retail'],
+    'Blueprints': ['Admin', 'Blueprints'], 'MMR': ['Reports', 'MMR'], 'Commissions': ['Reports', 'Commissions'],
+    'PCard': ['Reports', 'PCard'], 'Deposit Accounting': ['Reports', 'Deposit Accounting'], 'Retail': ['Admin', 'Retail'], 'Storage Lockers': ['Admin', 'Storage Lockers'],
     'Floorplans': ['Documents', 'Floorplans'], 'Pricing': ['Documents', 'Pricing'], 'Email Templates': ['Documents', 'Email Templates'], 'Renewal Offers': ['Documents', 'Renewal Offers'],
-    'DOOR Devices': ['Sitemap', 'DOOR Devices'], 'Weekly Traffic Detail': ['Admin', 'Reports', 'MMR', 'Weekly Traffic Detail'], 'Admin Settings': ['Admin Settings'],
-    'Services': ['Admin', 'INFO', 'Services'], 'DOOR Accounts': ['Admin', 'INFO', 'DOOR Accounts'], 'Passwords': ['Admin', 'INFO', 'Passwords'], 'Birthdays': ['Admin', 'INFO', 'Birthdays'],
-    'Garden Beds': ['Admin', 'INFO', 'Garden Beds'], 'Maintenance': ['Admin', 'INFO', 'Maintenance'], 'Inventory': ['Admin', 'INFO', 'Inventory'] };
+    'DOOR Devices': ['Sitemap', 'DOOR Devices'], 'Weekly Traffic Detail': ['Reports', 'MMR', 'Weekly Traffic Detail'], 'Admin Settings': ['Admin Settings'],
+    'DOOR Accounts': ['Admin', 'DOOR Accounts'], 'Passwords': ['Admin', 'Passwords'], 'Birthdays': ['Admin', 'Birthdays'],
+    'Garden Beds': ['Admin', 'Garden Beds'], 'Maintenance': ['Admin', 'Maintenance'], 'Inventory': ['Admin', 'Inventory'] };
 // A sub-tab name on its own links when written "X tab" / "X sub-tab", or as a
 // label leading a sentence: "Birthdays: …", "DOOR Accounts and Passwords: …".
 function htAloneOk(src, i, name) {
@@ -20868,7 +20943,8 @@ function htChildren(node) {
     panel.querySelectorAll('button.wl-subtab').forEach(b => {
         const name = htClean(b); if (!name) return;
         const sub = HT_SUBPANEL.find(([a]) => b.hasAttribute(a));
-        out.push({ name, step: { t: 'btn', p: node.panel, x: name }, node: sub ? { kind: 'panel', panel: '#' + sub[1] + b.getAttribute(sub[0]) } : { kind: 'panel', panel: node.panel } });
+        const pid = b.getAttribute('data-panel') || (sub ? sub[1] + b.getAttribute(sub[0]) : '');   // Admin's buttons name their panel
+        out.push({ name, step: { t: 'btn', p: node.panel, x: name }, node: pid ? { kind: 'panel', panel: '#' + pid } : { kind: 'panel', panel: node.panel } });
     });
     panel.querySelectorAll('.dot').forEach(d => {
         const h = d.parentElement; const name = h && htClean(h);
@@ -20975,7 +21051,7 @@ function showHowToDetail(id) {
     const g = HOWTO_GUIDES[id];
     if (!howtoVisible(g)) return;
     // The guide windows sit in the Help page; lift them out so a guide opened
-    // from another page (Admin › INFO › Services) shows there too.
+    // from another page (Property › Services) shows there too.
     ['howtoDetailOverlay', 'howtoEditOverlay'].forEach(oid => { const el = document.getElementById(oid); if (el && el.parentElement !== document.body) document.body.appendChild(el); });
     document.getElementById('howtoDetailIcon').textContent = g.icon || '\ud83d\udcc4';
     document.getElementById('howtoDetailTitle').textContent = g.title;
@@ -21506,7 +21582,7 @@ const QA_GLOSSARY = [
     ['Admin tab', 'Admin is password-protected and holds MMR (weekly report), Commissions (pay-period export), PCard (reconciliation) and Deposit Accounting (move-out proration + email).', 'admin', 'mmr commission pcard password deposit accounting'],
     ['MMR', 'MMR is the weekly Management/Marketing Report in Admin: upload last week’s file and this week’s reports (BoxScore, Unit Vacancy, DataGridExports) to fill Weekly Stats, check the Notes column, add New Leases, Unit Renewals and Weekly Traffic, then click Download New MMR.', 'admin', 'weekly report traffic stats boxscore vacancy'],
     ['Deposit Accounting', 'Admin > Reports > Deposit Accounting prorates move-out charges (rent, garage, pet, storage, bundle, trash, valet, admin, utilities, other) and builds an email you can copy or open as a draft.', 'admin', 'move out prorate proration refund deposit email'],
-    ['Settings tab', 'Settings has Light/Dark mode, Refresh Site to Update, Live/Test mode, Suggest Improvements and Market Rent Schedule. The shared backend URL, Select Property, Default Charges and Office Hours are in Admin › Settings. Unit Info is in the Info tab (next to Help); Retail Info is in Admin › INFO.', 'settings', 'preferences dark light test backend'],
+    ['Settings tab', 'Settings has Light/Dark mode, Refresh Site to Update, Live/Test mode, Suggest Improvements and Market Rent Schedule. The shared backend URL, Select Property, Default Charges and Office Hours are in Admin › Settings. Unit Info is in the Info tab (next to Help); Retail Info is in Admin.', 'settings', 'preferences dark light test backend'],
     ['Unit Info', 'The Info tab (Unit Info) is the unit roster (floorplan, sq ft, building, floor, Yardi code, bed/bath, address, view, mailbox, amenity, commission, market rent, video) with statistics you can click to filter.', 'admin', 'roster unit data statistics stats'],
     ['Default Charges', 'Admin › Settings › Select Property › Default Charges is the property fee sheet. Every fee used in the Welcome Letter, Lease, Commissions and Deposit Accounting comes from this table.', 'settings', 'fee sheet charges cost price'],
     ['Suggest Improvements', 'Help › Suggest Improvements saves ideas for future updates on this device (works offline) and copies the whole list to Google Drive › REVE Office/Suggested improvements.md in plain text for Claude Code to read later.', 'settings', 'idea feedback feature request suggestion improve'],
@@ -22287,7 +22363,7 @@ function qaRetailAnswer(rows) {
             const site = r.website ? ` — <a href="${escapeAttr(/^https?:/i.test(r.website) ? r.website : 'https://' + r.website)}" target="_blank" rel="noopener">${escapeHtml(r.website)}</a>` : '';
             return `<li><b>Suite ${escapeHtml(r.suite)}</b>: ${escapeHtml(r.business || 'vacant')}${site}${contact ? `<br><span class="qa-muted">${escapeHtml(contact)}</span>` : ''}</li>`;
         }).join('') + '</ul>',
-        actions: [{ label: 'Retail Info', act: 'tab:admin' }], source: 'Admin › INFO › Retail'
+        actions: [{ label: 'Retail Info', act: 'tab:admin' }], source: 'Admin › Retail'
     };
 }
 function qaGuideAnswer(p, qToks, wantsSteps) {
@@ -22713,7 +22789,7 @@ function sitemapFloorSvg(level, highlight) {
         // lbox: the part of an irregular suite its label should sit in.
         const box = a.lbox ? { x0: a.lbox[0], y0: a.lbox[1], x1: a.lbox[2], y1: a.lbox[3], w: a.lbox[2] - a.lbox[0], h: a.lbox[3] - a.lbox[1], cx: (a.lbox[0] + a.lbox[2]) / 2, cy: (a.lbox[1] + a.lbox[3]) / 2 } : sitemapPolyBox(a.poly);
         const title = a.suite ? `Suite ${a.suite} \u2014 ${a.label}` : a.label;
-        // Retail suites link to their Website from Admin › INFO › Retail.
+        // Retail suites link to their Website from Admin › Retail.
         const retail = a.suite ? retailRowForSuite(a.suite) : null;
         const site = retail ? normalizeWebUrl(retail.website) : (SITEMAP_AMENITY_LINKS[a.label] || '');
         if (site) svg += `<a class="sitemap-suite-link" href="${escapeAttr(site)}" target="_blank" rel="noopener">`;
@@ -24865,7 +24941,7 @@ try {
         ['Availability', 'Calendar and lease-term search', () => switchTab('availability'), 'calendar available'],
         ['Expiring', 'Upcoming lease ends', () => switchTab('expiring'), 'expiring lease end'],
         ['Waitlist', 'Prospects waiting for a unit', () => switchTab('waitlist'), 'waitlist wait'],
-        ['Lockers', 'Rented storage lockers (Residents)', () => switchTab('lockers'), 'locker lockers storage rented key'],
+        ['Storage Lockers', 'Rented storage lockers (Admin)', () => switchTab('lockers'), 'locker lockers storage rented key'],
         ['Prospects', 'Reply to a new lead with pamphlets', () => switchTab('prospects'), 'prospect lead inquiry reply'],
         ['Residents', 'Move-in tracking and checklists', () => switchTab('residents'), 'resident move-in'],
         ['WL', 'Welcome Letter', () => switchTab('wl'), 'welcome letter'],
@@ -24875,9 +24951,11 @@ try {
         ['Sitemap', 'Live site map, videos, DOOR devices', () => switchTab('media'), 'sitemap map door video'],
         ['Documents', 'Printables, floorplans, rent lookup, email templates', () => switchTab('documents'), 'documents files floorplan email template fees'],
         ['Info', 'Unit info', () => switchTab('info'), 'info unit'],
+        ['Services', 'Web services and vendors: logins, support, contacts', () => switchTab('services'), 'services vendors vendor login support website'],
+        ['Reports', 'MMR, Commissions, PCard, Deposit Accounting', () => switchTab('reports'), 'reports mmr commissions pcard deposit accounting'],
         ['Current concession', 'Weeks free or $ off by unit, and its history', () => { renderConcessionPage(); switchTab('concession'); }, 'concession special deal weeks free promo'],
         ['Help', 'How-To guides, Questions, Suggest Improvements', () => switchTab('howto'), 'help how to guide question suggest'],
-        ['Admin', 'INFO, Reports, Blueprints, Admin Settings', () => switchTab('admin'), 'admin reports mmr commissions pcard deposit blueprints'],
+        ['Admin', 'Blueprints, DOOR Accounts, Passwords, Retail, Birthdays, Garden Beds, Storage Lockers, Admin Settings', () => switchTab('admin'), 'admin blueprints door accounts passwords retail birthdays garden inventory maintenance lockers'],
         ['Settings', 'Appearance, refresh, offline use, Face ID, market rents', () => switchTab('settings'), 'settings dark mode offline face id market rent']
     ];
     const tag = (t, cls) => `<span class="gs-tag gs-tag-${cls}">${t}</span>`;
@@ -25012,15 +25090,15 @@ const HOME_SECTIONS = [
         { icon: 'mail', label: 'Reply to a lead', go: () => { switchTab('prospects'); setTimeout(() => document.getElementById('prText').focus(), 80); } },
         { icon: 'calendar', label: 'Today’s tour', go: () => { switchTab('tour'); setTimeout(() => document.getElementById('ttAdd').click(), 50); } }
       ] },
-    { g: 'residents', title: 'Residents', desc: 'Move-in tracking and checklists, Welcome Letters, new lease data, renewal decisions and offers, and rented storage lockers.',
-      pages: [['residents', 'Residents'], ['wl', 'WL'], ['lease', 'Lease'], ['renewals', 'Renewals'], ['lockers', 'Lockers']],
+    { g: 'residents', title: 'Residents', desc: 'Move-in tracking and checklists, Welcome Letters, new lease data, and renewal decisions and offers.',
+      pages: [['residents', 'Residents'], ['wl', 'WL'], ['lease', 'Lease'], ['renewals', 'Renewals']],
       actions: [
         { icon: 'userplus', label: 'New resident', go: () => { switchTab('residents'); setTimeout(() => document.getElementById('residentAddBtn').click(), 50); } },
         { icon: 'letter', label: 'Welcome Letter', go: () => switchTab('wl') },
         { icon: 'refresh', label: 'Renewals', go: () => switchTab('renewals') }
       ] },
-    { g: 'property', title: 'Property', desc: 'The live sitemap with video tours and DOOR devices, documents and floorplans with the rent lookup, and unit info.',
-      pages: [['media', 'Sitemap'], ['documents', 'Documents'], ['info', 'Info']],
+    { g: 'property', title: 'Property', desc: 'The live sitemap with video tours and DOOR devices, documents and floorplans with the rent lookup, unit info, services and vendors, and reports.',
+      pages: [['media', 'Sitemap'], ['documents', 'Documents'], ['info', 'Info'], ['services', 'Services'], ['reports', 'Reports']],
       actions: [
         { icon: 'map', label: 'Sitemap', go: () => switchTab('media') },
         { icon: 'dollar', label: 'Rent lookup', go: () => { switchTab('documents'); setTimeout(() => { const b = document.querySelector('[data-docs-section="pricing"]'); if (b) b.click(); }, 120); } },
@@ -26594,7 +26672,7 @@ function agentLogRender() {
         [/^mmr$/, 'binder'], [/^commissions?/, 'ledger'], [/^pcard/, 'card'], [/^deposit/, 'laptop'],
         [/^weekly stats/, 'chart'], [/^new leases?/, 'docplus'], [/renewals?$/, 'renew'], [/traffic/, 'people'],
         [/^(prospects|active)/, 'user'], [/^transfers?/, 'swap'], [/^cancel/, 'xcircle'], [/^leased/, 'key'], [/^all\b/, 'list'],
-        [/^storage/, 'box'], [/^rented lockers|^lockers/, 'lock'], [/^pending/, 'clock'], [/^notice/, 'bell'], [/^move-?outs?/, 'exit'],
+        [/^storage lockers|^rented lockers|^lockers/, 'lock'], [/^storage/, 'box'], [/^pending/, 'clock'], [/^notice/, 'bell'], [/^move-?outs?/, 'exit'],
         [/^site map/, 'map'], [/^door devices/, 'door'], [/^door accounts/, 'door'], [/^(\d)(st|nd|rd|th) floor|^p\d$/, 'layers'],
         [/^info$/, 'info'], [/^reports/, 'clipboard'], [/^blueprints?/, 'ruler'], [/^retail/, 'shop'], [/^services/, 'wrench'],
         [/^birthdays?/, 'cake'], [/^garden/, 'leaf'], [/^maintenance/, 'wrench'], [/^inventory/, 'boxes'], [/^guest suites?/, 'bed'],

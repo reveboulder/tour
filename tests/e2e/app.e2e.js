@@ -96,10 +96,10 @@ async function check(name, fn) {
             const firstInfo = items.findIndex(x => !x.warn);
             assert.ok(items.slice(firstInfo).every(x => !x.warn), 'warnings come first');
         });
-        await check('Section rows: Residents shows WL/Lease/Renewals/Lockers; Turns has no second row', async () => {
-            await p.click('.nav-group[data-group="residents"]');
-            const row = await p.$$eval('#navRow2 .top-tab', e => e.filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent.trim()));
-            assert.deepEqual(row, ['Residents', 'WL', 'Lease', 'Renewals', 'Lockers']);
+        await check('Section rows: Residents shows WL/Lease/Renewals; Property adds Services and Reports; Turns has no second row', async () => {
+            const rowOf = async g => { await p.click(`.nav-group[data-group="${g}"]`); return p.$$eval('#navRow2 .top-tab', e => e.filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent.trim())); };
+            assert.deepEqual(await rowOf('property'), ['Sitemap', 'Documents', 'Info', 'Services', 'Reports']);
+            assert.deepEqual(await rowOf('residents'), ['Residents', 'WL', 'Lease', 'Renewals']);
             await p.click('.nav-group[data-group="turns"]');
             assert.equal(await activePanel(p), 'tab-turns');
             assert.ok(!(await p.isVisible('#navRow2')));
@@ -120,11 +120,12 @@ async function check(name, fn) {
             assert.equal(await activePanel(p), 'tab-renewals');
         });
 
-        await check('Rented Lockers lives at Residents › Lockers; Waitlist button returns to the locker waitlist', async () => {
+        await check('Rented Lockers lives at Admin › Storage Lockers; Waitlist button returns to the locker waitlist', async () => {
             await p.click('.nav-group[data-group="leasing"]'); await p.click('#navRow2 [data-tab="waitlist"]');
             await p.click('.wl-subtab[data-subtab="lockers"]');
-            assert.equal(await activePanel(p), 'tab-lockers');
+            assert.equal(await activePanel(p), 'tab-admin');
             assert.ok(await p.isVisible('#lockersList'));
+            assert.equal(await p.getAttribute('[data-admin-subtab="lockers"]', 'class'), 'wl-subtab active');
             await p.click('#lockersWaitlistBtn');
             assert.equal(await activePanel(p), 'tab-waitlist');
             assert.ok(await p.isVisible('#waitlistStorageView'));
@@ -261,10 +262,16 @@ async function check(name, fn) {
         });
 
         // ---- Access ----
-        await check('Any signed-in agent opens Admin and Reports, with no other passwords', async () => {
+        await check('Any signed-in agent opens Admin and Property › Reports, with no other passwords; Admin sub-tabs A–Z with three on the right', async () => {
             await p.click('.nav-group[data-group="admin"]'); await p.waitForTimeout(300);
             assert.ok(await p.isVisible('#adminContent'));
-            await p.click('[data-admin-subtab="reports"]'); await p.waitForTimeout(300);
+            const labels = sel => p.$$eval(sel, e => e.map(x => x.textContent.trim()));
+            assert.deepEqual(await labels('.admin-subnav-main .wl-subtab'), ['Blueprints', 'DOOR Accounts', 'Inventory', 'Maintenance', 'Passwords', 'Retail']);
+            assert.deepEqual(await labels('.admin-subnav-side .wl-subtab'), ['Birthdays', 'Garden Beds', 'Storage Lockers']);
+            const tops = await p.$$eval('.admin-subnav-main .wl-subtab', e => [...new Set(e.map(x => Math.round(x.getBoundingClientRect().top)))].length);
+            assert.equal(tops, 2, 'two rows');
+            await p.click('.nav-group[data-group="property"]'); await p.click('#navRow2 [data-tab="reports"]'); await p.waitForTimeout(300);
+            assert.equal(await activePanel(p), 'tab-reports');
             assert.ok(await p.isVisible('#reportsSubtabs'));
             assert.ok(!(await p.isVisible('.sec-lock')), 'no Reports password screen');
             assert.ok(!(await p.isVisible('#adminPasswordsCard')), 'no Admin/Owner password card');
@@ -331,12 +338,11 @@ async function check(name, fn) {
                 L.rows = [{ id: 'e2esvc1', o: 1, t: 1, c: { business: 'Example Forms', website: 'https://www.example.com', support: 'Call 800-555-0100', contact: 'Pat Example' } }, { id: 'e2esvc2', o: 2, t: 1, c: { business: 'Other Co' } }];
                 switchTab('admin');
             });
-            await p.click('[data-admin-subtab="info"]'); await p.waitForTimeout(200);
-            await p.click('[data-info-subtab="passwords"]'); await p.waitForTimeout(300);
+            await p.click('[data-admin-subtab="passwords"]'); await p.waitForTimeout(300);
             await p.fill('#infoPanel-passwords .vault-pass', 'e2e-pass-123'); await p.fill('#infoPanel-passwords .vault-pass2', 'e2e-pass-123');
             await p.click('#infoPanel-passwords .vault-unlock'); await p.waitForTimeout(600);
             await p.evaluate(async () => { const V = VAULTS.passwords; V.rows = [{ id: 'e2epw', t: Date.now(), c: { website: 'Example Forms', link: 'https://example.com', username: 'office@example.com', password: 'Pw-123' } }]; await V.saveNow(); await V.lock(); });
-            await p.click('[data-info-subtab="services"]'); await p.waitForTimeout(300);
+            await p.click('.nav-group[data-group="property"]'); await p.click('#navRow2 [data-tab="services"]'); await p.waitForTimeout(300);
             assert.deepEqual(await p.$$eval('#infoPanel-services .svc-card .svc-name', e => e.map(x => x.textContent)), ['Example Forms', 'Other Co']);
             await p.click('.svc-card[data-svc="e2esvc1"]'); await p.waitForTimeout(200);
             assert.ok(await p.isVisible('.svc-pass'), 'login locked');
@@ -377,7 +383,26 @@ async function check(name, fn) {
             const req = await p.evaluate(() => { const r = htreqLive()[0]; return { svc: r.c.service, text: r.c.text, md: htreqMarkdown(htreqLive()).includes(`(${r.id}) [Example Forms] by Justin Fox: How to renew a lease`) }; });
             assert.deepEqual(req, { svc: 'Example Forms', text: 'How to renew a lease', md: true });
             assert.match(await p.textContent('#htreqBox'), /How to renew a lease/);
+            // Vendor type: vendors show in the matching Turns vendor list, after Maint., the techs and ?.
+            await p.click('.svc-card[data-svc="e2esvc2"]'); await p.click('.svc-edit');
+            assert.ok(await p.isVisible('.svc-vtypes'), 'vendor types shown for a vendor');
+            await p.check('.svc-vtype-opt input[value="paint"]'); await p.check('.svc-vtype-opt input[value="clean"]'); await p.click('.svc-save'); await p.click('.svc-done');
+            const vend = await p.evaluate(() => ({ paint: turnVendorChoices('paintVendor'), carpet: turnVendorChoices('carpetVendor'), techs: turnList('tech').filter(v => v !== '?') }));
+            assert.deepEqual(vend.paint, ['Maint.'].concat(vend.techs, ['?', 'Other Co']));
+            assert.deepEqual(vend.carpet, ['Maint.'].concat(vend.techs, ['?']));
             await p.evaluate(async () => { await VAULTS.passwords.lock(); INFO_LISTS.services.rows = []; HTREQ = []; htreqPersist(); htreqRender(); });
+        });
+
+        await check('MMR: weekly reports over 3 days old show a notice, and opening MMR asks to upload this week\'s', async () => {
+            await p.evaluate(() => { window.__mmrKeep = MMR_REPORTS; MMR_REPORTS = { box: { uploadedAt: new Date(Date.now() - 5 * 86400000).toISOString() } }; mmrStaleAsked = false; reportsSub = 'mmr'; switchTab('reports'); renderMmrReportsStatus(); });
+            await p.waitForTimeout(300);
+            assert.ok(await p.isVisible('.mmr-stale-modal'), 'prompt shown');
+            assert.equal(await p.getAttribute('.mmr-stale-up', 'for'), 'mmrReportsInput');
+            await p.click('.mmr-stale-later');
+            assert.match(await p.textContent('#mmrReportsStale'), /5 days ago/);
+            await p.evaluate(() => { MMR_REPORTS = { box: { uploadedAt: new Date().toISOString() } }; renderMmrReportsStatus(); });
+            assert.ok(!(await p.isVisible('#mmrReportsStale')), 'fresh reports: no notice');
+            await p.evaluate(() => { MMR_REPORTS = window.__mmrKeep; renderMmrReportsStatus(); });
         });
 
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
@@ -424,12 +449,13 @@ async function check(name, fn) {
             const openGuide = async id => { await p.evaluate(id => { switchTab('howto'); showHowToDetail(id); }, id); await p.waitForTimeout(300); };
             const clickLink = async text => { await p.locator('#howtoDetailSteps a.howto-link', { hasText: text }).first().click(); await p.waitForTimeout(500); };
             await openGuide('builtin-lockers');
-            assert.ok(await p.locator('#howtoDetailSteps a.howto-link', { hasText: 'Residents' }).count() >= 1, 'Residents is a link');
-            await clickLink('Lockers');
-            assert.equal(await activePanel(p), 'tab-lockers');
+            assert.ok(await p.locator('#howtoDetailSteps a.howto-link', { hasText: 'Admin' }).count() >= 1, 'Admin is a link');
+            await clickLink('Storage Lockers');
+            assert.equal(await activePanel(p), 'tab-admin');
+            assert.ok(await p.isVisible('#lockersList'), 'Storage Lockers open');
             await openGuide('builtin-commissions');
             await clickLink('Commissions');
-            assert.equal(await activePanel(p), 'tab-admin');
+            assert.equal(await activePanel(p), 'tab-reports');
             assert.ok(await p.isVisible('#adminPanel-commissions'), 'Commissions sub-tab open');
             await openGuide('builtin-offline');
             await clickLink('Offline Use');
