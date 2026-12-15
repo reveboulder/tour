@@ -3705,7 +3705,7 @@ function renderMonthGrid(units) {
             const shown = dayUnits.slice(0, 3), extra = dayUnits.length - shown.length, clickable = dayUnits.length > 0;
             html += `<div class="cal-day${isToday ? ' today' : ''}${clickable ? ' has-units' : ''}" data-date="${y}-${mo}-${day}">
                 <div class="cal-day-num">${day}</div>
-                ${shown.map(u => `<div class="cal-unit-pill" data-unit="${u.unit}" title="Apt ${u.unit} — ${u.floorplan} — ${u.sqft} sf">${turnBadgeHtml(u.unit, true)}Apt ${u.unit} (${u.floorplan})</div>`).join('')}
+                ${shown.map(u => `<div class="cal-unit-pill" data-unit="${u.unit}" title="Apt ${u.unit} — ${u.floorplan} — ${u.sqft} sf">${turnBadgeHtml(u.unit, true)}<span class="cp-apt">Apt </span><b class="cp-num">${u.unit}</b><span class="cp-fp"> (${u.floorplan})</span></div>`).join('')}
                 ${extra > 0 ? `<div class="cal-day-more">+${extra} more</div>` : ''}
             </div>`;
         }
@@ -3799,7 +3799,7 @@ function renderWeekGrid(units) {
         const isToday = sameDay(cellDate, today);
         const dayUnits = dayUnitsArr[i].sort((a, b) => a.unit.localeCompare(b.unit, undefined, { numeric: true }));
         const unitsHtml = dayUnits.length
-            ? dayUnits.map(u => `<div class="cal-unit-pill" data-unit="${u.unit}" title="Apt ${u.unit} \u2014 ${u.floorplan} \u2014 ${u.sqft} sf">${turnBadgeHtml(u.unit, true)}Apt ${u.unit} (${u.floorplan})</div>`).join('')
+            ? dayUnits.map(u => `<div class="cal-unit-pill" data-unit="${u.unit}" title="Apt ${u.unit} \u2014 ${u.floorplan} \u2014 ${u.sqft} sf">${turnBadgeHtml(u.unit, true)}<span class="cp-apt">Apt </span><b class="cp-num">${u.unit}</b><span class="cp-fp"> (${u.floorplan})</span></div>`).join('')
             : '<div class="week-row-empty">Nothing available this day</div>';
         html += `<div class="week-row${isToday ? ' today' : ''}">
             <div class="week-row-date">
@@ -12596,15 +12596,21 @@ function resCardStatus(row, d) {
     if (row.movedIn) return ['Moved in', 'in'];
     return [{ '': 'Applied', Screening: 'Screening', Approved: 'Approved', '\u2191': 'Uploaded' }[row.screen || ''] || 'Pending', 'pending'];
 }
+var RES_STEP_NAMES = { idCheck: 'ID', welcomeLetter: 'Welcome Letter', insurance: 'Insurance', miPayment: 'M/I Payment', miFolder: 'M/I Folder', walkThrough: 'Walk-Thru', movedIn: 'Moved In', latch: 'Latch' };
 function resCardHtml(id, row, d) {
     const [st, cls] = resCardStatus(row, d);
     const fmt = v => v ? fmtResidentDate(new Date(v + 'T00:00:00')) : '';
     const meta = [row.moveInDate ? 'Move-in ' + fmt(row.moveInDate) : 'No move-in date', row.leaseTerm ? row.leaseTerm + ' mo' : '', row.rate ? formatResidentCurrency(row.rate) : '', row.agent ? row.agent : ''].filter(Boolean).join(' \u00b7 ');
     const done = RESIDENT_CHECKLIST_KEYS.filter(k => row[k]).length;
     const dots = RESIDENT_CHECKLIST_KEYS.map(k => { const f = RESIDENT_FIELDS.find(x => x.key === k); return `<span class="rc-dot${row[k] ? ' on' : ''}${!row[k] && residentStepIncomplete(row, k) ? ' due' : ''}" title="${escapeAttr(f ? f.label : k)}"></span>`; }).join('');
+    // The steps still to do, as tags under the status (overdue ones in red).
+    const missing = d.movedOut ? '' : (() => {
+        const todo = RESIDENT_CHECKLIST_KEYS.filter(k => !row[k]);
+        return todo.length ? `<span class="rc-miss">${todo.map(k => `<span class="rc-tag${residentStepIncomplete(row, k) ? ' due' : ''}">${escapeHtml(RES_STEP_NAMES[k] || k)}</span>`).join('')}</span>` : '';
+    })();
     return `<div class="res-card rc-${cls}${resCardOpen === id ? ' open' : ''}" data-res-card="${escapeAttr(id)}">
         <button type="button" class="rc-head" aria-expanded="${resCardOpen === id}">
-            <span class="rc-top"><span class="rc-unit">${row.unit ? 'Apt ' + escapeHtml(String(row.unit)) : 'No unit'}</span><span class="rc-st">${escapeHtml(st)}</span></span>
+            <span class="rc-top"><span class="rc-unit">${row.unit ? 'Apt ' + escapeHtml(String(row.unit)) : 'No unit'}</span><span class="rc-side"><span class="rc-st">${escapeHtml(st)}</span>${missing}</span></span>
             <span class="rc-name">${escapeHtml([row.first, row.last].filter(Boolean).join(' ') || '(no name)')}</span>
             <span class="rc-meta">${escapeHtml(meta)}</span>
             <span class="rc-dots" title="${done} of ${RESIDENT_CHECKLIST_KEYS.length} checklist steps done">${dots}<span class="rc-count">${done}/${RESIDENT_CHECKLIST_KEYS.length}</span></span>
@@ -19430,7 +19436,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.229';
+const APP_VERSION = '1.230';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
