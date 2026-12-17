@@ -18064,7 +18064,7 @@ makeInfoList({
    ============================================================ */
 const DOC_SECTIONS = [
     { id: 'move-in', label: 'Move-in Docs', docs: [
-        { title: 'Emergency Contacts', file: 'Emergency_Contacts.pdf', pages: 1, added: '2026-12-09' },
+        { title: 'Emergency Contacts', file: 'Emergency_Contacts.pdf', pages: 1, added: '2026-12-17' },
         { title: 'How to Use DOOR', file: 'DOOR_Building_Access.pdf', pages: 1, added: '2026-12-09' },
         { title: 'Bundle Package Service', file: 'Bundle_Package_Service.pdf', pages: 1, added: '2026-12-09', print: 'full' },
         { title: 'Trash Policies', file: 'Trash_Policies.pdf', pages: 1, added: '2026-12-09', print: 'full' },
@@ -19903,7 +19903,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.237';
+const APP_VERSION = '1.238';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
