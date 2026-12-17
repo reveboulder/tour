@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.235",
+  "date": "2026-12-17",
+  "title": "Upcoming Events on Home; Events scroll by month",
+  "notes": [
+   "Home has an Upcoming Events card listing the next events; click one to open it.",
+   "Property › Events scrolls month to month like Availability, with the month bar kept at the top.",
+   "The Events side panel adds Next Quarter."
+  ]
+ },
+ {
   "v": "1.234",
   "date": "2026-12-17",
   "title": "Events; vendor priorities; commissions in Questions",

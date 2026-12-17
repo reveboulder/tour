@@ -17688,6 +17688,31 @@ makeInfoList({
    Photos are stored one per backend key (event-image-<id>, a compressed
    JPEG) and cached on the device, so the event list itself stays small. */
 let EV_MONTH = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+/* The months are one continuous list (like Availability): two months back to
+   a year ahead (or the last event), with a sticky bar whose label follows the
+   month at the top; ‹ › and Today scroll to a month. */
+let EV_KEYS = [], EV_SCROLL_TO = null, EV_CTX = null;
+const evKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+function evBarH() { const b = document.querySelector('#tab-events .ev-cal-bar'); return b ? b.getBoundingClientRect().height + 8 : 0; }
+function evScrollTo(key, smooth) {
+    const sec = document.querySelector(`#tab-events .ev-mon[data-month="${key}"]`);
+    if (!sec || !document.getElementById('tab-events').classList.contains('active')) return;
+    window.scrollTo({ top: Math.max(0, sec.getBoundingClientRect().top + window.scrollY - evBarH()), behavior: smooth ? 'smooth' : 'auto' });
+}
+function evSyncLabel(key) {
+    const [y, m] = key.split('-').map(Number);
+    EV_MONTH = new Date(y, m - 1, 1);
+    const el = document.querySelector('#tab-events .ev-month'); if (el) el.textContent = EV_MONTH.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+}
+window.addEventListener('scroll', debounce(() => {
+    if (!document.getElementById('tab-events') || !document.getElementById('tab-events').classList.contains('active')) return;
+    const top = evBarH() + 20, secs = [...document.querySelectorAll('#tab-events .ev-mon')];
+    let cur = null;
+    secs.forEach(sec => { if (sec.getBoundingClientRect().top <= top) cur = sec.dataset.month; });
+    if (!cur && secs.length) cur = secs[0].dataset.month;
+    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) secs.forEach(sec => { if (sec.getBoundingClientRect().top < window.innerHeight * 0.6) cur = sec.dataset.month; });
+    if (cur && cur !== evKey(EV_MONTH)) evSyncLabel(cur);
+}, 60), { passive: true });
 const EV_IMG_MAX = 1400;
 function evIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function evDate(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
@@ -17708,14 +17733,20 @@ function evRender(L, api) {
         P.innerHTML = `<div class="ev-layout">
             <section class="ev-cal-wrap">
                 <div class="ev-cal-bar"><button type="button" class="btn small" data-ev-nav="-1" aria-label="Previous month">&lsaquo;</button><h2 class="ev-month"></h2><button type="button" class="btn small" data-ev-nav="1" aria-label="Next month">&rsaquo;</button><button type="button" class="btn small" data-ev-nav="0">Today</button><button type="button" class="btn small primary ev-add">+ Add Event</button></div>
-                <div class="ev-cal" role="grid"></div>
+                <div class="ev-cal"></div>
                 <p class="empty-note" style="font-size:12px;margin:8px 0 0;">Click a day to add an event on it, or an event to open it. Shared with all agents.</p>
             </section>
             <aside class="ev-side"></aside>
         </div>`;
         P.addEventListener('click', e => {
             const nav = e.target.closest('[data-ev-nav]');
-            if (nav) { const d = +nav.dataset.evNav; EV_MONTH = d ? new Date(EV_MONTH.getFullYear(), EV_MONTH.getMonth() + d, 1) : (() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), 1); })(); evRender(L, api); return; }
+            if (nav) {
+                const d = +nav.dataset.evNav, t = new Date();
+                const want = evKey(d ? new Date(EV_MONTH.getFullYear(), EV_MONTH.getMonth() + d, 1) : new Date(t.getFullYear(), t.getMonth(), 1));
+                if (EV_KEYS.includes(want)) { evSyncLabel(want); evScrollTo(want, true); }
+                else { const [yy, mm] = want.split('-').map(Number); EV_MONTH = new Date(yy, mm - 1, 1); EV_SCROLL_TO = want; evRender(L, api); }
+                return;
+            }
             if (e.target.closest('.ev-add')) { evEdit(L, api, null, evIso(new Date())); return; }
             const ev = e.target.closest('[data-ev]');
             if (ev) { evEdit(L, api, ev.dataset.ev); return; }
@@ -17724,26 +17755,48 @@ function evRender(L, api) {
         });
     }
     const list = evList(api), today = evIso(new Date());
-    const y = EV_MONTH.getFullYear(), mo = EV_MONTH.getMonth();
-    P.querySelector('.ev-month').textContent = EV_MONTH.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    let h = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="ev-dow">${d}</div>`).join('');
-    for (let i = 0; i < new Date(y, mo, 1).getDay(); i++) h += '<div class="ev-day ev-blank"></div>';
-    const days = new Date(y, mo + 1, 0).getDate();
-    for (let d = 1; d <= days; d++) {
-        const iso = evIso(new Date(y, mo, d)), evs = evOnDay(list, iso);
-        h += `<div class="ev-day${iso === today ? ' ev-today' : ''}${iso < today ? ' ev-past' : ''}" data-ev-day="${iso}" role="gridcell" aria-label="${escapeAttr(evFmt(iso))}${evs.length ? ', ' + evs.length + ' event' + (evs.length === 1 ? '' : 's') : ''}"><span class="ev-dnum">${d}</span>
+    EV_CTX = { L, api };
+    const now = new Date();
+    let first = new Date(now.getFullYear(), now.getMonth() - 2, 1), last = new Date(now.getFullYear(), now.getMonth() + 12, 1);
+    if (EV_MONTH < first) first = new Date(EV_MONTH);
+    if (EV_MONTH > last) last = new Date(EV_MONTH);
+    list.forEach(r => { const d = evDate(r.c.end || r.c.date); if (d) { const m = new Date(d.getFullYear(), d.getMonth(), 1); if (m > last) last = m; } });
+    const keysBefore = EV_KEYS.join(), cal = P.querySelector('.ev-cal'), hadCal = !!cal.children.length;
+    const keepY = window.scrollY;
+    EV_KEYS = [];
+    let h = '';
+    for (let m = new Date(first); m <= last; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+        const y = m.getFullYear(), mo = m.getMonth(), key = evKey(m);
+        EV_KEYS.push(key);
+        const inMonth = list.filter(r => (r.c.end || r.c.date) >= evIso(m) && r.c.date <= evIso(new Date(y, mo + 1, 0)));
+        h += `<section class="ev-mon" data-month="${key}"><div class="ev-mon-h"><b>${m.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</b><span>${inMonth.length ? inMonth.length + ' event' + (inMonth.length === 1 ? '' : 's') : 'No events'}</span></div><div class="ev-grid" role="grid">`;
+        h += ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="ev-dow">${d}</div>`).join('');
+        for (let i = 0; i < m.getDay(); i++) h += '<div class="ev-day ev-blank"></div>';
+        const days = new Date(y, mo + 1, 0).getDate();
+        for (let d = 1; d <= days; d++) {
+            const iso = evIso(new Date(y, mo, d)), evs = evOnDay(list, iso);
+            h += `<div class="ev-day${iso === today ? ' ev-today' : ''}${iso < today ? ' ev-past' : ''}" data-ev-day="${iso}" role="gridcell" aria-label="${escapeAttr(evFmt(iso))}${evs.length ? ', ' + evs.length + ' event' + (evs.length === 1 ? '' : 's') : ''}"><span class="ev-dnum">${d}</span>
             ${evs.map(r => `<button type="button" class="ev-chip" data-ev="${escapeAttr(r.id)}" title="${escapeAttr(r.c.title + (r.c.time ? ' \u00b7 ' + r.c.time : ''))}">${r.c.time ? `<span class="ev-chip-t">${escapeHtml(r.c.time)}</span> ` : ''}${escapeHtml(r.c.title)}</button>`).join('')}</div>`;
+        }
+        h += '</div></section>';
     }
-    P.querySelector('.ev-cal').innerHTML = h;
+    cal.innerHTML = h;
+    // Where to be: a month asked for (nav, a saved event), else where the page was.
+    const want = EV_SCROLL_TO || (hadCal && keysBefore === EV_KEYS.join() ? null : evKey(EV_MONTH));
+    EV_SCROLL_TO = null;
+    evSyncLabel(want || evKey(EV_MONTH));
+    requestAnimationFrame(() => { if (want) evScrollTo(want, false); else window.scrollTo({ top: keepY }); });
     // Beside the calendar: Next Month and This Quarter.
     const t = new Date(), nm = new Date(t.getFullYear(), t.getMonth() + 1, 1), nmEnd = new Date(t.getFullYear(), t.getMonth() + 2, 0);
     const q = Math.floor(t.getMonth() / 3), qStart = new Date(t.getFullYear(), q * 3, 1), qEnd = new Date(t.getFullYear(), q * 3 + 3, 0);
+    const nqStart = new Date(t.getFullYear(), q * 3 + 3, 1), nqEnd = new Date(t.getFullYear(), q * 3 + 6, 0), nq = Math.floor(nqStart.getMonth() / 3);
     const inRange = (a, b) => list.filter(r => (r.c.end || r.c.date) >= evIso(a) && r.c.date <= evIso(b));
     const item = r => { const vs = evVendorNames(r.c), shop = (r.c.shop || []).length, imgs = (r.c.images || []).length;
         return `<button type="button" class="ev-item${(r.c.end || r.c.date) < today ? ' ev-done' : ''}" data-ev="${escapeAttr(r.id)}"><span class="ev-item-d">${escapeHtml(evWhen(r.c))}${r.c.time ? ' \u00b7 ' + escapeHtml(r.c.time) : ''}</span><b>${escapeHtml(r.c.title)}</b>${r.c.notes ? `<span class="ev-item-n">${escapeHtml(r.c.notes.split('\n')[0].slice(0, 90))}</span>` : ''}<span class="ev-item-tags">${vs.map(v => `<span class="ev-tag">${escapeHtml(v)}</span>`).join('')}${shop ? `<span class="ev-tag ev-tag-shop">\ud83d\uded2 ${shop}</span>` : ''}${imgs ? `<span class="ev-tag">\ud83d\udcf7 ${imgs}</span>` : ''}</span></button>`; };
     const block = (title, sub, rows) => `<div class="ev-side-block"><div class="section-label" style="margin-top:0;"><span class="dot"></span>${title} <span class="hint">${sub}</span></div>${rows.length ? rows.map(item).join('') : '<div class="empty-note" style="margin:0 0 6px;">No events yet.</div>'}</div>`;
     P.querySelector('.ev-side').innerHTML = block('Next Month', escapeHtml(nm.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })), inRange(nm, nmEnd))
-        + block('This Quarter', `Q${q + 1} ${t.getFullYear()} (${qStart.toLocaleDateString('en-US', { month: 'short' })}\u2013${qEnd.toLocaleDateString('en-US', { month: 'short' })})`, inRange(qStart, qEnd));
+        + block('This Quarter', `Q${q + 1} ${t.getFullYear()} (${qStart.toLocaleDateString('en-US', { month: 'short' })}\u2013${qEnd.toLocaleDateString('en-US', { month: 'short' })})`, inRange(qStart, qEnd))
+        + block('Next Quarter', `Q${nq + 1} ${nqStart.getFullYear()} (${nqStart.toLocaleDateString('en-US', { month: 'short' })}\u2013${nqEnd.toLocaleDateString('en-US', { month: 'short' })})`, inRange(nqStart, nqEnd));
 }
 // ---- Photos: one backend key each, cached on the device ----
 async function evImgGet(id) {
@@ -17835,7 +17888,7 @@ function evEdit(L, api, id, date) {
             if (!r) L.rows.push(row);
             row.c = c; row.t = Date.now();
             api.changed();
-            const d = evDate(c.date); EV_MONTH = new Date(d.getFullYear(), d.getMonth(), 1);
+            const d = evDate(c.date); EV_MONTH = new Date(d.getFullYear(), d.getMonth(), 1); EV_SCROLL_TO = evKey(EV_MONTH);
             svcClose(); evRender(L, api);
         }
     });
@@ -19850,7 +19903,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.234';
+const APP_VERSION = '1.235';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21115,7 +21168,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 4},
     "builtin-info-tables": {"title": "Use the Admin Tables", "icon": "🗂️", "category": "Admin", "rev": 5, "steps": ["Open Admin and pick a sub-tab: Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail (A–Z, in two rows), with Birthdays, Garden Beds and Storage Lockers on the right (below a line on phones). Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought.", "Storage Lockers: the rented storage lockers; its Waitlist button opens the locker waitlist (Leasing › Waitlist › Storage).", "Services (web services and vendors) and Reports (MMR, Commissions, PCard, Deposit Accounting) are their own pages under Property."]},
     "builtin-services": {"title": "Use Services (Web Services and Vendors)", "icon": "🧰", "category": "Property", "rev": 3, "steps": ["Open Property › Services. Web services are on the left and Vendors on the right (below a divider on phones); + Add Service and + Add Vendor add a card to each. Vendors sit in one even grid (four per row on a computer), ordered by their main Vendor type — Paint, Flooring, Clean, Other, then any without a type — and A–Z within each.", "Click a card for its website, the login saved in Admin › Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support (phone, email, notes), other contacts and How-to buttons.", "Edit changes the details: Type (Web service or Vendor), and for a vendor its Vendor Type (Paint, Flooring, Clean, Other — tick each that applies, and drag them or use ▲ ▼ so the main one is first; it decides where the vendor sits), a logo (drag the frame over it and resize it from the corner, then Use this crop), the Passwords entry name when it differs, and the How-to guides to show (guides whose title names the service show on their own).", "A vendor's Vendor Type puts it in the vendor lists on Turns: Paint vendors under Paint, Flooring under Carpet, Clean under Clean and Other under Other.", "+ Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later."]},
-    "builtin-events": {"title": "Plan Events (Property › Events)", "icon": "🎉", "category": "Property", "rev": 1, "steps": ["Open Property › Events. The calendar shows each month (‹ › and Today move between months); beside it are Next Month and This Quarter.", "Click a day (or + Add Event) to add an event on it, or click an event to open it. Everything is shared with all agents.", "An event has a title, date (and an end date for one over several days), time and notes.", "Vendors: tag the vendors taking part, picked from Property › Services.", "Photos: + Add photos (they're resized and saved with the event); click one to see it full size, × removes it.", "Shopping list: + Add item for each item, its quantity and where to get it; tick items once bought. Print list (PDF) downloads a clean printable list with tick boxes.", "Save keeps the changes; Delete removes the event."]},
+    "builtin-events": {"title": "Plan Events (Property › Events)", "icon": "🎉", "category": "Property", "rev": 2, "steps": ["Open Property › Events. The calendar scrolls from month to month like Availability: the bar at the top stays in view and names the month you're on, and ‹ › and Today jump between months. Beside it are Next Month, This Quarter and Next Quarter.", "The Home page has an Upcoming Events card with the next events: click one to open it, or + Add Event.", "Click a day (or + Add Event) to add an event on it, or click an event to open it. Everything is shared with all agents.", "An event has a title, date (and an end date for one over several days), time and notes.", "Vendors: tag the vendors taking part, picked from Property › Services.", "Photos: + Add photos (they're resized and saved with the event); click one to see it full size, × removes it.", "Shopping list: + Add item for each item, its quantity and where to get it; tick items once bought. Print list (PDF) downloads a clean printable list with tick boxes.", "Save keeps the changes; Delete removes the event."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 3, "steps": ["Go to Admin › ⚙ Admin Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Admin › Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in Property › Info.", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 4},
@@ -25563,13 +25616,37 @@ function homeRenderUpdates() {
     box.innerHTML = items.map((x, i) => `<button type="button" class="hu-item${x.tone ? ' hu-' + x.tone : ''}" data-hu="${i}"><span class="hu-ic">${homeSvg(x.icon)}</span><span class="hu-body"><span class="hu-t">${escapeHtml(x.title)}</span>${x.text ? `<span class="hu-x">${escapeHtml(x.text)}</span>` : ''}</span></button>`).join('');
     box.onclick = e => { const b = e.target.closest('[data-hu]'); if (b) items[+b.getAttribute('data-hu')].go(); };
 }
+// Home › Upcoming Events: the next few events from Property › Events.
+function homeRenderEvents() {
+    const box = document.getElementById('homeEvents');
+    if (!box) return;
+    const today = evIso(new Date());
+    let rows = [];
+    try { rows = INFO_LISTS.events.rows.filter(r => !r.del && r.c && r.c.title && evDate(r.c.date) && (r.c.end || r.c.date) >= today).sort((a, b) => a.c.date.localeCompare(b.c.date) || String(a.c.time || '').localeCompare(String(b.c.time || ''))); } catch (e) {}
+    const shown = rows.slice(0, 5);
+    box.innerHTML = `<div class="he-head"><span class="he-title">Upcoming Events</span><button type="button" class="he-open" data-he="open">Open Events &rarr;</button></div>
+        ${shown.length ? shown.map(r => { const d = evDate(r.c.date), vs = evVendorNames(r.c);
+            return `<button type="button" class="he-item" data-he-ev="${escapeAttr(r.id)}"><span class="he-date"><b>${d.getDate()}</b>${escapeHtml(d.toLocaleDateString('en-US', { month: 'short' }))}</span><span class="he-body"><span class="he-name">${escapeHtml(r.c.title)}</span><span class="he-meta">${escapeHtml([r.c.date === today ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' }), r.c.time, vs.join(', ')].filter(Boolean).join(' \u00b7 '))}</span></span></button>`; }).join('')
+            : '<div class="he-empty">No upcoming events.</div>'}
+        <div class="he-foot">${rows.length > shown.length ? `<span>+${rows.length - shown.length} more</span>` : '<span></span>'}<button type="button" class="he-add" data-he="add">+ Add Event</button></div>`;
+    box.onclick = e => {
+        const ev = e.target.closest('[data-he-ev]'), b = e.target.closest('[data-he]');
+        if (!ev && !b) return;
+        const r = ev && INFO_LISTS.events.rows.find(x => x.id === ev.dataset.heEv);
+        if (r) { const d = evDate(r.c.date); EV_MONTH = new Date(d.getFullYear(), d.getMonth(), 1); EV_SCROLL_TO = evKey(EV_MONTH); }
+        else { const t = new Date(); EV_MONTH = new Date(t.getFullYear(), t.getMonth(), 1); EV_SCROLL_TO = evKey(EV_MONTH); }
+        switchTab('events');
+        if (r || (b && b.dataset.he === 'add')) setTimeout(() => { if (EV_CTX) evEdit(EV_CTX.L, EV_CTX.api, r ? r.id : null, r ? undefined : today); }, 60);
+    };
+}
 function homeRender() {
     homeRenderCards();
     homeClock();
     homeRenderUpdates();
+    homeRenderEvents();
     if (!HOME_VERSIONS) fetch('versions.json', { cache: 'no-cache' }).then(r => r.json()).then(v => { HOME_VERSIONS = Array.isArray(v) ? v : []; homeRenderUpdates(); }).catch(() => { HOME_VERSIONS = []; });
 }
-setInterval(() => { if (document.getElementById('tab-home').classList.contains('active')) { homeClock(); homeRenderUpdates(); } }, 30000);
+setInterval(() => { if (document.getElementById('tab-home').classList.contains('active')) { homeClock(); homeRenderUpdates(); homeRenderEvents(); } }, 30000);
 (function homeInit() {
     const wrap = document.getElementById('homeWrap');
     if (wrap && typeof WATERMARK_IMG_SRC !== 'undefined') wrap.style.setProperty('--home-mark', `url("${WATERMARK_IMG_SRC}")`);
