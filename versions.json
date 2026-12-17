@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.240",
+  "date": "2026-12-17",
+  "title": "Print in every Documents sub-tab",
+  "notes": [
+   "Property › Documents: every sub-tab now has Print, in Preview, Details and the side preview (Floorplans, Sitemaps, DOOR Devices, Welcome Letters, Pricing, Renewal Offers and Other included).",
+   "CSV and spreadsheet files print as tables and text files as text; Email Templates have a Print button.",
+   "Word, PowerPoint and ZIP files offer a download to print from their own app."
+  ]
+ },
+ {
   "v": "1.239",
   "date": "2026-12-17",
   "title": "Emergency Contacts: calmer design",

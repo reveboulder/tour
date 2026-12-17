@@ -15532,6 +15532,10 @@ function renderEmailTemplates() {
     etAttach = (t.attachments || []).slice();
     etRenderAttach();
     document.getElementById('etDelete').textContent = t.builtIn ? 'Reset to original' : 'Delete';
+    document.getElementById('etPrint').onclick = () => {
+        const v = etEditorValues();
+        docsPrintUrl(docsPrintHtmlUrl(v.name, `<div class="meta"><b>Subject:</b> ${escapeHtml(v.subject || '')}</div><pre>${escapeHtml(v.body || '')}</pre>`, false));
+    };
     document.getElementById('etDelete').style.display = t.builtIn && !(ET_STORE[t.id] && !ET_STORE[t.id].deleted) ? 'none' : '';
 }
 function etEditorValues() {
@@ -18079,7 +18083,7 @@ const DOC_SECTIONS = [
     { id: 'building-signs', label: 'Building Signs', docs: [] },
     { id: 'forms', label: 'Forms', docs: [] },
     { id: 'bulletin', label: 'Bulletin', docs: [] },
-    // Upload-only sections (no printing), shown after Floorplans.
+    // Upload sections (list view; files print as full sheets), shown after Floorplans.
     { id: 'sitemaps', label: 'Sitemaps', docs: [], list: true },
     // parent: a sub-tab of another tab, shown on its own row under it.
     // Photos of each door device (Sitemap › DOOR Devices links them by name).
@@ -18214,6 +18218,20 @@ function docsTypeLabel(d) {
 // Shown inside the app (preview, thumbnail, print): PDFs and web images.
 function docsCanPreview(d) { return !d.mime || d.mime === 'application/pdf' || /^image\/(jpeg|png|gif|webp)$/.test(d.mime); }
 function docsIsImage(doc) { return /^image\//.test(doc.mime || ''); }
+// How Print handles a file: 'pdf' and 'image' (full sheet or two per page),
+// 'table' (CSV and spreadsheets, printed as tables), 'text', or '' (Word,
+// PowerPoint, ZIP and the like: no browser print, so Print offers a download).
+function docsPrintKind(d) {
+    const ext = docsExt(d.filename || d.name || '');
+    const mime = d.mime || (DOCS_EXT_TYPES[ext] || [])[0] || 'application/pdf';
+    if (mime === 'application/pdf') return 'pdf';
+    if (/^image\/(jpeg|png|gif|webp)$/.test(mime)) return 'image';
+    if (/csv|spreadsheet|ms-excel/.test(mime)) return 'table';
+    if (mime === 'text/plain') return 'text';
+    return '';
+}
+// Layout choice (full sheet / two per page) only applies to PDFs and images.
+function docsHasPrintLayout(d) { const k = docsPrintKind(d); return k === 'pdf' || k === 'image'; }
 function docsBase64ToBlob(b64, type) {
     const bin = atob(b64);
     const bytes = new Uint8Array(bin.length);
@@ -18466,9 +18484,9 @@ document.getElementById('docsRestoreHidden').addEventListener('click', async () 
 });
 function docsEditDoc(d) {
     const cur = DOC_SECTIONS.find(s => s.id === docsCurrentSection);
-    const printable = !(cur && cur.list) && docsCanPreview(d);
+    const printable = docsHasPrintLayout(d);
     openDocsEdit({ key: d.key, title: d.title, filename: d.filename, origTitle: d.origTitle, origFilename: d.origFilename, done: renderDocuments,
-        print: printable ? (d.print === 'full' ? 'full' : 'half') : '', origPrint: d.origPrint === 'full' ? 'full' : 'half',
+        print: printable ? (d.print === 'full' ? 'full' : 'half') : '', origPrint: d.origPrint === 'full' || (!d.origPrint && cur && cur.list) ? 'full' : 'half',
         section: docsCurrentSection, onMove: (to, title, filename) => docsMoveDoc(d, to, title, filename),
         onReplace: () => { docsReplaceTarget = d; document.getElementById('docsReplaceInput').click(); },
         onRevert: d.replacedBuiltIn ? async () => {
@@ -18480,6 +18498,8 @@ function docsNewId() { return Date.now().toString(36) + Math.random().toString(3
 function docsForSection(sectionId, includeHidden) {
     const section = DOC_SECTIONS.find(s => s.id === sectionId);
     const mine = DOC_UPLOADS.filter(u => u.section === sectionId);
+    // Saved files (Welcome Letters, Renewal Offers, Sitemaps...) print as full sheets unless set otherwise.
+    const defPrint = section && section.list ? 'full' : 'half';
     const fromUpload = u => ({
         filename: u.name, size: u.size, uploadId: u.id, fileId: u.fileId || u.id, localOnly: u.localOnly, syncing: u.syncing,
         mime: u.mime || 'application/pdf', updated: u.updated, tags: u.tags
@@ -18497,7 +18517,7 @@ function docsForSection(sectionId, includeHidden) {
         });
     });
     const uploaded = mine.filter(u => !u.replaces).map(u => Object.assign({
-        key: `up:${u.id}`, title: u.title, print: u.print || 'half', added: u.added
+        key: `up:${u.id}`, title: u.title, print: u.print || defPrint, added: u.added
     }, fromUpload(u)));
     // Saved order first; anything not in it (new uploads) keeps its default place after.
     const all = builtIn.concat(uploaded).map(docsApplyMeta).filter(d => includeHidden || !d.hidden);
@@ -18711,11 +18731,10 @@ function renderDocuments() {
         const meta = d.uploadId
             ? `${d.replacedBuiltIn ? 'Replaced' : 'Uploaded'} ${docsTypeLabel(d)}${d.size ? ' · ' + docsFormatSize(d.size) : ''}${d.syncing ? ' · uploading…' : d.localOnly ? ' · this device only (not shared yet)' : ''}`
             : `${d.pages} page${d.pages === 1 ? '' : 's'} · PDF`;
-        const printable = !(cur && cur.list);
-        const printNote = !printable || !docsCanPreview(d) ? '' : d.print === 'full' ? 'Prints full sheet' : 'Prints 2 per page';
+        const printNote = !docsHasPrintLayout(d) ? '' : d.print === 'full' ? 'Prints full sheet' : 'Prints 2 per page';
         const added = d.updated ? docsFormatAdded(d.updated).replace(/^Added/, 'Updated') : docsFormatAdded(d.added);
         const buttons = `<button type="button" class="btn" data-docs-action="open" data-docs-i="${i}">Open</button>
-                    ${printable && docsCanPreview(d) ? `<button type="button" class="btn primary" data-docs-action="print" data-docs-i="${i}">Print</button>` : ''}
+                    <button type="button" class="btn primary" data-docs-action="print" data-docs-i="${i}"${docsPrintKind(d) ? '' : ` title="${escapeAttr(docsTypeLabel(d))} files print from their own app \u2014 Print downloads it"`}>Print</button>
                     <button type="button" class="btn" data-docs-action="download" data-docs-i="${i}">Download</button>`;
         // Replace on every card; Remove for uploads, Revert for a replaced built-in.
         // Replace / Revert live in File Management (the folder icon).
@@ -19050,7 +19069,7 @@ function renderFloorplanDocs() {
             <span class="fp-c">${escapeHtml(d.bldgs.join(', ') || '\u2014')}</span>
             <span class="fp-c">${escapeHtml(lvl || '\u2014')}</span>
             <span class="fp-c">${d.units.length ? `<span class="fp-units" title="${escapeAttr(d.units.join(', '))}">${d.units.length}</span>` : '\u2014'}</span>
-            <span class="fp-actions"><a href="${escapeAttr(url)}" target="_blank" rel="noopener">Open</a><a class="fp-dl" href="${escapeAttr(url)}" download="${escapeAttr(d.name)}" title="Download ${escapeAttr(d.name)}" aria-label="Download ${escapeAttr(d.name)}">${FP_DL_ICON}</a><button type="button" class="docs-edit-btn" data-fp-edit="${escapeAttr(d.file.name)}" title="File management (rename)" aria-label="File management for ${escapeAttr(d.name)}">${DOCS_FILE_ICON}</button><button type="button" class="docs-x-btn" data-fp-hide="${escapeAttr(d.file.name)}" title="Remove from list" aria-label="Remove ${escapeAttr(d.name)}">${DOCS_X_ICON}</button></span>
+            <span class="fp-actions"><a href="${escapeAttr(url)}" target="_blank" rel="noopener">Open</a><a href="#" data-fp-print="${escapeAttr(d.file.name)}">Print</a><a class="fp-dl" href="${escapeAttr(url)}" download="${escapeAttr(d.name)}" title="Download ${escapeAttr(d.name)}" aria-label="Download ${escapeAttr(d.name)}">${FP_DL_ICON}</a><button type="button" class="docs-edit-btn" data-fp-edit="${escapeAttr(d.file.name)}" title="File management (rename)" aria-label="File management for ${escapeAttr(d.name)}">${DOCS_FILE_ICON}</button><button type="button" class="docs-x-btn" data-fp-hide="${escapeAttr(d.file.name)}" title="Remove from list" aria-label="Remove ${escapeAttr(d.name)}">${DOCS_X_ICON}</button></span>
             <span class="fp-sub">${escapeHtml(sub)}</span>
         </div>`;
     }).join('') : '';
@@ -19069,6 +19088,7 @@ function renderFloorplanDocs() {
                     <div class="docs-card-meta">${escapeHtml(d.name)}<br>${d.tags.map(t => `<span class="fp-tag">${escapeHtml(t)}</span>`).join(' ')} ${escapeHtml(meta)}</div>
                     <div class="docs-card-actions">
                         <a class="btn" href="${escapeAttr(url)}" target="_blank" rel="noopener">Open</a>
+                        <button type="button" class="btn primary" data-fp-print="${escapeAttr(d.file.name)}">Print</button>
                         <a class="btn" href="${escapeAttr(url)}" download="${escapeAttr(d.name)}">Download</a>
                     </div>
                     <div class="docs-card-foot"><span></span>
@@ -19109,13 +19129,23 @@ function renderFpPreview() {
         ${isPdf ? `<iframe class="fp-pv-pdf" src="${escapeAttr(url)}" title="${escapeAttr(d.file.name)}"></iframe>` : `<img class="fp-pv-img" src="${escapeAttr(url)}" alt="${escapeAttr(d.code + ' floorplan')}">`}
         <div class="fp-pv-meta">${d.tags.map(t => `<span class="fp-tag">${escapeHtml(t)}</span>`).join(' ')} ${escapeHtml(meta)}${d.units.length ? `<br>Units: ${escapeHtml(d.units.join(', '))}` : ''}</div>
         ${d.dupOf.length ? `<div class="fp-pv-dupnote">Duplicate name \u2014 same as ${escapeHtml(d.dupOf.join(', '))}</div>` : ''}
-        <div class="fp-pv-actions"><a href="${escapeAttr(url)}" target="_blank" rel="noopener">Open full size \u2197</a><a href="${escapeAttr(url)}" download="${escapeAttr(d.name)}">${FP_DL_ICON} Download</a></div>`;
+        <div class="fp-pv-actions"><a href="${escapeAttr(url)}" target="_blank" rel="noopener">Open full size \u2197</a><a href="#" data-fp-print="${escapeAttr(d.file.name)}">Print</a><a href="${escapeAttr(url)}" download="${escapeAttr(d.name)}">${FP_DL_ICON} Download</a></div>`;
     box.style.display = '';
 }
 document.getElementById('fpGrid').addEventListener('click', e => {
     if (e.target.closest('[data-fp-hide], [data-fp-edit]')) fpListClick(e);
 });
 document.getElementById('fpList').addEventListener('click', e => fpListClick(e));
+// Print a floorplan (list row, card or preview): a full sheet, fitted to the page.
+document.getElementById('tab-documents').addEventListener('click', e => {
+    const b = e.target.closest('[data-fp-print]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const d = (FP_SHOWN || []).find(x => x.file.name === b.getAttribute('data-fp-print'));
+    const url = d && fpFileUrl(d.file);
+    if (!url) { docsSetStatus('Couldn\u2019t load that floorplan \u2014 try again.'); return; }
+    docsPrintFile({ title: d.title || d.code || d.base, filename: d.name, mime: (d.file.upload && d.file.upload.mime) || (DOCS_EXT_TYPES[docsExt(d.name)] || [])[0], print: 'full' }, url);
+}, true);
 async function fpListClick(e) {
     const hide = e.target.closest('[data-fp-hide]');
     const upD = (hide || e.target.closest('[data-fp-edit]')) && FP_SHOWN.find(x => x.file.name === (hide || e.target.closest('[data-fp-edit]')).getAttribute(hide ? 'data-fp-hide' : 'data-fp-edit'));
@@ -19353,8 +19383,6 @@ function renderOtherDocs() {
     const isOther = docsCurrentSection === 'other';
     document.getElementById('otherFilters').style.display = isOther ? '' : 'none';
     if (!isOther) otherFilter = '';
-    const sec = DOC_SECTIONS.find(x => x.id === docsCurrentSection);
-    const printable = !(sec && sec.list);
     document.querySelectorAll('#otherFilters [data-other-filter]').forEach(b => b.classList.toggle('active', b.getAttribute('data-other-filter') === otherFilter));
     const allDocs = docsForSection(docsCurrentSection);
     const docs = allDocs.map((d, i) => Object.assign(d, { idx: i })).filter(otherMatches);
@@ -19380,7 +19408,7 @@ function renderOtherDocs() {
             <span class="fp-c">${escapeHtml(date)}</span>
             <span class="fp-actions">
                 <a href="#" data-docs-action="open" data-docs-i="${i}">Open</a>
-                ${printable && docsCanPreview(d) ? `<a href="#" data-docs-action="print" data-docs-i="${i}" title="${d.print === 'full' ? 'Prints full sheet' : 'Prints 2 per page'}">Print</a>` : ''}
+                <a href="#" data-docs-action="print" data-docs-i="${i}" title="${!docsPrintKind(d) ? escapeAttr(docsTypeLabel(d)) + ' files print from their own app \u2014 Print downloads it' : !docsHasPrintLayout(d) ? 'Prints as a table' : d.print === 'full' ? 'Prints full sheet' : 'Prints 2 per page'}">Print</a>
                 <a href="#" class="fp-dl" data-docs-action="download" data-docs-i="${i}" title="Download" aria-label="Download ${escapeAttr(d.title)}">${FP_DL_ICON}</a>
                 <button type="button" class="docs-edit-btn" data-docs-action="edit" data-docs-i="${i}" title="File management (rename / move)" aria-label="File management for ${escapeAttr(d.title)}">${DOCS_FILE_ICON}</button>
                 ${docsCanPreview(d) ? `<button type="button" class="docs-edit-btn" data-docs-action="markup" data-docs-i="${i}" title="Edit document" aria-label="Edit document ${escapeAttr(d.title)}">${DOCS_EDIT_ICON}</button>` : ''}
@@ -19403,9 +19431,8 @@ async function renderOtherPreview() {
     if (box.dataset.key === d.key + '|' + (d.fileId || '') && box.style.display !== 'none') return;
     box.dataset.key = d.key + '|' + (d.fileId || '');
     const token = ++otherPreviewToken;
-    const secP = DOC_SECTIONS.find(x => x.id === docsCurrentSection);
     const actions = `<div class="fp-pv-actions"><a href="#" data-docs-action="open" data-docs-i="${i}">${docsCanPreview(d) ? 'Open full size' : 'Open'} \u2197</a>`
-        + (secP && !secP.list && docsCanPreview(d) ? `<a href="#" data-docs-action="print" data-docs-i="${i}">Print</a>` : '')
+        + `<a href="#" data-docs-action="print" data-docs-i="${i}">Print</a>`
         + `<a href="#" data-docs-action="download" data-docs-i="${i}">${FP_DL_ICON} Download</a>`
         + `<a href="#" class="docs-x-pill" data-docs-action="delete" data-docs-i="${i}" title="Remove" aria-label="Remove ${escapeAttr(d.title)}">${DOCS_X_ICON}</a>` + '</div>';
     const headHtml = `<div class="fp-pv-head"><b>${escapeHtml(d.title)}</b><span class="fp-pv-name" title="${escapeAttr(d.filename || '')}">${escapeHtml(d.filename || '')}</span><button type="button" class="fp-pv-close" title="Close preview" aria-label="Close preview">&times;</button></div>`;
@@ -19468,43 +19495,84 @@ async function docsHandleAction(e) {
         a.click();
         a.remove();
     } else if (action === 'print') {
-        let printUrl = url;
-        if (docsIsImage(doc)) {
-            const cacheKey = url + '#' + doc.print;
-            try {
-                if (!docsHalfSheetCache[cacheKey]) {
-                    docsSetStatus('Preparing print\u2026');
-                    docsHalfSheetCache[cacheKey] = await docsImagePrintUrl(url, doc.mime, doc.print);
-                }
-                printUrl = docsHalfSheetCache[cacheKey];
-                docsSetStatus('');
-            } catch (err) {
-                docsSetStatus('Could not prepare the print layout \u2014 printing the image as is.');
-            }
-        } else if (doc.print !== 'full') {
-            try {
-                if (!docsHalfSheetCache[url]) {
-                    docsSetStatus('Preparing half-sheets…');
-                    docsHalfSheetCache[url] = await docsHalfSheetUrl(url);
-                }
-                printUrl = docsHalfSheetCache[url];
-                docsSetStatus('');
-            } catch (err) {
-                docsSetStatus('Could not build half-sheets — printing the full-size file instead.');
-            }
-        }
-        const frame = document.getElementById('docsPrintFrame');
-        // Blank first to force a reload even when printing the same file twice.
-        frame.onload = null;
-        frame.src = 'about:blank';
-        setTimeout(() => {
-            frame.onload = () => {
-                try { frame.contentWindow.focus(); frame.contentWindow.print(); }
-                catch (err) { window.open(printUrl, '_blank', 'noopener'); }
-            };
-            frame.src = printUrl;
-        }, 0);
+        await docsPrintFile(doc, url);
     }
+}
+// Prints any document: PDFs and images as full sheets or two per page,
+// CSV / spreadsheets as tables, text as text. Other types (Word,
+// PowerPoint, ZIP...) can't print from the browser: offer the download.
+async function docsPrintFile(doc, url) {
+    const kind = docsPrintKind(doc);
+    if (!kind) {
+        if (!confirm(`${docsTypeLabel(doc)} files can\u2019t be printed from the browser.\n\nDownload \u201c${doc.filename || doc.title}\u201d to print it from its own app?`)) return;
+        const a = document.createElement('a');
+        a.href = url; a.download = doc.filename || doc.title || 'document';
+        document.body.appendChild(a); a.click(); a.remove();
+        return;
+    }
+    let printUrl = url;
+    if (kind === 'table' || kind === 'text') {
+        try { docsSetStatus('Preparing print\u2026'); printUrl = await docsPrintTableUrl(doc, url, kind); docsSetStatus(''); }
+        catch (err) { console.error(err); docsSetStatus('Could not read that file to print it \u2014 try Download.'); return; }
+    } else if (kind === 'image') {
+        const cacheKey = url + '#' + doc.print;
+        try {
+            if (!docsHalfSheetCache[cacheKey]) {
+                docsSetStatus('Preparing print\u2026');
+                docsHalfSheetCache[cacheKey] = await docsImagePrintUrl(url, doc.mime || (DOCS_EXT_TYPES[docsExt(doc.filename || '')] || [])[0], doc.print);
+            }
+            printUrl = docsHalfSheetCache[cacheKey];
+            docsSetStatus('');
+        } catch (err) {
+            docsSetStatus('Could not prepare the print layout \u2014 printing the image as is.');
+        }
+    } else if (doc.print !== 'full') {
+        try {
+            if (!docsHalfSheetCache[url]) {
+                docsSetStatus('Preparing half-sheets\u2026');
+                docsHalfSheetCache[url] = await docsHalfSheetUrl(url);
+            }
+            printUrl = docsHalfSheetCache[url];
+            docsSetStatus('');
+        } catch (err) {
+            docsSetStatus('Could not build half-sheets \u2014 printing the full-size file instead.');
+        }
+    }
+    docsPrintUrl(printUrl);
+}
+function docsPrintUrl(printUrl) {
+    const frame = document.getElementById('docsPrintFrame');
+    // Blank first to force a reload even when printing the same file twice.
+    frame.onload = null;
+    frame.src = 'about:blank';
+    setTimeout(() => {
+        frame.onload = () => {
+            try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+            catch (err) { window.open(printUrl, '_blank', 'noopener'); }
+        };
+        frame.src = printUrl;
+    }, 0);
+}
+// A printable page (HTML) for a title and body: tables print landscape.
+function docsPrintHtmlUrl(title, bodyHtml, landscape) {
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title || '')}</title><style>
+@page { size: ${landscape ? 'landscape' : 'portrait'}; margin: .45in; }
+body { font: 11px/1.35 Arial, Helvetica, sans-serif; color: #000; margin: 0; }
+h1 { font-size: 16px; margin: 0 0 10px; } h2 { font-size: 13px; margin: 16px 0 6px; }
+table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: top; }
+tr { page-break-inside: avoid; } tr:first-child td { font-weight: bold; background: #eee; }
+pre { white-space: pre-wrap; font: 12px/1.45 Arial, Helvetica, sans-serif; margin: 0; }
+.meta { color: #444; margin: -6px 0 12px; }
+</style></head><body><h1>${escapeHtml(title || '')}</h1>${bodyHtml}</body></html>`;
+    return URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+}
+async function docsPrintTableUrl(doc, url, kind) {
+    const buf = await (await fetch(url)).arrayBuffer();
+    if (kind === 'text') return docsPrintHtmlUrl(doc.title, `<pre>${escapeHtml(new TextDecoder().decode(buf))}</pre>`, false);
+    const isCsv = /csv/.test(doc.mime || '') || docsExt(doc.filename || '') === 'csv';
+    const wb = isCsv ? XLSX.read(new TextDecoder().decode(buf), { type: 'string' }) : XLSX.read(new Uint8Array(buf), { type: 'array' });
+    const body = wb.SheetNames.map(n => (wb.SheetNames.length > 1 ? `<h2>${escapeHtml(n)}</h2>` : '') + XLSX.utils.sheet_to_html(wb.Sheets[n], { header: '', footer: '' })).join('');
+    return docsPrintHtmlUrl(doc.title, body, true);
 }
 document.getElementById('docsUploadBtn').addEventListener('click', () => document.getElementById('docsUploadInput').click());
 // Checks type and size; returns the MIME type, or '' after telling the user why not.
@@ -19903,7 +19971,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.239';
+const APP_VERSION = '1.240';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21141,7 +21209,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-lockers": {"title": "Track Rented Storage Lockers", "icon": "🔑", "category": "Admin", "rev": 2, "steps": ["Open Admin › Storage Lockers. Each row is one storage locker: Building, Location, Room, Locker #, Status, Resident Name / Unit Number, Key Cylinder Code and # of Keys in HandyTrac.", "Edit any cell directly; changes are shared with all agents. Status is FULL (rented), EMPTY or ? (unknown).", "The line at the top counts lockers, full, empty and unknown, and the keys in HandyTrac.", "\"+ Add Locker\" adds a row; × removes a locker from the list.", "Waitlist opens the storage locker waitlist (Leasing › Waitlist › Storage) for residents waiting for one."]},
     "builtin-site-map": {"title": "Use the Interactive Site Map", "icon": "🗺️", "category": "Sitemap", "rev": 2, "steps": ["Open the Sitemap tab and pick a floor with the 1–4 buttons in the map's upper-left corner (the colour legend sits just below them). Tap the round center button in the map's upper-right corner to fit the whole floor on screen.", "Orange units are available now (from today's pricing sheet); gray units aren't currently available.", "Hover (or tap) a unit for options: \"Load in Tour\" opens it in the Tour tab, \"Watch Video\" plays its video tour when one is on file, and \"See Floorplan\" opens its floorplan from Documents \u203a Floorplans (a Measurements version first, otherwise any matching floorplan).", "Retail suites and the Leasing Office are clickable when they have a website — they open it in a new tab.", "\"E\" boxes mark elevators; light corridors show the interior hallways.", "On the 2nd floor, gray outlined numbers mark the upper floor of the two-story townhomes below."]},
     "builtin-door-devices": {"title": "Find Door Devices, Photos and Keys (Sitemap › DOOR Devices)", "icon": "🔑", "category": "Sitemap", "steps": ["Open Property › Sitemap and pick \"DOOR Devices\". Every door access device shows as a dot on the 1st and 2nd floor maps and the P1 / P2 garage maps; hover a dot for its name. Green-ringed dots have photos.", "Search highlights matching devices. Named Keys (e.g. \"Common Doors\") highlight a saved set of doors together: \"+ Add New Key\", pick the doors and Save Key. Keys are shared with the team.", "Click a dot to see its photos: the view zooms from Wide to Standard to the Device close-up. The Device identifier finds the black reader in the photo so the zoom heads straight for it. Use the chips to jump to a view, or Replay.", "Zoom boxes (in the photo viewer) sets where each closer view sits: drag the box, resize from its corner, or click \"Device identifier\" to place it automatically, then Save boxes. A box saved here always wins.", "Upload Images: name each photo after its device, e.g. \"DOOR-B1 Pearl - North Hallway Entry.jpg\", adding -wide or -device for those views. Photos are saved to Documents › Sitemaps › DOOR Devices and linked automatically; the newest photo of a view wins.", "The \"images still needed\" lists show which devices are missing each view. \"Download still-needed PDF\" prints a one-page checklist of devices still missing a Standard, Wide or Device photo, with a tag per missing view, as of the moment you click.", "Resident Site opens the public Door Devices page for residents (reveboulder.github.io/doordevices). Download Page saves this map's data and photos to update that site.", "Admin Edit moves dots and adds, renames or deletes devices; click Save when done."], "rev": 4},
-    "builtin-print-docs": {"title": "Print Move-in Documents and Signs", "icon": "🖨️", "category": "Documents", "steps": ["Open the Documents tab and pick a section: Move-in Docs, Building Signs, Forms or Bulletin.", "Click Print on a document. Most print two half-sheets per page, ready to cut; each card says \"Prints 2 per page\" or \"Prints full sheet\".", "Open shows the document in a new tab; Download saves the original file.", "Use Details (top right) for a compact list that fits everything on one screen, or Preview for page thumbnails."]},
+    "builtin-print-docs": {"title": "Print Documents", "icon": "🖨️", "category": "Documents", "rev": 2, "steps": ["Open Property › Documents and pick any sub-tab: Move-in Docs, Building Signs, Forms, Bulletin, Floorplans, Sitemaps, Other, Email Templates, Welcome Letters, Pricing or Renewal Offers.", "Click Print on a document (on its card, in the Details list, or in the preview on the right).", "PDFs and pictures: Move-in Docs, Signs, Forms and Bulletin print two half-sheets per page, ready to cut; the other sub-tabs print a full sheet. Each card says which; change it in File Management (the folder icon).", "CSV and spreadsheet files (such as the Pricing sheets) print as tables, and text files as text. Email Templates: Print in the editor prints the subject and message.", "Word, PowerPoint and ZIP files can't print from the browser: Print offers to download the file so you can print it from its own app.", "Open shows the document in a new tab; Download saves the original file.", "Use Details (top right) for a compact list that fits everything on one screen, or Preview for page thumbnails."]},
     "builtin-floorplan-files": {"title": "Find and Download Floorplan Images", "icon": "📐", "category": "Documents", "steps": ["Open Documents and click the Floorplans sub-tab.", "Narrow the list with the bubbles at the top: Beds, Level, Building and Floorplan (pick several in a row to include any of them).", "Or type a floorplan (e.g. B5) or a unit number (e.g. 4334) in the search box to find the plan for that unit.", "Click Open to view a floorplan in a new tab, or Download to save it.", "Tags in the file name show as labels and get their own filters: Style (2D / 3D), Floors (Upper / Lower / Combined) and Tags (Mirror, Measurements, Balcony).", "To add or update floorplans, upload files to the MEDIA_Floorplans folder on GitHub, named floorplan-sqft-tags in any tag order (e.g. \"B5-1211-3D.jpg\", \"LW1-1732-upper-mirror-2D.jpg\"), then click \"Refresh list\"."]},
     "builtin-rent-lookup": {"title": "Look Up a Unit's Rent (Documents › Pricing)", "icon": "💵", "category": "Documents", "steps": ["Open Documents › Pricing. The Rent lookup is on the right.", "Enter a Unit #, and optionally a Lease term (3–15 months) and a Move-in date.", "Pricing sheet: the latest sheet, or All sheets to see how the rent changed over time.", "Click Search to see the matching rents."], "rev": 2},
     "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both ask you to confirm first.", "Uploads, order and replacements are shared with the whole team."], "rev": 2},
