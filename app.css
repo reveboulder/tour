@@ -4715,12 +4715,9 @@ body.dark-mode .ev-tag { background: var(--dm-card-alt, #2b2b2b); color: inherit
 .ev-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 @media (min-width: 901px) { .ev-side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; } }
 body.dark-mode .ev-cal-bar { background: var(--dm-bg, #111); }
-/* Home › Upcoming Events (beside Updates) */
-.home-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-self: start; min-width: 0; }
-.home-side > * { align-self: start; min-width: 0; }
-@media (min-width: 1181px) { .home-layout { grid-template-columns: minmax(0, 1fr) 600px; max-width: 1560px; } }
-@media (max-width: 1180px) { .home-layout { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .home-side { grid-template-columns: 1fr; } }
+/* Home › Upcoming Events (above Updates) */
+.home-side { display: flex; flex-direction: column; gap: 18px; align-self: start; min-width: 0; }
+.home-side > * { align-self: stretch; min-width: 0; }
 .home-events { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: 0 6px 24px rgba(20,15,5,0.06); }
 .he-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .he-title { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--reve-orange); }
