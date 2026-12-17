@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.236",
+  "date": "2026-12-17",
+  "title": "Upcoming Events beside Updates",
+  "notes": [
+   "Home: Upcoming Events now sits next to Updates instead of below it (on smaller screens both sit under the section cards)."
+  ]
+ },
+ {
   "v": "1.235",
   "date": "2026-12-17",
   "title": "Upcoming Events on Home; Events scroll by month",
