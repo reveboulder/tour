@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.237",
+  "date": "2026-12-17",
+  "title": "Upcoming Events above Updates",
+  "notes": [
+   "Home: Upcoming Events moves above Updates and shows the next three events, today's included."
+  ]
+ },
+ {
   "v": "1.236",
   "date": "2026-12-17",
   "title": "Upcoming Events beside Updates",
