@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.234",
+  "date": "2026-12-17",
+  "title": "Events; vendor priorities; commissions in Questions",
+  "notes": [
+   "Property › Events: a shared calendar with Next Month and This Quarter beside it; events have notes, photos, tagged vendors and a shopping list that prints as a PDF.",
+   "Services: vendors sit in an even grid (four per row on a computer); in Edit, drag the Vendor types so the main one is first — it decides where the vendor sits.",
+   "Help › Questions answers commission totals by agent and date range (from Reports › Commissions).",
+   "Turns: Maintenance cells turn red when their Entry Date has passed and the turn isn't done."
+  ]
+ },
+ {
   "v": "1.233",
   "date": "2026-12-15",
   "title": "Edit Lease Terms; vendors grouped by type",

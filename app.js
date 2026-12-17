@@ -2870,7 +2870,7 @@ document.getElementById('resetBtn').addEventListener('click', () => {
 // of their own, like Concession, light up their section's parent page).
 const NAV_GROUP_OF = { home: 'home', prospects: 'leasing', tour: 'leasing', availability: 'leasing', expiring: 'leasing', waitlist: 'leasing', concession: 'leasing',
     turns: 'turns', residents: 'residents', wl: 'residents', lease: 'residents', renewals: 'residents',
-    media: 'property', documents: 'property', info: 'property', services: 'property', reports: 'property', games: 'property',
+    media: 'property', documents: 'property', info: 'property', events: 'property', services: 'property', reports: 'property', games: 'property',
     howto: 'help', admin: 'admin', settings: 'admin' };
 const NAV_PARENT_TAB = { concession: 'tour' };
 // Page headers: each section page's header shows its section icon, colour and name.
@@ -2938,6 +2938,7 @@ function switchTab(name) {
     if (name === 'lease' && typeof lsOnShow === 'function') lsOnShow();
     if (name === 'renewals') requestAnimationFrame(renewalNotesFitAll);
     if (name === 'services' && typeof INFO_LISTS !== 'undefined' && INFO_LISTS.services) INFO_LISTS.services.render();
+    if (name === 'events' && typeof INFO_LISTS !== 'undefined' && INFO_LISTS.events) INFO_LISTS.events.render();
     if (name === 'reports' && typeof SECTION_LOCKS !== 'undefined' && SECTION_LOCKS.reports) SECTION_LOCKS.reports.show();
     // Any signed-in agent opens Admin without the Admin password.
     if (name === 'admin' && !adminUnlocked) { if (agentSignedIn()) adminShowContent(); else adminAuthLoad(); }
@@ -13918,9 +13919,11 @@ function renderTurnsBody() {
         h += turnDateCell(id, 'moveOut', r.moveOut, false, outCls);
         h += turnDateCell(id, 'moveIn', r.moveIn, false, inCls);
         h += `<td>${turnSelect(id, 'lease', 'lease', r.lease || '')}</td>`;
-        h += turnCheck(id, 'maintDone', turnMaintDone(r), 'tn-m tn-gs' + maint);
-        h += turnDateCell(id, 'entry', r.entry, false, 'tn-m' + maint);
-        h += `<td class="tn-m${maint}">${turnSelect(id, 'tech', 'tech', r.tech || '')}</td>`;
+        // Maintenance colors like the trades: yellow on its Entry Date, red once it's passed and not done.
+        const mst = maint ? '' : turnTradeState({ mDone: false, mDates: r.entry }, { id: 'm' }, today), msc = mst ? ' tn-' + mst : '';
+        h += turnCheck(id, 'maintDone', turnMaintDone(r), 'tn-m tn-gs' + maint + msc);
+        h += turnDateCell(id, 'entry', r.entry, false, 'tn-m' + maint + msc);
+        h += `<td class="tn-m${maint}${msc}">${turnSelect(id, 'tech', 'tech', r.tech || '')}</td>`;
         TURN_TRADES.forEach(t => {
             const st = turnTradeState(r, t, today), sc = st ? ' tn-' + st : '';
             h += turnCheck(id, t.id + 'Done', r[t.id + 'Done'], 'tn-gs' + (st === 'done' ? '' : sc));
@@ -17298,7 +17301,8 @@ ${cfg.controlsTop ? "" : CTRL_TOP}`;
         return `Imported: ${n.updated} updated${n.added ? `, ${n.added} added` : ''}.` + (n.skipped && n.skipped.length ? ` Skipped ${n.skipped.length} not in Unit Info: ${n.skipped.slice(0, 8).join(', ')}${n.skipped.length > 8 ? '\u2026' : ''}` : '');
     }
     // Shown on its page: Property › Services, or its Admin sub-tab.
-    L.render = () => { if (cfg.id === 'services' ? document.getElementById('tab-services').classList.contains('active') : (adminUnlocked && adminSubTab === cfg.id)) render(); };
+    const pageTab = cfg.tab || (cfg.id === 'services' ? 'services' : '');
+    L.render = () => { if (pageTab ? document.getElementById('tab-' + pageTab).classList.contains('active') : (adminUnlocked && adminSubTab === cfg.id)) render(); };
     L.pull = async () => {
         if (!BACKEND_URL || APP_MODE === 'test') return;
         const remote = await backendPullChecked(cfg.key);
@@ -17330,6 +17334,32 @@ function svcKind(c) { return c && c.kind === 'vendor' ? 'vendor' : 'web'; }
 // A vendor's trades (Edit › Vendor type); they put it in the matching Turns vendor list.
 const SVC_VTYPES = [{ id: 'paint', label: 'Paint' }, { id: 'flooring', label: 'Flooring' }, { id: 'clean', label: 'Clean' }, { id: 'other', label: 'Other' }];
 function svcVtypes(c) { return c && svcKind(c) === 'vendor' && Array.isArray(c.vtypes) ? c.vtypes.filter(v => SVC_VTYPES.some(t => t.id === v)) : []; }
+// Edit: the ticked types first in their priority order, then the rest.
+function svcVtypeOrder(c) {
+    const on = svcVtypes(c);
+    return on.map(id => SVC_VTYPES.find(t => t.id === id)).concat(SVC_VTYPES.filter(t => !on.includes(t.id)));
+}
+// Reorder the Vendor type rows by dragging or ▲ ▼; ranks show "1st", "2nd" on ticked rows.
+function svcVtypeWire(box) {
+    if (!box) return;
+    const ranks = () => { let n = 0; box.querySelectorAll('.svc-vtype-opt').forEach(row => { const on = row.querySelector('input').checked; row.classList.toggle('on', on); row.querySelector('.svc-vt-rank').textContent = on ? (++n === 1 ? 'Main' : '#' + n) : ''; }); };
+    box.addEventListener('change', ranks);
+    box.addEventListener('click', e => {
+        const b = e.target.closest('[data-vt-mv]'); if (!b) return;
+        const row = b.closest('.svc-vtype-opt'), dir = +b.dataset.vtMv, sib = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
+        if (sib) { if (dir < 0) box.insertBefore(row, sib); else box.insertBefore(sib, row); ranks(); }
+    });
+    let drag = null;
+    box.addEventListener('dragstart', e => { drag = e.target.closest('.svc-vtype-opt'); if (drag) { drag.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', drag.dataset.vt); } catch (x) {} } });
+    box.addEventListener('dragover', e => {
+        if (!drag) return; e.preventDefault();
+        const over = e.target.closest('.svc-vtype-opt'); if (!over || over === drag) return;
+        const r = over.getBoundingClientRect();
+        box.insertBefore(drag, e.clientY > r.top + r.height / 2 ? over.nextSibling : over);
+    });
+    box.addEventListener('dragend', () => { if (drag) drag.classList.remove('dragging'); drag = null; ranks(); });
+    ranks();
+}
 function svcVtypeText(c) { return svcVtypes(c).map(v => SVC_VTYPES.find(t => t.id === v).label).join(' \u00b7 '); }
 // Vendors (Services) with this Vendor type, A–Z. Safe to call before Services has loaded.
 function svcVendorsOfType(vt) {
@@ -17422,11 +17452,12 @@ function svcRender(L, api) {
         .sort((a, b) => String(a.c.business || '').localeCompare(String(b.c.business || ''), 'en', { sensitivity: 'base', numeric: true }));
     SVC_KINDS.forEach(k => {
         // Vendors: grouped by Vendor type (Paint, Flooring, Clean, Other, then none), A–Z within each.
-        const vrank = r => { const v = svcVtypes(r.c); const i = SVC_VTYPES.findIndex(t => v.includes(t.id)); return i < 0 ? SVC_VTYPES.length : i; };
+        // A vendor's first (primary) Vendor type decides its place; the order is set in Edit.
+        const vrank = r => { const v = svcVtypes(r.c); const i = v.length ? SVC_VTYPES.findIndex(t => t.id === v[0]) : -1; return i < 0 ? SVC_VTYPES.length : i; };
         let mine = rows.filter(r => svcKind(r.c) === k.id);
         if (k.id === 'vendor') mine = mine.map((r, i) => [r, i]).sort((a, b) => vrank(a[0]) - vrank(b[0]) || a[1] - b[1]).map(x => x[0]);
         const half = P.querySelector(`.svc-half[data-kind="${k.id}"]`);
-        const groupHead = (r, i) => { if (k.id !== 'vendor') return ''; const g = vrank(r); if (i && vrank(mine[i - 1]) === g) return ''; return `<div class="svc-group-h">${g < SVC_VTYPES.length ? SVC_VTYPES[g].label : 'No vendor type'}</div>`; };
+        const groupHead = () => '';   // one even grid: the type shows on each card
         half.querySelector('.svc-count').textContent = mine.length ? `(${mine.length})` : '';
         half.querySelector('.svc-grid').innerHTML = mine.length ? mine.map((r, i) => groupHead(r, i) + `<button type="button" class="svc-card" data-svc="${escapeAttr(r.id)}">
             <span class="svc-logo-box">${svcLogoHtml(r.c, 'svc-logo')}</span>
@@ -17513,7 +17544,7 @@ function svcEdit(L, api, id, kind0) {
     const guideIds = Object.keys(HOWTO_GUIDES).filter(g => howtoVisible(HOWTO_GUIDES[g])).sort((a, b) => String(HOWTO_GUIDES[a].title).localeCompare(String(HOWTO_GUIDES[b].title)));
     const m = svcModal('edit', `<div class="vault-modal-h">${r ? 'Edit ' + escapeHtml(c.business || 'service') : kind === 'vendor' ? 'Add a vendor' : 'Add a web service'}</div>
         <div class="svc-kind" role="radiogroup" aria-label="Type">${SVC_KINDS.map(k => `<label class="svc-kind-opt"><input type="radio" name="svcKind" value="${k.id}"${k.id === kind ? ' checked' : ''}> ${k.id === 'web' ? 'Web service' : 'Vendor'}</label>`).join('')}</div>
-        <div class="svc-vtypes"${kind === 'vendor' ? '' : ' hidden'}><div class="svc-sec-h">Vendor type <span class="svc-muted" style="text-transform:none;letter-spacing:0;font-weight:500;">(lists it on Turns for these)</span></div><div class="svc-vtype-opts">${SVC_VTYPES.map(t => `<label class="svc-vtype-opt"><input type="checkbox" value="${t.id}"${(c.vtypes || []).includes(t.id) ? ' checked' : ''}> ${t.label}</label>`).join('')}</div></div>
+        <div class="svc-vtypes"${kind === 'vendor' ? '' : ' hidden'}><div class="svc-sec-h">Vendor type <span class="svc-muted" style="text-transform:none;letter-spacing:0;font-weight:500;">(lists it on Turns for these)</span></div><div class="svc-vtype-opts">${svcVtypeOrder(c).map(t => `<div class="svc-vtype-opt" draggable="true" data-vt="${t.id}"><span class="svc-vt-drag" aria-hidden="true">☰</span><label><input type="checkbox" value="${t.id}"${(c.vtypes || []).includes(t.id) ? ' checked' : ''}> ${t.label}</label><span class="svc-vt-rank"></span><button type="button" class="svc-vt-mv" data-vt-mv="-1" aria-label="Move ${t.label} up">▲</button><button type="button" class="svc-vt-mv" data-vt-mv="1" aria-label="Move ${t.label} down">▼</button></div>`).join('')}</div><div class="svc-muted" style="font-size:11.5px;">Drag (or ▲ ▼) to set the priority: the first ticked type is the vendor\u2019s main one and decides where it sits on this page.</div></div>
         <div class="svc-logo-edit"><span class="svc-logo-box svc-logo-prev"></span><div class="svc-logo-btns"><label class="btn small svc-upload">Upload logo<input type="file" accept="image/*" hidden></label><button type="button" class="btn small svc-recrop" hidden>Adjust crop</button><button type="button" class="btn small svc-nologo" hidden>Remove logo</button></div></div>
         <div class="svc-cropper" hidden></div>
         ${field('business', 'Business', 'e.g. BlueMoon')}
@@ -17527,6 +17558,7 @@ function svcEdit(L, api, id, kind0) {
         <div class="vault-modal-foot">${r ? '<button type="button" class="btn small svc-del" style="margin-right:auto;color:#c0392b;">Delete</button>' : ''}<button type="button" class="btn small svc-cancel">Cancel</button><button type="button" class="btn small primary svc-save">Save</button></div>`);
     const $ = sel => m.querySelector(sel);
     m.querySelectorAll('input[name="svcKind"]').forEach(r => r.addEventListener('change', () => { $('.svc-vtypes').hidden = (m.querySelector('input[name="svcKind"]:checked') || {}).value !== 'vendor'; }));
+    svcVtypeWire($('.svc-vtype-opts'));
     const otherRow = o => `<div class="svc-other"><input type="text" data-o="name" value="${escapeAttr(o.name || '')}" placeholder="Name or role" aria-label="Contact name or role"><input type="tel" data-o="phone" value="${escapeAttr(o.phone || '')}" placeholder="Phone" aria-label="Contact phone"><input type="email" data-o="email" value="${escapeAttr(o.email || '')}" placeholder="Email" aria-label="Contact email"><button type="button" class="svc-other-x" aria-label="Remove contact">&times;</button></div>`;
     $('.svc-others').innerHTML = svcOthers(c).map(otherRow).join('');
     $('.svc-add-other').onclick = () => { $('.svc-others').insertAdjacentHTML('beforeend', otherRow({})); $('.svc-others .svc-other:last-child input').focus(); };
@@ -17560,7 +17592,7 @@ function svcEdit(L, api, id, kind0) {
         if (!next.business && !next.website) { alert('Give the service a name or website.'); $('[data-svc-f="business"]').focus(); return; }
         next.logo = logo;
         next.kind = (m.querySelector('input[name="svcKind"]:checked') || {}).value === 'vendor' ? 'vendor' : 'web';
-        if (next.kind === 'vendor') next.vtypes = [...m.querySelectorAll('.svc-vtype-opt input:checked')].map(x => x.value); else delete next.vtypes;
+        if (next.kind === 'vendor') next.vtypes = [...m.querySelectorAll('.svc-vtype-opt input:checked')].map(x => x.value); else delete next.vtypes;   // in priority order
         next.howtos = [...m.querySelectorAll('.svc-guide-opt input:checked')].map(x => x.value).join('\n');
         Object.keys(next).forEach(k => { if (next[k] === '' || (Array.isArray(next[k]) && !next[k].length && k !== 'others' && k !== 'vtypes')) delete next[k]; });
         const row = r ? api.rowById(r.id) : api.newRow();
@@ -17646,6 +17678,209 @@ makeInfoList({
     rowName: c => c.business,
     sort: rows => rows.slice().sort((a, b) => (a.o || 0) - (b.o || 0)),
     customRender: (L, api) => svcRender(L, api)
+});
+/* ---- Property › Events: a shared calendar of resident events and team
+   dates. Each event: title, date (and an optional end date), time, notes,
+   the vendors taking part (tagged from Property › Services), photos and a
+   shopping list that prints as a clean PDF. Beside the calendar: Next
+   Month and This Quarter.
+   Rows are shared like the other lists (backend key property-events).
+   Photos are stored one per backend key (event-image-<id>, a compressed
+   JPEG) and cached on the device, so the event list itself stays small. */
+let EV_MONTH = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })();
+const EV_IMG_MAX = 1400;
+function evIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function evDate(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function evFmt(iso, opts) { const d = evDate(iso); return d ? d.toLocaleDateString('en-US', opts || { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+function evWhen(c) { return c.end && c.end !== c.date ? `${evFmt(c.date, { month: 'short', day: 'numeric' })} \u2013 ${evFmt(c.end, { month: 'short', day: 'numeric', year: 'numeric' })}` : evFmt(c.date); }
+function evList(api) { return api.live().filter(r => r.c && r.c.title && evDate(r.c.date)).sort((a, b) => a.c.date.localeCompare(b.c.date) || String(a.c.time || '').localeCompare(String(b.c.time || ''))); }
+// Events on a day (an event with an end date covers every day in between).
+function evOnDay(list, iso) { return list.filter(r => r.c.date === iso || (r.c.end && r.c.date <= iso && r.c.end >= iso)); }
+function evVendorNames(c) {
+    const byId = {};
+    try { INFO_LISTS.services.rows.forEach(r => { if (!r.del && r.c) byId[r.id] = r.c.business; }); } catch (e) {}
+    return (c.vendors || []).map(v => byId[v.id] || v.name).filter(Boolean);
+}
+function evRender(L, api) {
+    const P = api.panel();
+    if (!P.dataset.evBuilt) {
+        P.dataset.evBuilt = '1';
+        P.innerHTML = `<div class="ev-layout">
+            <section class="ev-cal-wrap">
+                <div class="ev-cal-bar"><button type="button" class="btn small" data-ev-nav="-1" aria-label="Previous month">&lsaquo;</button><h2 class="ev-month"></h2><button type="button" class="btn small" data-ev-nav="1" aria-label="Next month">&rsaquo;</button><button type="button" class="btn small" data-ev-nav="0">Today</button><button type="button" class="btn small primary ev-add">+ Add Event</button></div>
+                <div class="ev-cal" role="grid"></div>
+                <p class="empty-note" style="font-size:12px;margin:8px 0 0;">Click a day to add an event on it, or an event to open it. Shared with all agents.</p>
+            </section>
+            <aside class="ev-side"></aside>
+        </div>`;
+        P.addEventListener('click', e => {
+            const nav = e.target.closest('[data-ev-nav]');
+            if (nav) { const d = +nav.dataset.evNav; EV_MONTH = d ? new Date(EV_MONTH.getFullYear(), EV_MONTH.getMonth() + d, 1) : (() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), 1); })(); evRender(L, api); return; }
+            if (e.target.closest('.ev-add')) { evEdit(L, api, null, evIso(new Date())); return; }
+            const ev = e.target.closest('[data-ev]');
+            if (ev) { evEdit(L, api, ev.dataset.ev); return; }
+            const day = e.target.closest('[data-ev-day]');
+            if (day) evEdit(L, api, null, day.dataset.evDay);
+        });
+    }
+    const list = evList(api), today = evIso(new Date());
+    const y = EV_MONTH.getFullYear(), mo = EV_MONTH.getMonth();
+    P.querySelector('.ev-month').textContent = EV_MONTH.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    let h = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => `<div class="ev-dow">${d}</div>`).join('');
+    for (let i = 0; i < new Date(y, mo, 1).getDay(); i++) h += '<div class="ev-day ev-blank"></div>';
+    const days = new Date(y, mo + 1, 0).getDate();
+    for (let d = 1; d <= days; d++) {
+        const iso = evIso(new Date(y, mo, d)), evs = evOnDay(list, iso);
+        h += `<div class="ev-day${iso === today ? ' ev-today' : ''}${iso < today ? ' ev-past' : ''}" data-ev-day="${iso}" role="gridcell" aria-label="${escapeAttr(evFmt(iso))}${evs.length ? ', ' + evs.length + ' event' + (evs.length === 1 ? '' : 's') : ''}"><span class="ev-dnum">${d}</span>
+            ${evs.map(r => `<button type="button" class="ev-chip" data-ev="${escapeAttr(r.id)}" title="${escapeAttr(r.c.title + (r.c.time ? ' \u00b7 ' + r.c.time : ''))}">${r.c.time ? `<span class="ev-chip-t">${escapeHtml(r.c.time)}</span> ` : ''}${escapeHtml(r.c.title)}</button>`).join('')}</div>`;
+    }
+    P.querySelector('.ev-cal').innerHTML = h;
+    // Beside the calendar: Next Month and This Quarter.
+    const t = new Date(), nm = new Date(t.getFullYear(), t.getMonth() + 1, 1), nmEnd = new Date(t.getFullYear(), t.getMonth() + 2, 0);
+    const q = Math.floor(t.getMonth() / 3), qStart = new Date(t.getFullYear(), q * 3, 1), qEnd = new Date(t.getFullYear(), q * 3 + 3, 0);
+    const inRange = (a, b) => list.filter(r => (r.c.end || r.c.date) >= evIso(a) && r.c.date <= evIso(b));
+    const item = r => { const vs = evVendorNames(r.c), shop = (r.c.shop || []).length, imgs = (r.c.images || []).length;
+        return `<button type="button" class="ev-item${(r.c.end || r.c.date) < today ? ' ev-done' : ''}" data-ev="${escapeAttr(r.id)}"><span class="ev-item-d">${escapeHtml(evWhen(r.c))}${r.c.time ? ' \u00b7 ' + escapeHtml(r.c.time) : ''}</span><b>${escapeHtml(r.c.title)}</b>${r.c.notes ? `<span class="ev-item-n">${escapeHtml(r.c.notes.split('\n')[0].slice(0, 90))}</span>` : ''}<span class="ev-item-tags">${vs.map(v => `<span class="ev-tag">${escapeHtml(v)}</span>`).join('')}${shop ? `<span class="ev-tag ev-tag-shop">\ud83d\uded2 ${shop}</span>` : ''}${imgs ? `<span class="ev-tag">\ud83d\udcf7 ${imgs}</span>` : ''}</span></button>`; };
+    const block = (title, sub, rows) => `<div class="ev-side-block"><div class="section-label" style="margin-top:0;"><span class="dot"></span>${title} <span class="hint">${sub}</span></div>${rows.length ? rows.map(item).join('') : '<div class="empty-note" style="margin:0 0 6px;">No events yet.</div>'}</div>`;
+    P.querySelector('.ev-side').innerHTML = block('Next Month', escapeHtml(nm.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })), inRange(nm, nmEnd))
+        + block('This Quarter', `Q${q + 1} ${t.getFullYear()} (${qStart.toLocaleDateString('en-US', { month: 'short' })}\u2013${qEnd.toLocaleDateString('en-US', { month: 'short' })})`, inRange(qStart, qEnd));
+}
+// ---- Photos: one backend key each, cached on the device ----
+async function evImgGet(id) {
+    let v = await docsCacheGet('evimg-' + id);
+    if (v) return v;
+    if (BACKEND_URL && APP_MODE !== 'test') { v = await backendPull('event-image-' + id); if (typeof v === 'string') { docsCachePut('evimg-' + id, v); return v; } }
+    return '';
+}
+function evImgShrink(file) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            const k = Math.min(1, EV_IMG_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+            const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+            const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+            URL.revokeObjectURL(img.src);
+            resolve(cv.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => reject(new Error('not an image'));
+        img.src = URL.createObjectURL(file);
+    });
+}
+// ---- The event form ----
+function evEdit(L, api, id, date) {
+    const r = id ? api.live().find(x => x.id === id) : null;
+    const c = JSON.parse(JSON.stringify(r ? r.c : { date: date || evIso(new Date()) }));
+    c.vendors = c.vendors || []; c.images = c.images || []; c.shop = c.shop || [];
+    const removedImgs = [];
+    let vendorsAll = [];
+    try { vendorsAll = INFO_LISTS.services.rows.filter(x => !x.del && x.c && svcKind(x.c) === 'vendor' && x.c.business).map(x => ({ id: x.id, name: x.c.business, type: svcVtypeText(x.c) })).sort((a, b) => a.name.localeCompare(b.name)); } catch (e) {}
+    const m = svcModal('event', `<div class="ev-form-h"><div class="vault-modal-h">${r ? 'Edit event' : 'New event'}</div><button type="button" class="svc-x" data-evf="x" aria-label="Close">&times;</button></div>
+        <label>Title<input type="text" data-evf-f="title" value="${escapeAttr(c.title || '')}" placeholder="e.g. Holiday Cookie Swap" autocomplete="off"></label>
+        <div class="ev-form-row"><label>Date<input type="date" data-evf-f="date" value="${escapeAttr(c.date || '')}"></label><label title="Optional: for an event over several days">End date<input type="date" data-evf-f="end" value="${escapeAttr(c.end || '')}"></label><label>Time<input type="text" data-evf-f="time" value="${escapeAttr(c.time || '')}" placeholder="e.g. 5–7 PM" autocomplete="off"></label></div>
+        <label>Notes<textarea rows="3" data-evf-f="notes" placeholder="Where, who's running it, what to set up…">${escapeHtml(c.notes || '')}</textarea></label>
+        <div class="ev-sec"><div class="svc-sec-h">Vendors</div><div class="ev-vend-tags"></div>
+            ${vendorsAll.length ? `<select class="ev-vend-add" aria-label="Tag a vendor"><option value="">+ Tag a vendor…</option>${vendorsAll.map(v => `<option value="${escapeAttr(v.id)}">${escapeHtml(v.name)}${v.type ? ' (' + escapeHtml(v.type) + ')' : ''}</option>`).join('')}</select>` : '<div class="svc-muted" style="font-size:12px;">Add vendors in Property › Services to tag them here.</div>'}</div>
+        <div class="ev-sec"><div class="svc-sec-h">Photos</div><div class="ev-imgs"></div><label class="btn small ev-img-up">+ Add photos<input type="file" accept="image/*" multiple hidden></label></div>
+        <div class="ev-sec"><div class="svc-sec-h ev-shop-h">Shopping list <button type="button" class="btn small" data-evf="pdf">Print list (PDF)</button></div><div class="ev-shop"></div><button type="button" class="btn small" data-evf="additem">+ Add item</button></div>
+        <div class="vault-modal-foot">${r ? '<button type="button" class="btn small" data-evf="del" style="margin-right:auto;color:#c0392b;">Delete</button>' : ''}<button type="button" class="btn small" data-evf="x">Cancel</button><button type="button" class="btn small primary" data-evf="save">Save</button></div>`);
+    m.querySelector('.svc-modal-card').classList.add('ev-form');
+    const $ = s => m.querySelector(s);
+    const drawVendors = () => { $('.ev-vend-tags').innerHTML = c.vendors.length ? c.vendors.map((v, i) => `<span class="ev-tag ev-tag-x">${escapeHtml(evVendorNames({ vendors: [v] })[0] || v.name)}<button type="button" data-ev-vrm="${i}" aria-label="Remove ${escapeAttr(v.name)}">&times;</button></span>`).join('') : '<span class="svc-muted" style="font-size:12px;">None tagged.</span>'; };
+    const drawImgs = () => {
+        $('.ev-imgs').innerHTML = c.images.map((im, i) => `<figure class="ev-img" data-ev-img="${escapeAttr(im.id)}"><img alt="${escapeAttr(im.name || 'Photo')}"><button type="button" data-ev-irm="${i}" aria-label="Remove photo">&times;</button></figure>`).join('');
+        c.images.forEach(im => { const pending = im.data; (pending ? Promise.resolve(pending) : evImgGet(im.id)).then(src => { const el = m.querySelector(`[data-ev-img="${im.id}"] img`); if (el && src) el.src = src; }); });
+    };
+    const drawShop = () => {
+        $('.ev-shop').innerHTML = c.shop.length ? c.shop.map((it, i) => `<div class="ev-shop-row" data-ev-si="${i}"><input type="checkbox" data-ev-s="done"${it.done ? ' checked' : ''} aria-label="Bought"><input type="text" data-ev-s="item" value="${escapeAttr(it.item || '')}" placeholder="Item" aria-label="Item"><input type="text" data-ev-s="qty" value="${escapeAttr(it.qty || '')}" placeholder="Qty" aria-label="Quantity"><input type="text" data-ev-s="note" value="${escapeAttr(it.note || '')}" placeholder="Where / notes" aria-label="Notes"><button type="button" data-ev-srm="${i}" aria-label="Remove item">&times;</button></div>`).join('') : '<div class="svc-muted" style="font-size:12px;">No items yet.</div>';
+    };
+    drawVendors(); drawImgs(); drawShop();
+    const sel = $('.ev-vend-add');
+    if (sel) sel.addEventListener('change', () => { const v = vendorsAll.find(x => x.id === sel.value); if (v && !c.vendors.some(x => x.id === v.id)) c.vendors.push({ id: v.id, name: v.name }); sel.value = ''; drawVendors(); });
+    $('.ev-shop').addEventListener('input', e => { const row = e.target.closest('[data-ev-si]'); if (!row) return; const it = c.shop[+row.dataset.evSi], k = e.target.dataset.evS; it[k] = k === 'done' ? e.target.checked : e.target.value; });
+    $('.ev-shop').addEventListener('change', e => { const row = e.target.closest('[data-ev-si]'); if (row && e.target.dataset.evS === 'done') c.shop[+row.dataset.evSi].done = e.target.checked; });
+    $('.ev-img-up input').addEventListener('change', async e => {
+        const files = [...e.target.files]; e.target.value = '';
+        for (const f of files) {
+            try { const data = await evImgShrink(f); c.images.push({ id: 'ei' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, data }); }
+            catch (err) { alert(`Couldn\u2019t open ${f.name} \u2014 try a JPG or PNG.`); }
+        }
+        drawImgs();
+    });
+    m.addEventListener('click', e => {
+        const vrm = e.target.closest('[data-ev-vrm]'); if (vrm) { c.vendors.splice(+vrm.dataset.evVrm, 1); drawVendors(); return; }
+        const irm = e.target.closest('[data-ev-irm]'); if (irm) { const [im] = c.images.splice(+irm.dataset.evIrm, 1); if (im && !im.data) removedImgs.push(im.id); drawImgs(); return; }
+        const srm = e.target.closest('[data-ev-srm]'); if (srm) { c.shop.splice(+srm.dataset.evSrm, 1); drawShop(); return; }
+        const big = e.target.closest('.ev-img img'); if (big && big.src) { window.open(big.src, '_blank', 'noopener'); return; }
+        const act = e.target.closest('[data-evf]'); if (!act) return;
+        const a = act.dataset.evf;
+        const read = () => { m.querySelectorAll('[data-evf-f]').forEach(el => { c[el.dataset.evfF] = el.value.trim(); }); };
+        if (a === 'x') svcClose();
+        else if (a === 'additem') { c.shop.push({ item: '', qty: '', note: '', done: false }); drawShop(); const rows = m.querySelectorAll('.ev-shop-row'); rows[rows.length - 1].querySelector('[data-ev-s="item"]').focus(); }
+        else if (a === 'pdf') { read(); evShopPdf(c); }
+        else if (a === 'del') {
+            if (!confirm(`Delete ${c.title || 'this event'}?`)) return;
+            (r.c.images || []).forEach(im => evImgDrop(im.id));
+            const row = api.rowById(r.id); row.del = true; row.c = {}; row.t = Date.now(); api.changed(); svcClose(); evRender(L, api);
+        } else if (a === 'save') {
+            read();
+            if (!c.title) { alert('Give the event a title.'); $('[data-evf-f="title"]').focus(); return; }
+            if (!evDate(c.date)) { alert('Pick the event\u2019s date.'); $('[data-evf-f="date"]').focus(); return; }
+            if (c.end && c.end < c.date) c.end = '';
+            // New photos: cached here and saved to the backend one key each.
+            c.images.forEach(im => { if (im.data) { docsCachePut('evimg-' + im.id, im.data); if (BACKEND_URL && APP_MODE !== 'test') backendPush('event-image-' + im.id, im.data); delete im.data; } });
+            removedImgs.forEach(evImgDrop);
+            c.shop = c.shop.filter(it => String(it.item || '').trim());
+            if (!r && typeof AGENT !== 'undefined' && AGENT) c.by = AGENT;
+            const row = r ? api.rowById(r.id) : api.newRow();
+            if (!r) L.rows.push(row);
+            row.c = c; row.t = Date.now();
+            api.changed();
+            const d = evDate(c.date); EV_MONTH = new Date(d.getFullYear(), d.getMonth(), 1);
+            svcClose(); evRender(L, api);
+        }
+    });
+    if (!r) $('[data-evf-f="title"]').focus();
+}
+function evImgDrop(id) { if (BACKEND_URL && APP_MODE !== 'test') backendPush('event-image-' + id, null); }
+// The shopping list as a clean one-page (or more) PDF with tick boxes.
+function evShopPdf(c) {
+    const items = (c.shop || []).filter(it => String(it.item || '').trim());
+    if (!items.length) { alert('Add some items to the shopping list first.'); return; }
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'pt', format: 'letter' });
+    const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 54;
+    let y = M;
+    const head = () => {
+        pdf.setFillColor(222, 84, 38); pdf.rect(0, 0, W, 6, 'F');
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(10); pdf.setTextColor(222, 84, 38); pdf.text('R\u00caVE BOULDER \u00b7 SHOPPING LIST', M, y); y += 24;
+        pdf.setTextColor(30, 30, 30); pdf.setFontSize(20); pdf.text(pdf.splitTextToSize(c.title || 'Event', W - 2 * M), M, y); y += 22;
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(11); pdf.setTextColor(90, 90, 90);
+        pdf.text([evWhen(c), c.time].filter(Boolean).join(' \u00b7 '), M, y); y += 16;
+        const vs = evVendorNames(c); if (vs.length) { pdf.text('Vendors: ' + vs.join(', '), M, y); y += 16; }
+        y += 8; pdf.setDrawColor(210, 205, 198); pdf.line(M, y, W - M, y); y += 20;
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(120, 120, 120);
+        pdf.text('ITEM', M + 24, y); pdf.text('QTY', W - M - 190, y); pdf.text('WHERE / NOTES', W - M - 140, y); y += 12;
+    };
+    head();
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(12); pdf.setTextColor(30, 30, 30);
+    items.forEach(it => {
+        const lines = pdf.splitTextToSize(String(it.item), W - 2 * M - 24 - 200), notes = pdf.splitTextToSize(String(it.note || ''), 140);
+        const h = Math.max(lines.length, notes.length, 1) * 15 + 10;
+        if (y + h > H - M) { pdf.addPage(); y = M; head(); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(12); pdf.setTextColor(30, 30, 30); }
+        pdf.setDrawColor(120, 120, 120); pdf.rect(M, y - 10, 12, 12);
+        if (it.done) { pdf.setDrawColor(222, 84, 38); pdf.setLineWidth(1.6); pdf.line(M + 2, y - 4, M + 5, y); pdf.line(M + 5, y, M + 11, y - 9); pdf.setLineWidth(1); }
+        pdf.text(lines, M + 24, y); pdf.text(String(it.qty || ''), W - M - 190, y); pdf.setFontSize(10); pdf.setTextColor(90, 90, 90); pdf.text(notes, W - M - 140, y); pdf.setFontSize(12); pdf.setTextColor(30, 30, 30);
+        y += h; pdf.setDrawColor(235, 232, 226); pdf.line(M, y - 12, W - M, y - 12);
+    });
+    pdf.setFontSize(9); pdf.setTextColor(140, 140, 140);
+    pdf.text(`${items.length} item${items.length === 1 ? '' : 's'} \u00b7 printed ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`, M, H - 30);
+    pdf.save(`Shopping list - ${(c.title || 'Event').replace(/[\\/:*?"<>|]+/g, '-')}.pdf`);
+}
+makeInfoList({
+    id: 'events', key: 'property-events', localKey: 'reve-property-events', panelId: 'eventsPanel', tab: 'events',
+    intro: '', addLabel: 'Add Event', matchLabel: 'Title', fields: [{ k: 'title', label: 'Title' }], headerMap: {},
+    matchKey: c => String(c.title || '').trim().toLowerCase() + '|' + (c.date || ''), rowName: c => c.title,
+    customRender: (L, api) => evRender(L, api)
 });
 makeInfoList({
     id: 'birthdays', key: 'info-birthdays', localKey: 'reve-info-birthdays',
@@ -19615,7 +19850,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.233';
+const APP_VERSION = '1.234';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -19862,7 +20097,7 @@ function strHash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = (
 function backendSeen(key, value) { try { BACKEND_SEEN[key] = strHash(JSON.stringify(value === undefined ? null : value)); } catch (e) {} }
 function outboxSave() { try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(OUTBOX)); } catch (e) {} if (typeof syncStatusRenderSoon === 'function') syncStatusRenderSoon(); }
 function outboxPut(key, value) {
-    if (APP_MODE === 'test' || key === 'connection-test' || /^document-(file|thumb)-/.test(key)) return;
+    if (APP_MODE === 'test' || key === 'connection-test' || /^document-(file|thumb)-|^event-image-/.test(key)) return;
     const json = JSON.stringify(value === undefined ? null : value);
     if (json.length > 400000) return;   // too big to keep here; its own module retries it
     OUTBOX[key] = { json, base: OUTBOX[key] ? OUTBOX[key].base : BACKEND_SEEN[key], at: Date.now() };
@@ -20858,7 +21093,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-rent-lookup": {"title": "Look Up a Unit's Rent (Documents › Pricing)", "icon": "💵", "category": "Documents", "steps": ["Open Documents › Pricing. The Rent lookup is on the right.", "Enter a Unit #, and optionally a Lease term (3–15 months) and a Move-in date.", "Pricing sheet: the latest sheet, or All sheets to see how the rent changed over time.", "Click Search to see the matching rents."], "rev": 2},
     "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both ask you to confirm first.", "Uploads, order and replacements are shared with the whole team."], "rev": 2},
     "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open Residents › Residents and click \"+ New Resident\".", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Screening → Approved → ↑ (uploaded).", "Work through the checklist: ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In and Latch. Pet and Parking take N/A, ONE or TWO; once Moved In is checked, any blank Pet or Parking is set to N/A.", "Once Screen is Approved or uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when the 8 key boxes are done: ID, WL, Ins., M/I Pmt, M/I Folder, Walk-Thru, Moved In and Latch.", "Status: Notice, Renewed, MTM (month-to-month), Transfer, Early Term or Eviction; Status Details holds a short note. MTM residents have no move-out date until they give notice.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 3},
-    "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Measurements Needed lists floorplans (type + sq ft) that still need a measurements file, with their vacant and upcoming units.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 4},
+    "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor (or maintenance, by its Entry Date) is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Measurements Needed lists floorplans (type + sq ft) that still need a measurements file, with their vacant and upcoming units.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 5},
     "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 2, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents.", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
     "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "rev": 3, "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and asks you to confirm twice. Export a backup first.", "An add-only file (one marked \"mode\": \"add\") only adds residents who aren't already listed (same unit and name) and never changes or removes anyone; uploading it twice adds nothing the second time."]},
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "The draft attaches the Move-in Docs, with only your Quantum Fiber flyer: the copy carrying your referral ID (set by the Owner in Admin › Agents). An ID with no copy in Move-in Docs gets one made with that ID; with no ID, the Owner's copy is attached.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."], "rev": 1},
@@ -20879,11 +21114,12 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Property", "steps": ["Open Property › Info.", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity, Yardi type or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap; Yardi types feed the Market Rent Schedule counts and Admin › Maintenance."], "rev": 4},
     "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 4},
     "builtin-info-tables": {"title": "Use the Admin Tables", "icon": "🗂️", "category": "Admin", "rev": 5, "steps": ["Open Admin and pick a sub-tab: Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail (A–Z, in two rows), with Birthdays, Garden Beds and Storage Lockers on the right (below a line on phones). Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought.", "Storage Lockers: the rented storage lockers; its Waitlist button opens the locker waitlist (Leasing › Waitlist › Storage).", "Services (web services and vendors) and Reports (MMR, Commissions, PCard, Deposit Accounting) are their own pages under Property."]},
-    "builtin-services": {"title": "Use Services (Web Services and Vendors)", "icon": "🧰", "category": "Property", "rev": 2, "steps": ["Open Property › Services. Web services are on the left and Vendors on the right (below a divider on phones); + Add Service and + Add Vendor add a card to each. Vendors are grouped by Vendor type — Paint, Flooring, Clean, Other, then any without a type — A–Z within each.", "Click a card for its website, the login saved in Admin › Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support (phone, email, notes), other contacts and How-to buttons.", "Edit changes the details: Type (Web service or Vendor), and for a vendor its Vendor Type (Paint, Flooring, Clean, Other — tick each that applies), a logo (drag the frame over it and resize it from the corner, then Use this crop), the Passwords entry name when it differs, and the How-to guides to show (guides whose title names the service show on their own).", "A vendor's Vendor Type puts it in the vendor lists on Turns: Paint vendors under Paint, Flooring under Carpet, Clean under Clean and Other under Other.", "+ Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later."]},
+    "builtin-services": {"title": "Use Services (Web Services and Vendors)", "icon": "🧰", "category": "Property", "rev": 3, "steps": ["Open Property › Services. Web services are on the left and Vendors on the right (below a divider on phones); + Add Service and + Add Vendor add a card to each. Vendors sit in one even grid (four per row on a computer), ordered by their main Vendor type — Paint, Flooring, Clean, Other, then any without a type — and A–Z within each.", "Click a card for its website, the login saved in Admin › Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support (phone, email, notes), other contacts and How-to buttons.", "Edit changes the details: Type (Web service or Vendor), and for a vendor its Vendor Type (Paint, Flooring, Clean, Other — tick each that applies, and drag them or use ▲ ▼ so the main one is first; it decides where the vendor sits), a logo (drag the frame over it and resize it from the corner, then Use this crop), the Passwords entry name when it differs, and the How-to guides to show (guides whose title names the service show on their own).", "A vendor's Vendor Type puts it in the vendor lists on Turns: Paint vendors under Paint, Flooring under Carpet, Clean under Clean and Other under Other.", "+ Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later."]},
+    "builtin-events": {"title": "Plan Events (Property › Events)", "icon": "🎉", "category": "Property", "rev": 1, "steps": ["Open Property › Events. The calendar shows each month (‹ › and Today move between months); beside it are Next Month and This Quarter.", "Click a day (or + Add Event) to add an event on it, or click an event to open it. Everything is shared with all agents.", "An event has a title, date (and an end date for one over several days), time and notes.", "Vendors: tag the vendors taking part, picked from Property › Services.", "Photos: + Add photos (they're resized and saved with the event); click one to see it full size, × removes it.", "Shopping list: + Add item for each item, its quantity and where to get it; tick items once bought. Print list (PDF) downloads a clean printable list with tick boxes.", "Save keeps the changes; Delete removes the event."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 3, "steps": ["Go to Admin › ⚙ Admin Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Admin › Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in Property › Info.", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 4},
-    "builtin-questions": {"title": "Ask the Questions Assistant", "icon": "💬", "category": "Help", "steps": ["Open Help › Questions.", "Type a question and press Enter (or click Ask). Ask several at once by separating them with a question mark.", "It answers from the app's own data: a unit number (e.g. \"Tell me about 4334\"), a floorplan (\"B5\"), availability (\"2-beds available under $3000\"), fees (\"pet deposit\"), move-ins/move-outs (\"who is moving in this week\"), expiring leases, residents or prospects by name, retail suites, documents, and how to do things.", "Use the buttons under an answer to open the unit in Tour, jump to the right tab, or open the full guide.", "Answers are only as current as the uploaded reports — upload today's pricing sheet and lease expiration report for the best results.", "\"Clear chat\" empties the conversation. Nothing you ask leaves your browser."], "rev": 2},
+    "builtin-questions": {"title": "Ask the Questions Assistant", "icon": "💬", "category": "Help", "steps": ["Open Help › Questions.", "Type a question and press Enter (or click Ask). Ask several at once by separating them with a question mark.", "It answers from the app's own data: a unit number (e.g. \"Tell me about 4334\"), a floorplan (\"B5\"), availability (\"2-beds available under $3000\"), fees (\"pet deposit\"), move-ins/move-outs (\"who is moving in this week\"), expiring leases, residents or prospects by name, retail suites, documents, and how to do things.", "Use the buttons under an answer to open the unit in Tour, jump to the right tab, or open the full guide.", "Answers are only as current as the uploaded reports — upload today's pricing sheet and lease expiration report for the best results.", "\"Clear chat\" empties the conversation. Nothing you ask leaves your browser.", "It also counts and adds up commissions from Property › Reports › Commissions — e.g. \"What is Justin Fox's total commissions earned between August 2023 and November 2026\" gives the dollar total, the move-ins it comes from, and the bonus for each."], "rev": 3},
     "builtin-howto": {"title": "Add or Edit a How-To Guide", "icon": "➕", "category": "Help", "steps": ["Open Help › How-To and click \"+ Add Guide\".", "Enter a Title, an Icon (any emoji), a Category (e.g. the tab it's about), and the Steps, one per line.", "Click \"Save Guide\" — it's shared with the whole team.", "To change a guide, open it and click Edit; \"Delete Guide\" removes it.", "Use the search box or the category chips to find guides quickly."], "rev": 2}
 };
 // share: after a backend merge, push the ones added so the whole team
@@ -21006,9 +21242,9 @@ function renderHowTo() {
    sub-tab by its label, or scroll to a section heading. Works for guides the
    team writes as well, since it reads the text when the guide is shown. */
 const HT_PAGE = { 'Turns': 'turns', 'Tour': 'tour', 'Availability': 'availability', 'Expiring': 'expiring', 'Waitlist': 'waitlist', 'Prospects': 'prospects',
-    'Residents': 'residents', 'WL': 'wl', 'Lease': 'lease', 'Renewals': 'renewals', 'Sitemap': 'media', 'Documents': 'documents', 'Info': 'info', 'Services': 'services', 'Reports': 'reports',
+    'Residents': 'residents', 'WL': 'wl', 'Lease': 'lease', 'Renewals': 'renewals', 'Sitemap': 'media', 'Documents': 'documents', 'Info': 'info', 'Events': 'events', 'Services': 'services', 'Reports': 'reports',
     'Help': 'howto', 'Admin': 'admin', 'Settings': 'settings' };
-const HT_GROUP_PAGES = { 'Leasing': ['Tour', 'Availability', 'Expiring', 'Waitlist', 'Prospects'], 'Residents': ['Residents', 'WL', 'Lease', 'Renewals'], 'Property': ['Sitemap', 'Documents', 'Info', 'Services', 'Reports'] };
+const HT_GROUP_PAGES = { 'Leasing': ['Tour', 'Availability', 'Expiring', 'Waitlist', 'Prospects'], 'Residents': ['Residents', 'WL', 'Lease', 'Renewals'], 'Property': ['Sitemap', 'Documents', 'Info', 'Events', 'Services', 'Reports'] };
 // Sub-tab buttons whose own panel holds the next level.
 const HT_SUBPANEL = [['data-admin-subtab', 'adminPanel-'], ['data-reports-sub', 'adminPanel-'], ['data-info-subtab', 'infoPanel-'], ['data-mmr-subtab', 'mmrPanel-']];
 const HT_SUB_ALONE = { 'How-To': ['Help', 'How-To'], 'Questions': ['Help', 'Questions'], 'Suggest Improvements': ['Help', 'Suggest Improvements'], 'Storage': ['Waitlist', 'Storage'],
@@ -21253,7 +21489,12 @@ const SUGG_BUILT = [
     'smx99yzbmq6pp',   // v1.181 R home button + Return Home banner
     'smx9bjpps1w20',   // v1.181 Leasing › Prospects (lead email → pamphlets + reply draft)
     'smxap71hwyuwd',   // v1.191 Waitlist amenity preferences (Corner / Mountain View / Floor) + tags
-    'smxap3jghj9mm'    // v1.191 Expiring Status filter
+    'smxap3jghj9mm',   // v1.191 Expiring Status filter
+    'smxrs2nylgsch',   // v1.234 Vendor type priority order in Edit
+    'smxrrz8ccrzhz',   // v1.234 Help › Questions: commissions by agent and dates
+    'smxrrge6ntew9',   // v1.234 Turns: Maintenance cells red when overdue
+    'smxrrd9ovkrzg',   // v1.234 Services: vendors in an even 4-per-row grid
+    'smxqn1b3bdt0f'    // v1.234 Property › Events
 ];
 const SUGG_SEEDS = [
     { id: 'sfuture-res-prefill', created: '2026-12-10T22:00:00.000Z',
@@ -22191,6 +22432,7 @@ function qaParseRange(n, wantMonths) {
 
 // What is being counted / measured: events with a date.
 const QA_EVENTS = [
+    { id: 'commission', re: /\bcommission/, label: 'commissions', source: 'Property › Reports › Commissions (Move-Ins: date, agent, bonus)' },
     { id: 'movein', re: /\bmovein|\bnew (leases?|residents?)\b|\bmoved in\b/, label: 'move-ins', source: 'Residents (Move-In date)' },
     { id: 'moveout', re: /\bmoveout|\bmoved out\b|\bmoving out\b/, label: 'move-outs', source: 'Residents (Move-Out date)' },
     { id: 'application', re: /\bapplication|\bapplied\b|\bapplicants?\b|\bapps\b/, label: 'applications', source: 'Residents (Date Applied)' },
@@ -22205,6 +22447,12 @@ function qaEventItems(id) {
     const unitOf = u => byUnit[String(u || '').trim()] || null;
     const resItem = (r, date) => ({ date, unit: unitOf(r.unit), agent: String(r.agent || '').trim(), rent: qaNum(r.rate), term: qaNum(r.leaseTerm), promo: qaNum(r.promo), name: [r.first, r.last].filter(Boolean).join(' '), unitNo: r.unit });
     if (id === 'movein') return live.map(r => resItem(r, qaYmd(r.moveInDate))).filter(x => x.date);
+    // Commissions: each Move-Ins row on Reports › Commissions (its date, agent and bonus).
+    if (id === 'commission') {
+        let rows = [];
+        try { rows = Object.values(commMoveInController.getRows()).filter(r => r && !r.deleted); } catch (e) { rows = []; }
+        return rows.map(r => ({ date: qaYmd(r.date || r.moveIn), unit: unitOf(r.unit), unitNo: r.unit, agent: String(r.agent || '').trim(), bonus: qaNum(r.bonus), rent: qaNum(r.rent), term: qaNum(r.leaseTerm), name: r.resident || '' })).filter(x => x.date);
+    }
     if (id === 'moveout') return live.map(r => resItem(r, computeResidentDerived(r).moveOut)).filter(x => x.date);
     if (id === 'application') return live.map(r => resItem(r, qaYmd(r.dateApplied))).filter(x => x.date);
     if (id === 'renewal' || id === 'notice') return RENEWAL_UNITS.filter(u => u.expiration && (RENEWAL_STATE[u.unit] || {})[id === 'renewal' ? 'renewed' : 'notice'])
@@ -22215,6 +22463,7 @@ function qaEventItems(id) {
     return [];
 }
 const QA_METRICS = [
+    { id: 'bonus', re: /\b(bonus|bonuses|earned|earnings|paid|payout|amount)\b/, label: 'commission', get: x => x.bonus, money: true },
     { id: 'rent', re: /\b(rent|rate|price|pricing)s?\b/, label: 'rent', get: x => x.rent, money: true },
     { id: 'term', re: /\b(lease )?(term|length)s?\b/, label: 'lease term', get: x => x.term, unit: 'months' },
     { id: 'promo', re: /\b(promo|concession)s?\b/, label: 'promo/concession', get: x => x.promo, money: true },
@@ -22263,7 +22512,9 @@ function qaAnalytics(q) {
     else if (/\b(least|lowest|min|minimum|fewest|slowest|smallest)\b/.test(n)) agg = 'min';
     else if (/\bhow many\b|\bnumber of\b|\bcount\b|\btotal (number|count)\b|\bhow much\b/.test(n)) agg = 'count';
     const event = QA_EVENTS.find(e => e.re.test(n));
-    const metric = QA_METRICS.find(m => m.re.test(n));
+    let metric = QA_METRICS.find(m => m.re.test(n) && (m.id !== 'bonus' || (event && event.id === 'commission')));
+    // "total commissions" means the dollars (each row's bonus), not the count.
+    if (event && event.id === 'commission' && !metric && /\b(total|sum|average|avg|mean|most|highest|least|lowest|how much)\b/.test(n) && !/\bhow many\b|\bnumber of\b|\bcount\b/.test(n)) metric = QA_METRICS.find(m => m.id === 'bonus');
     let group = QA_GROUPS.find(g => g.re.test(n));
     if (!group) {
         // "Which month / What week / Which agent had the most..."
@@ -22286,7 +22537,9 @@ function qaAnalytics(q) {
     }
     // Filters: beds / floorplan / building / floor / agent name.
     const f = qaUnitFilters(q);
-    const agents = [...new Set(Object.values(RESIDENT_ROWS).map(x => String((x && x.agent) || '').trim()).filter(a => a.length >= 3))];
+    let commAgents = [];
+    try { commAgents = Object.values(commMoveInController.getRows()).map(x => String((x && x.agent) || '').trim()); } catch (e) {}
+    const agents = [...new Set(Object.values(RESIDENT_ROWS).map(x => String((x && x.agent) || '').trim()).concat(commAgents, typeof AGENTS !== 'undefined' ? AGENTS : []).filter(a => a.length >= 3))];
     const agentHit = agents.find(a => new RegExp('\\b' + a.split(/\s+/)[0].toLowerCase().replace(/[^a-z]/g, '') + '\\b').test(n) && a.split(/\s+/)[0].length >= 3);
     let items = qaEventItems(event.id);
     const totalAll = items.length;
@@ -22343,7 +22596,10 @@ function qaAnalytics(q) {
         return qaAnalytics(q + ' per month');
     } else if (agg === 'sum' && metric) {
         const vals = items.map(val).filter(v => v != null);
-        head = `<p>Total ${escapeHtml(metric.label)} for ${escapeHtml(what)} ${escapeHtml(inRange)}: <b>${fmtVal(vals.reduce((s, v) => s + v, 0))}</b> (${vals.length} with a value).</p>`;
+        head = event.id === 'commission'
+            ? `<p>Total commissions${agentHit ? ' for <b>' + escapeHtml(agentHit) + '</b>' : ''} ${escapeHtml(inRange)}: <b>${fmtVal(vals.reduce((s, v) => s + v, 0))}</b> from ${items.length} move-in${items.length === 1 ? '' : 's'}${vals.length < items.length ? ` (${items.length - vals.length} without a bonus amount)` : ''}.</p>`
+              + (items.length && items.length <= 40 ? '<ul class="qa-list">' + items.slice().sort((a, b) => a.date - b.date).map(x => `<li>${qaFmt(x.date)} \u2014 Apt ${escapeHtml(String(x.unitNo || ''))}${x.name ? ' (' + escapeHtml(x.name) + ')' : ''}: ${x.bonus != null ? qaMoney(x.bonus) : 'no amount'}${!agentHit && x.agent ? ' \u00b7 ' + escapeHtml(x.agent) : ''}</li>`).join('') + '</ul>' : '')
+            : `<p>Total ${escapeHtml(metric.label)} for ${escapeHtml(what)} ${escapeHtml(inRange)}: <b>${fmtVal(vals.reduce((s, v) => s + v, 0))}</b> (${vals.length} with a value).</p>`;
     } else if ((agg === 'max' || agg === 'min') && groupId) {
         const key = metric && !countMode ? 'avg' : 'count';
         const pool = rows.filter(x => key === 'count' || x.avg != null);
@@ -22367,7 +22623,7 @@ function qaAnalytics(q) {
             + rows.map(x => `<tr><td>${escapeHtml(x.label)}</td><td><span class="qa-bar" style="width:${Math.round(x.count / maxCount * 60)}px"></span>${x.count}</td>${showAvg ? `<td>${x.avg != null ? fmtVal(x.avg) : '—'}</td>` : ''}</tr>`).join('') + '</tbody></table>';
     }
     const how = `<p class="qa-muted">Read as: ${escapeHtml({ avg: 'average', sum: 'total', max: 'highest', min: 'lowest', count: 'count' }[agg])} of ${escapeHtml(metric && !countMode ? metric.label + ' for ' : '')}${escapeHtml(what)}${groupId ? ' per ' + escapeHtml(group.label) : ''}, ${escapeHtml(rangeTxt)}. Counted from ${escapeHtml(event.source)}${event.id === 'movein' || event.id === 'moveout' || event.id === 'application' ? ' (deleted rows excluded)' : ''}; ${totalAll} on file in all.</p>`;
-    const tab = { movein: 'residents', moveout: 'residents', application: 'residents', renewal: 'renewals', notice: 'renewals', expiring: 'expiring', prospect: 'waitlist', available: 'availability' }[event.id];
+    const tab = { commission: 'reports', movein: 'residents', moveout: 'residents', application: 'residents', renewal: 'renewals', notice: 'renewals', expiring: 'expiring', prospect: 'waitlist', available: 'availability' }[event.id];
     return { html: head + coverage + table + how, actions: tab ? [{ label: 'Open ' + qaTabLabel(tab), act: 'tab:' + tab }] : [], source: escapeHtml(event.source) };
 }
 
@@ -25057,6 +25313,7 @@ try {
         ['Sitemap', 'Live site map, videos, DOOR devices', () => switchTab('media'), 'sitemap map door video'],
         ['Documents', 'Printables, floorplans, rent lookup, email templates', () => switchTab('documents'), 'documents files floorplan email template fees'],
         ['Info', 'Unit info', () => switchTab('info'), 'info unit'],
+        ['Events', 'Resident events calendar, photos, vendors, shopping lists', () => switchTab('events'), 'events event calendar party resident shopping list'],
         ['Services', 'Web services and vendors: logins, support, contacts', () => switchTab('services'), 'services vendors vendor login support website'],
         ['Reports', 'MMR, Commissions, PCard, Deposit Accounting', () => switchTab('reports'), 'reports mmr commissions pcard deposit accounting'],
         ['Current concession', 'Weeks free or $ off by unit, and its history', () => { renderConcessionPage(); switchTab('concession'); }, 'concession special deal weeks free promo'],
@@ -25203,8 +25460,8 @@ const HOME_SECTIONS = [
         { icon: 'letter', label: 'Welcome Letter', go: () => switchTab('wl') },
         { icon: 'refresh', label: 'Renewals', go: () => switchTab('renewals') }
       ] },
-    { g: 'property', title: 'Property', desc: 'The live sitemap with video tours and DOOR devices, documents and floorplans with the rent lookup, unit info, services and vendors, and reports.',
-      pages: [['media', 'Sitemap'], ['documents', 'Documents'], ['info', 'Info'], ['services', 'Services'], ['reports', 'Reports']],
+    { g: 'property', title: 'Property', desc: 'The live sitemap with video tours and DOOR devices, documents and floorplans with the rent lookup, unit info, events, services and vendors, and reports.',
+      pages: [['media', 'Sitemap'], ['documents', 'Documents'], ['info', 'Info'], ['events', 'Events'], ['services', 'Services'], ['reports', 'Reports']],
       actions: [
         { icon: 'map', label: 'Sitemap', go: () => switchTab('media') },
         { icon: 'dollar', label: 'Rent lookup', go: () => { switchTab('documents'); setTimeout(() => { const b = document.querySelector('[data-docs-section="pricing"]'); if (b) b.click(); }, 120); } },

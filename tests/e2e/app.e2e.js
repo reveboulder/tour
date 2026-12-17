@@ -98,7 +98,7 @@ async function check(name, fn) {
         });
         await check('Section rows: Residents shows WL/Lease/Renewals; Property adds Services and Reports; Turns has no second row', async () => {
             const rowOf = async g => { await p.click(`.nav-group[data-group="${g}"]`); return p.$$eval('#navRow2 .top-tab', e => e.filter(x => getComputedStyle(x).display !== 'none').map(x => x.textContent.trim())); };
-            assert.deepEqual(await rowOf('property'), ['Sitemap', 'Documents', 'Info', 'Services', 'Reports']);
+            assert.deepEqual(await rowOf('property'), ['Sitemap', 'Documents', 'Info', 'Events', 'Services', 'Reports']);
             assert.deepEqual(await rowOf('residents'), ['Residents', 'WL', 'Lease', 'Renewals']);
             await p.click('.nav-group[data-group="turns"]');
             assert.equal(await activePanel(p), 'tab-turns');
@@ -435,6 +435,37 @@ async function check(name, fn) {
             await p.click('#prTermsDefault');
             assert.match(await p.textContent('#prTermsState'), /default/);
             await p.click('#prClear');
+        });
+
+        await check('Dec 17 suggestions: Events (photo, vendor, shopping list PDF), vendor type priority, commissions in Questions, overdue Maintenance on Turns', async () => {
+            // Turns: Maintenance cells go red once the Entry Date has passed and it isn't done.
+            const late = await p.evaluate(() => { switchTab('turns'); TURN_ROWS.e2eLate = { unit: '1225', entry: ['2026-01-05'], maintDone: false, moveOut: ['2026-01-01'] }; renderTurnsBody(); const tr = document.querySelector('#turnsBody [data-id="e2eLate"]').closest('tr'); const r = [...tr.querySelectorAll('td.tn-m')].map(td => td.classList.contains('tn-late')); delete TURN_ROWS.e2eLate; renderTurnsBody(); return r; });
+            assert.ok(late.length === 3 && late.every(Boolean), JSON.stringify(late));
+            // Questions: commission totals by agent and dates.
+            const qa = await p.evaluate(() => qaAnswerOne("What is Agent Justin Fox's total unit Commissions earned between August 2023 - November 2026").map(a => a.html.replace(/<[^>]+>/g, ' ')).join(' '));
+            assert.match(qa, /Total commissions for\s+Justin Fox/); assert.match(qa, /\$\d/); assert.ok(!/242/.test(qa), qa.slice(0, 120));
+            // Services: the main (first) Vendor type decides the vendor's place.
+            await p.evaluate(() => { INFO_LISTS.services.rows = [{ id: 'sw', o: 1, t: 1, c: { business: 'Sherwin Example', kind: 'vendor', vtypes: ['flooring', 'paint'] } }, { id: 'zp', o: 2, t: 1, c: { business: 'Zed Paint', kind: 'vendor', vtypes: ['paint'] } }]; switchTab('services'); });
+            assert.deepEqual(await p.$$eval('.svc-half[data-kind="vendor"] .svc-name', e => e.map(x => x.textContent)), ['Zed Paint', 'Sherwin Example']);
+            await p.click('.svc-card[data-svc="sw"]'); await p.click('.svc-edit');
+            await p.click('.svc-vtype-opt[data-vt="paint"] [data-vt-mv="-1"]'); await p.click('.svc-save'); await p.click('.svc-done');
+            assert.deepEqual(await p.evaluate(() => INFO_LISTS.services.rows.find(r => r.id === 'sw').c.vtypes), ['paint', 'flooring']);
+            assert.deepEqual(await p.$$eval('.svc-half[data-kind="vendor"] .svc-name', e => e.map(x => x.textContent)), ['Sherwin Example', 'Zed Paint']);
+            // Events: a new event with a tagged vendor, a photo and a shopping list (printed as a PDF).
+            await p.evaluate(() => { INFO_LISTS.events.rows = []; switchTab('events'); });
+            await p.click('.ev-add');
+            await p.fill('[data-evf-f="title"]', 'E2E Cookie Swap'); await p.selectOption('.ev-vend-add', 'zp');
+            const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(10, 10, 100, 100); return c.toDataURL('image/png').split(',')[1]; });
+            await p.setInputFiles('.ev-img-up input', { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await p.waitForTimeout(300);
+            await p.click('[data-evf="additem"]'); await p.fill('.ev-shop-row:last-child [data-ev-s="item"]', 'Cookies');
+            const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-evf="pdf"]')]);
+            assert.equal(dl.suggestedFilename(), 'Shopping list - E2E Cookie Swap.pdf');
+            await p.click('[data-evf="save"]'); await p.waitForTimeout(200);
+            const ev = await p.evaluate(() => { const r = INFO_LISTS.events.rows.find(x => !x.del); return { title: r.c.title, vendors: r.c.vendors.map(v => v.name), imgs: r.c.images.length, inline: r.c.images.some(i => i.data), shop: r.c.shop.map(i => i.item) }; });
+            assert.deepEqual(ev, { title: 'E2E Cookie Swap', vendors: ['Zed Paint'], imgs: 1, inline: false, shop: ['Cookies'] });
+            assert.equal(await p.locator('.ev-chip:has-text("E2E Cookie Swap")').count(), 1, 'on the calendar');
+            assert.match(await p.textContent('.ev-side'), /This Quarter[\s\S]*E2E Cookie Swap/);
+            await p.evaluate(() => { INFO_LISTS.events.rows = []; INFO_LISTS.services.rows = []; });
         });
 
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
