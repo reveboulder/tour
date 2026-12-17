@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.239",
+  "date": "2026-12-17",
+  "title": "Emergency Contacts: calmer design",
+  "notes": [
+   "Emergency Contacts: the Emergency Maintenance card is now white with an orange accent, and the Call for items sit evenly in two rows."
+  ]
+ },
+ {
   "v": "1.238",
   "date": "2026-12-17",
   "title": "New Emergency Contacts sheet",
