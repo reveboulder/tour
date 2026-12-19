@@ -8288,6 +8288,7 @@ function loadMMRIntoForm() {
     MMR_FIELDS.forEach(f => {
         const el = document.getElementById(MMR_FIELD_TO_ID[f]);
         if (el && MMR_DATA[f] !== undefined) el.value = MMR_DATA[f];
+        if (f === 'date' && typeof mmrShowFileName === 'function') mmrShowFileName();
     });
 }
 function restoreMMRLocal() {
@@ -8700,7 +8701,7 @@ function mmrClearAllNow(nextDate) {
         const el = document.getElementById(MMR_FIELD_TO_ID[f]);
         if (el) el.value = '';
     });
-    if (nextDate) { MMR_DATA.date = nextDate; document.getElementById('mmrDate').value = nextDate; }
+    if (nextDate) { MMR_DATA.date = nextDate; document.getElementById('mmrDate').value = nextDate; mmrShowFileName(); }
     persistMMRLocal();
     recomputeMMR();
     if (BACKEND_URL && APP_MODE !== 'test') backendPush(MMR_BACKEND_KEY, MMR_DATA);
@@ -8897,7 +8898,7 @@ function mmrApplyReports(setDate) {
         if (el) { el.value = String(val); el.classList.add('mmr-auto'); }
         filled.push(field);
     };
-    if (setDate && R.box && R.box.to) { MMR_DATA.date = R.box.to; document.getElementById('mmrDate').value = R.box.to; }
+    if (setDate && R.box && R.box.to) { MMR_DATA.date = R.box.to; document.getElementById('mmrDate').value = R.box.to; mmrShowFileName(); }
     if (R.box) {
         put('totalVacant', (R.box.vacantRented || 0) + (R.box.vacantUnrented || 0));
         put('vacantRented', R.box.vacantRented);
@@ -9200,7 +9201,7 @@ document.getElementById('mmrTemplateUpload').addEventListener('change', (e) => {
             const next = mmrNextSundayFromTemplate();
             if (next) {
                 MMR_DATA.date = next;
-                document.getElementById('mmrDate').value = next;
+                document.getElementById('mmrDate').value = next; mmrShowFileName();
                 persistMMRLocal();
                 recomputeMMR();
                 if (BACKEND_URL && APP_MODE !== 'test') backendPush(MMR_BACKEND_KEY, MMR_DATA);
@@ -9527,7 +9528,7 @@ async function exportMmrViaXmlSurgery(dateLabel) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `MMR_-_${dateLabel}_-_REVE.xlsx`;
+    a.download = `MMR - ${dateLabel} - REVE.xlsx`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -10000,9 +10001,27 @@ function buildUnitRenewalDetailSheet() {
     return ws;
 }
 
+// The new MMR's file name: "MMR - 12_20_2026 - REVE" (+ .xlsx), month_day_year
+// from the report Date. Shown with a Copy button next to Download New MMR.
+function mmrDateLabel(dateVal) { return /^\d{4}-\d{2}-\d{2}$/.test(dateVal || '') ? `${dateVal.slice(5, 7)}_${dateVal.slice(8, 10)}_${dateVal.slice(0, 4)}` : 'undated'; }
+function mmrFileBase() { const d = document.getElementById('mmrDate'); return `MMR - ${mmrDateLabel(d && d.value)} - REVE`; }
+function mmrShowFileName() { const el = document.getElementById('mmrFileName'); if (el) el.textContent = mmrFileBase(); }
+document.getElementById('mmrDate').addEventListener('change', mmrShowFileName);
+document.getElementById('mmrDate').addEventListener('input', mmrShowFileName);
+document.getElementById('mmrFileCopy').addEventListener('click', async () => {
+    const btn = document.getElementById('mmrFileCopy'), name = mmrFileBase();
+    let ok = false;
+    try { await navigator.clipboard.writeText(name); ok = true; } catch (e) {
+        try { const t = document.createElement('textarea'); t.value = name; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) {}
+    }
+    btn.classList.toggle('copied', ok); btn.setAttribute('aria-label', ok ? 'Copied' : 'Copy the file name');
+    btn.querySelector('span').textContent = ok ? 'Copied' : 'Copy';
+    setTimeout(() => { btn.classList.remove('copied'); btn.querySelector('span').textContent = 'Copy'; }, 1600);
+});
+setTimeout(mmrShowFileName, 0);
 document.getElementById('mmrExportBtn').addEventListener('click', async () => {
     const dateVal = document.getElementById('mmrDate').value;
-    const dateLabel = dateVal ? dateVal.replace(/-/g, '_') : 'undated';
+    const dateLabel = mmrDateLabel(dateVal);
 
     if (MMR_TEMPLATE_BYTES) {
         try {
@@ -10030,7 +10049,7 @@ document.getElementById('mmrExportBtn').addEventListener('click', async () => {
         ws['!cols'] = [{ wch: 30 }, { wch: 2 }, { wch: 8 }, { wch: 90 }];
         XLSX.utils.book_append_sheet(wb, ws, 'Weekly Traffic Detail');
     }
-    XLSX.writeFile(wb, `MMR_-_${dateLabel}_-_REVE.xlsx`);
+    XLSX.writeFile(wb, `MMR - ${dateLabel} - REVE.xlsx`);
 });
 
 /* ============================================================
@@ -12499,6 +12518,7 @@ function wireResidentRow(id) {
             residentPersistLocal();
             residentPushDebounced();
             if (RES_SUGGEST_INPUTS.includes(field)) residentSuggestSoon(id);
+            if (field === 'unit' || field === 'first' || field === 'last') resTransferSoon(id);
         }
         if (isCheckbox || isSelect) {
             el.addEventListener('change', (e) => { commit(e); refreshResidentRow(id); });
@@ -12828,6 +12848,7 @@ function resCardsRender(list) {
         residentTouch(RESIDENT_ROWS[id], k);
         if (k === 'movedIn' && residentApplyDefaults(RESIDENT_ROWS[id])) { const f = el.closest('[data-res-card]'); ['pet', 'parking'].forEach(x => { const s2 = f.querySelector(`[data-rcf="${x}"]`); if (s2) s2.value = RESIDENT_ROWS[id][x]; }); }
         RESIDENT_DIRTY.add(id); residentPersistLocal(); residentPushDebounced();
+        if (k === 'unit' || k === 'first' || k === 'last') resTransferSoon(id);
         if (el.type === 'checkbox' || el.tagName === 'SELECT') { const c = el.closest('[data-res-card]'); const tmp = document.createElement('div'); tmp.innerHTML = resCardHtml(id, RESIDENT_ROWS[id], computeResidentDerived(RESIDENT_ROWS[id])); c.querySelector('.rc-head').replaceWith(tmp.querySelector('.rc-head')); }
     };
     box.addEventListener('input', e => { if (!e.target.matches('[type="checkbox"], select')) commit(e); });
@@ -13327,10 +13348,60 @@ function residentFocusRow(id, focusKey) {
     if (el) el.focus({ preventScroll: true });
 }
 document.getElementById('residentAddBtn').addEventListener('click', async () => {
-    const agent = await agentConfirm('new resident');
-    if (agent === null) return;
-    residentAddRow(agent ? { agent } : null, 'unit');
+    const pick = await agentConfirm('new resident', { transfer: true });
+    if (pick === null) return;
+    if (pick.transfer) {
+        // Agent = TRANSFER; once the unit and name are filled in, the
+        // resident's current (older) row is marked TRANSFER to this unit.
+        const id = residentAddRow({ agent: 'TRANSFER' }, 'unit');
+        RES_TRANSFER_PENDING.add(id);
+        return;
+    }
+    residentAddRow(pick.agent ? { agent: pick.agent } : null, 'unit');
 });
+/* ---- New Resident › Transfer ----
+   For a new resident added as a Transfer: when the row's unit, first and
+   last name are filled in (checked as they're saved), find the same
+   person's Active row in a different unit and set its Status to TRANSFER
+   with Status Details = the new unit, so they aren't listed twice. Only
+   for rows added with New Resident › Transfer in this session. */
+const RES_TRANSFER_PENDING = new Set();
+let resTransferTimer = null;
+function resTransferSoon(id) {
+    if (!RES_TRANSFER_PENDING.has(id)) return;
+    clearTimeout(resTransferTimer);
+    resTransferTimer = setTimeout(() => resTransferCheck(id), 900);
+}
+function resTransferCheck(id) {
+    const row = RESIDENT_ROWS[id];
+    if (!row || row.deleted || !RES_TRANSFER_PENDING.has(id)) return;
+    const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const unit = String(row.unit || '').trim(), first = norm(row.first), last = norm(row.last);
+    if (!unit || !first || !last) return;
+    const matches = Object.keys(RESIDENT_ROWS).filter(oid => {
+        const o = RESIDENT_ROWS[oid];
+        if (oid === id || !o || o.deleted || resDenied(o)) return false;
+        if (String(o.unit || '').trim() === unit) return false;
+        if (norm(o.first) !== first || norm(o.last) !== last) return false;
+        return !computeResidentDerived(o).movedOut;   // Active only
+    });
+    if (!matches.length) return;   // keeps checking as the name / unit change
+    RES_TRANSFER_PENDING.delete(id);
+    matches.forEach(oid => {
+        const o = RESIDENT_ROWS[oid];
+        o.specialStatus = 'TRANSFER'; o.statusDetail = unit;
+        residentTouch(o, 'specialStatus'); residentTouch(o, 'statusDetail');
+        RESIDENT_DIRTY.add(oid);
+    });
+    residentPersistLocal(); residentPushDebounced();
+    matches.forEach(oid => { try { refreshResidentRow(oid); } catch (e) {} });
+    const o = RESIDENT_ROWS[matches[0]];
+    const t = document.createElement('div');
+    t.className = 'pk-toast res-transfer-toast';
+    t.textContent = `${[o.first, o.last].filter(Boolean).join(' ')} \u00b7 Apt ${o.unit}: status updated to Transfer to ${unit}` + (matches.length > 1 ? ` (and ${matches.length - 1} more)` : '');
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 4500);
+}
 
 // Waitlist "Leased" → starts a Residents row for that prospect: name,
 // agent and move-in date from the waitlist card, Date Applied = today;
@@ -20003,7 +20074,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.241';
+const APP_VERSION = '1.242';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21246,7 +21317,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-floorplan-files": {"title": "Find and Download Floorplan Images", "icon": "📐", "category": "Documents", "steps": ["Open Documents and click the Floorplans sub-tab.", "Narrow the list with the bubbles at the top: Beds, Level, Building and Floorplan (pick several in a row to include any of them).", "Or type a floorplan (e.g. B5) or a unit number (e.g. 4334) in the search box to find the plan for that unit.", "Click Open to view a floorplan in a new tab, or Download to save it.", "Tags in the file name show as labels and get their own filters: Style (2D / 3D), Floors (Upper / Lower / Combined) and Tags (Mirror, Measurements, Balcony).", "To add or update floorplans, upload files to the MEDIA_Floorplans folder on GitHub, named floorplan-sqft-tags in any tag order (e.g. \"B5-1211-3D.jpg\", \"LW1-1732-upper-mirror-2D.jpg\"), then click \"Refresh list\"."]},
     "builtin-rent-lookup": {"title": "Look Up a Unit's Rent (Documents › Pricing)", "icon": "💵", "category": "Documents", "steps": ["Open Documents › Pricing. The Rent lookup is on the right.", "Enter a Unit #, and optionally a Lease term (3–15 months) and a Move-in date.", "Pricing sheet: the latest sheet, or All sheets to see how the rent changed over time.", "Click Search to see the matching rents."], "rev": 2},
     "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both ask you to confirm first.", "Uploads, order and replacements are shared with the whole team."], "rev": 2},
-    "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open Residents › Residents and click \"+ New Resident\".", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Screening → Approved → ↑ (uploaded).", "Work through the checklist: ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In and Latch. Pet and Parking take N/A, ONE or TWO; once Moved In is checked, any blank Pet or Parking is set to N/A.", "Once Screen is Approved or uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when the 8 key boxes are done: ID, WL, Ins., M/I Pmt, M/I Folder, Walk-Thru, Moved In and Latch.", "Status: Notice, Renewed, MTM (month-to-month), Transfer, Early Term or Eviction; Status Details holds a short note. MTM residents have no move-out date until they give notice.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 3},
+    "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open Residents › Residents and click \"+ New Resident\". Confirm the agent; tick Transfer if a current resident is moving to a new unit.", "Transfer: the Agent is set to TRANSFER. Once you type the new Unit and the First and Last name, the app finds that person's Active row in their old unit and sets its Status to TRANSFER with the new unit in Status Details, so they move to Move-Outs instead of being listed twice. A message at the bottom confirms it (e.g. \"Status updated to Transfer to 1310\").", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Screening → Approved → ↑ (uploaded).", "Work through the checklist: ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In and Latch. Pet and Parking take N/A, ONE or TWO; once Moved In is checked, any blank Pet or Parking is set to N/A.", "Once Screen is Approved or uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when the 8 key boxes are done: ID, WL, Ins., M/I Pmt, M/I Folder, Walk-Thru, Moved In and Latch.", "Status: Notice, Renewed, MTM (month-to-month), Transfer, Early Term or Eviction; Status Details holds a short note. MTM residents have no move-out date until they give notice.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 4},
     "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor (or maintenance, by its Entry Date) is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Measurements Needed lists floorplans (type + sq ft) that still need a measurements file, with their vacant and upcoming units.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 5},
     "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 3, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents. Denied: applicants whose Screen is set to Denied (they leave every other tab, the calendar, Check In and the move-in lists).", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
     "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "rev": 3, "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and asks you to confirm twice. Export a backup first.", "An add-only file (one marked \"mode\": \"add\") only adds residents who aren't already listed (same unit and name) and never changes or removes anyone; uploading it twice adds nothing the second time."]},
@@ -21254,7 +21325,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-lease-questions": {"title": "Ask Questions About the Sample Lease", "icon": "\u2753", "category": "Lease", "steps": ["Open the Lease tab and click \"Upload sample lease\" to load the current lease PDF (only needed when a new version comes out).", "The lease text is shared with the team, so everyone can ask questions after one upload; the PDF itself stays in the browser that uploaded it.", "Type a question in the bar (e.g. \"What is the late fee?\", \"How long can guests stay?\") and press Enter, or click an example.", "The answer quotes the matching sentences with the section and page. \"Read the whole section\" shows the full paragraph, and \"Open page\" opens the PDF there.", "\"Also see\" lists other sections that mention the same thing \u2014 click one to see its answer."]},
     "builtin-new-lease": {"title": "Fill Out a New Lease", "icon": "🖊️", "category": "Lease", "steps": ["Complete the resident's Welcome Letter first — the Lease tab pulls from it and from Residents.", "Open the Lease tab and search for the resident by unit or name.", "Each section (Lease Terms, Cover Sheet, Animal, Buyout, Inventory, Parking, Rent Concession, Special Provisions) shows the values to enter.", "Click the copy button next to any value to copy it, then paste it into the lease.", "For a renewal, check \"Select if Renewal Lease\" — the new dates start the day after the current lease ends.", "Click × next to the search to clear the selection."]},
     "builtin-mmr-traffic": {"title": "Record Weekly Traffic for the MMR", "icon": "🚶", "category": "Admin", "steps": ["Go to Property › Reports › MMR › Weekly Traffic Detail.", "For each reason, write one sentence per show, starting with the prospect's first and last name and ending with a period.", "Each sentence that starts with a name counts as one show; follow-up sentences about the same prospect don't add to the count.", "Tours finished with Tour › Today's Tours › Complete Tour are added automatically: a sentence from their filters (e.g. \"looking for a 1-Bed in November, under $2,500\") under Future (over 30 days), or Future (over 90 Days) for a later move-in. Specific Notes like \"not sure about moving\" put it under the matching reason instead.", "Weekly Stats › Total Weekly Traffic shows whether it matches the shows counted here, and the Notes column lists the names being counted so you can remove one.", "Download New MMR replaces last week's numbers in the uploaded file."], "rev": 5},
-    "builtin-mmr-weekly": {"title": "Fill In the Weekly MMR from Reports", "icon": "📊", "category": "Admin", "steps": ["Go to Property › Reports › MMR. Upload last week's MMR file under \"Upload Previous Week's MMR\" — the export keeps its formatting.", "Set the Date to this week's Sunday (it fills in the next Sunday on upload); a red alert shows if it isn't.", "Weekly reports: click \"Upload Weekly Reports\" on Saturday and pick all five at once (any file names, any order): BoxScore Summary, Unit Vacancy and the three DataGridExports (Notices, Expiring, Renewals). \"Show reports\" lists each one with where to find it in Yardi (✎ edits that note).", "The status reads \"5/5 uploaded — proceed with review below\" when all are in. Fields they fill turn green.", "If the uploaded reports are over 3 days old, the Weekly reports card says so, and opening MMR asks whether to upload this week’s (Upload now opens the file picker).", "Rent Ready = Vacant Unrented Ready + Vacant Rented Ready from Unit Vacancy. Notices, Leases Expiring and Leases Renewed count the month after the Date; changing the Date re-counts them.", "The Notes column shows which units or prospect names each number counts, for checking by hand. It's for reference only and never goes into the downloaded file.", "New Leases: Suggested New Leases from the reports and Residents can be added with one click. Unit Renewals are entered by hand (the report dates are when a renewal was processed, not when it starts).", "Click \"Download New MMR\" — the stats, new rows and traffic are written into last week's file.", "\"Clear All\" starts a new week (keeps Model/Guest Suite and Down Units). It also clears automatically every Monday at 9:00 am MT, keeping a backup of last week."], "rev": 6},
+    "builtin-mmr-weekly": {"title": "Fill In the Weekly MMR from Reports", "icon": "📊", "category": "Admin", "steps": ["Go to Property › Reports › MMR. Upload last week's MMR file under \"Upload Previous Week's MMR\" — the export keeps its formatting.", "Set the Date to this week's Sunday (it fills in the next Sunday on upload); a red alert shows if it isn't.", "Weekly reports: click \"Upload Weekly Reports\" on Saturday and pick all five at once (any file names, any order): BoxScore Summary, Unit Vacancy and the three DataGridExports (Notices, Expiring, Renewals). \"Show reports\" lists each one with where to find it in Yardi (✎ edits that note).", "The status reads \"5/5 uploaded — proceed with review below\" when all are in. Fields they fill turn green.", "If the uploaded reports are over 3 days old, the Weekly reports card says so, and opening MMR asks whether to upload this week’s (Upload now opens the file picker).", "Rent Ready = Vacant Unrented Ready + Vacant Rented Ready from Unit Vacancy. Notices, Leases Expiring and Leases Renewed count the month after the Date; changing the Date re-counts them.", "The Notes column shows which units or prospect names each number counts, for checking by hand. It's for reference only and never goes into the downloaded file.", "New Leases: Suggested New Leases from the reports and Residents can be added with one click. Unit Renewals are entered by hand (the report dates are when a renewal was processed, not when it starts).", "Click \"Download New MMR\" — the stats, new rows and traffic are written into last week's file, saved as \"MMR - 12_20_2026 - REVE.xlsx\" (month_day_year from the Date). The file name shows next to the button; Copy puts it on the clipboard (e.g. for an email subject).", "\"Clear All\" starts a new week (keeps Model/Guest Suite and Down Units). It also clears automatically every Monday at 9:00 am MT, keeping a backup of last week."], "rev": 7},
     "builtin-blueprints": {"title": "Measure and Search Blueprints", "icon": "📐", "category": "Admin", "steps": ["Go to Admin > Blueprints and click \"Open Blueprint PDF\". The file stays in this browser only and reopens next time; it is never uploaded.", "Traced units, sheet scales and measurements are shared with the team through the backend: anyone who opens the same PDF file (same name and size) sees them, and changes sync about every 25 seconds.", "Read the PDF check: \"Vector drawing\" + \"Real text\" means search and dimension reading work. A scanned set can still be measured.", "Pick a sheet on the left. Zoom with \u2212/+ or Ctrl/\u2318 + scroll; drag to pan.", "Set the sheet's scale: choose the printed scale (e.g. 1/4\" = 1'-0\"), or click Calibrate, click both ends of a known dimension (e.g. 43'-7\") and type it. Enlarged plans and details have their own scale.", "Length: click two points. Area: click each corner and click the first point again to get square feet. Zoom in for precise clicks.", "Clicks snap to the drawn corners (green square). Hold Ctrl to move freely without snapping, Shift to keep the line perfectly straight across or up/down (snapping then only sets the length), or Ctrl+Shift for both.", "Edit: drag any orange corner of a traced outline or measurement to move it, or click one corner, then a second corner on the same outline, click the new corners and finish on the second one to redraw that stretch. Delete removes a selected corner.", "Load a trace: pick a unit you traced (on any sheet) from \"Load a trace\u2026\" to copy it onto this sheet under a new name, then drag it into place with Move unit (its nearest corner snaps to the drawn lines). Rotate 90\u00b0 and Mirror handle mirrored units.", "Search any text (unit number, sheet number, a dimension) and click a result to jump to it.", "\"Dimensions on this sheet\" lists every dimension string in inches; tick several to add up a chain along a wall.", "Unit area takeoff: name the unit, enter its known sq ft and what it's measured to, click \"Trace outer boundary\" and click around the outside of its walls, then trace the inside face of the walls. The table shows each boundary's area and which one the known sq ft matches.", "\"Create blank floorplan\" draws a plain line floorplan from the outer and inner traces (the part of the inner trace outside the outer one is labeled Balcony). Download it, or click \"Use as this unit\u2019s floorplan\" to save it to Documents \u203a Floorplans and place the traced shape exactly on it, then add the measurements with \"Place traced shape on floorplan\".", "For a marketing floorplan image, use \"Open Blueprint PDF or Floorplan Image\" or pick one from \"Or open a site floorplan\", enter the known sq ft and trace just the outer boundary.", "To put the traced shape on a 2D floorplan: under \"Floorplan image with measurements\", choose a site floorplan or upload one, then click \"Place traced shape on floorplan\". Drag the shape onto the walls, resize from its corner square, rotate or mirror as needed, and click \"Download PNG\". Wall lengths always come from the blueprint."]},
     "builtin-commissions": {"title": "Run Commissions for the Pay Period", "icon": "💼", "category": "Admin", "steps": ["Go to Property › Reports › Commissions and check the Current pay period (change its start date if needed).", "Review Suggested Move-Ins (residents moving in this pay period): + adds one officially, × rejects it.", "Add anything missing with \"+ Add Move-In\" or \"+ Add Renewal\", or use \"Import Renewals\" with the Resident Activity Detail export.", "Optional: upload last period's Commissions file to keep its formatting.", "Click \"Export to Excel\" — only officially added Move-Ins and Renewals are included."], "rev": 4},
     "builtin-pcard": {"title": "Reconcile the PCard", "icon": "💳", "category": "Admin", "steps": ["Go to Property › Reports › PCard and click \"Upload Previous PCard File (.xlsx/.xls)\". The file stays in your browser tab only and is never saved.", "Optional: \"Upload GL Code File (.pdf/.xls/.xlsx)\" with the Chart of Accounts (a PDF needs selectable text). It stays in this browser and lets GL codes fill in automatically.", "Choose \"Add to the file's existing items\" to continue the current sheet, or \"Clear the file's items\" to start fresh.", "Click \"+ Add Item\" for each charge: Date, GL Code, To, Amount and For. With a GL file, a clear match fills in (green); otherwise the cell turns yellow with a short list to pick from. Specific phrases in For (e.g. \"carpet cleaning\") count most, and codes you pick are remembered per vendor.", "Several lines from one receipt: put the receipt total in To on the first line (e.g. \"Home Depot ($70.76)\") and type \" in To on the next lines. They stay together under it, and their Date is written as \" too.", "Enter the first line's part of the receipt; the next \" line shows what's left in gray (e.g. 45.72). It isn't saved — press Enter in that Amount box to use it, or type your own. The summary under the table says whether each split receipt adds up.", "Check \"Items being added\" under the items already in the file: it shows the exact rows, dates and \" marks the export will write (new rows highlighted). Items are sorted by date, so an earlier-dated item can land between existing ones.", "Use the cards on the right: Pre-Tax → Adjusted Total, $ per Item × # of Items, and a standard Calculator (click the keys, or click the card and type). \"+ Add as item\" drops the result in as a new item.", "Click \"Export to Excel\". The approval date is set to today and the rest of the file is unchanged. When asked, clear the exported items so they aren't added twice next time."], "rev": 6},
@@ -24103,10 +24174,13 @@ function doorHideTip() { document.getElementById('doorTip').style.display = 'non
 // "Agent for this entry": the signed-in agent, with ✓ to confirm or ✎ to pick
 // someone else (entries are sometimes added for another agent).
 // Resolves to the chosen name, or null when cancelled.
-function agentConfirm(what) {
+// opts.transfer: also asks "Transfer?" (New Resident) and resolves with
+// { agent, transfer } instead of the agent's name.
+function agentConfirm(what, opts) {
     const me = agentSignedIn();
     const names = (typeof AGENTS !== 'undefined' ? AGENTS : WAITLIST_AGENT_PRESETS).slice();
-    if (!me) return Promise.resolve('');
+    const withTransfer = !!(opts && opts.transfer);
+    if (!me && !withTransfer) return Promise.resolve('');
     return new Promise(resolve => {
         const m = document.createElement('div');
         m.className = 'vault-modal door-dialog agent-confirm';
@@ -24120,10 +24194,12 @@ function agentConfirm(what) {
                 <button type="button" class="ac-edit" title="Change the agent" aria-label="Change the agent">&#9998;</button>
                 <button type="submit" class="ac-ok" title="Confirm" aria-label="Confirm">&#10003;</button>
             </div>
+            ${withTransfer ? `<label class="ac-transfer"><input type="checkbox" class="ac-transfer-cb"> <span><b>Transfer</b> \u2014 a current resident moving to a new unit (Agent becomes TRANSFER)</span></label>` : ''}
             <div class="vault-modal-foot"><button type="button" class="btn small door-dialog-cancel">Cancel</button></div>
         </form>`;
         const sel = m.querySelector('.ac-select');
-        const done = v => { m.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+        if (!me) { sel.hidden = false; m.querySelector('.ac-name').hidden = true; m.querySelector('.ac-edit').hidden = true; }
+        const done = v => { m.remove(); document.removeEventListener('keydown', onKey, true); resolve(v === null || !withTransfer ? v : { agent: v, transfer: m.querySelector('.ac-transfer-cb').checked }); };
         const onKey = e => { if (e.key === 'Escape') done(null); };
         document.addEventListener('keydown', onKey, true);
         m.querySelector('.ac-edit').onclick = () => { sel.hidden = false; m.querySelector('.ac-name').hidden = true; m.querySelector('.ac-edit').hidden = true; sel.focus(); };
