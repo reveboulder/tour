@@ -4745,3 +4745,18 @@ tr.gs-spot > td { background: rgba(222, 84, 38, .10) !important; box-shadow: ins
 tr.gs-spot > td:first-child { box-shadow: inset 3px 3px 0 var(--reve-orange, #de5426), inset 0 -3px 0 var(--reve-orange, #de5426); }
 tr.gs-spot > td:last-child { box-shadow: inset -3px 3px 0 var(--reve-orange, #de5426), inset 0 -3px 0 var(--reve-orange, #de5426); }
 @keyframes gsSpotRow { 0%, 78% { opacity: 1; } 100% { box-shadow: none; } }
+
+/* New Resident › Transfer checkbox */
+.ac-transfer { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 2px; font-size: 13px; color: var(--ink-soft); cursor: pointer; text-align: left; }
+.ac-transfer input { margin-top: 2px; accent-color: var(--reve-orange, #de5426); width: 16px; height: 16px; flex: none; }
+.ac-transfer b { color: var(--ink); }
+
+/* MMR: the new file's name with a Copy button */
+.mmr-fname { display: inline-flex; align-items: center; gap: 6px; flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 12px; background: #fff; max-width: 100%; }
+.mmr-fname code { font-family: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mmr-fname-copy { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 999px; background: #f4f0ea; color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; padding: 4px 10px; cursor: pointer; }
+.mmr-fname-copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.mmr-fname-copy:hover { background: rgba(222,84,38,.12); color: var(--reve-orange, #de5426); }
+.mmr-fname-copy.copied { background: #dcf3e3; color: #2e7d4f; }
+body.dark-mode .mmr-fname { background: var(--dm-card, #1f1e1c); border-color: rgba(255,255,255,.12); }
+body.dark-mode .mmr-fname-copy { background: rgba(255,255,255,.08); }

@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.242",
+  "date": "2026-12-19",
+  "title": "MMR file name and Copy; New Resident transfers",
+  "notes": [
+   "MMR: the download is named like \"MMR - 12_20_2026 - REVE\", shown next to Download New MMR with a Copy button.",
+   "New Resident: a Transfer checkbox sets the Agent to TRANSFER; once the unit and name are in, the resident's current row in their old unit is set to Transfer to the new unit (with a short confirmation), so they aren't listed twice."
+  ]
+ },
+ {
   "v": "1.241",
   "date": "2026-12-19",
   "title": "Denied applicants; search finds the exact spot; event vendors",

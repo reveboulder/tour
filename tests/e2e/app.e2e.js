@@ -498,6 +498,23 @@ async function check(name, fn) {
             await p.evaluate(() => { delete RESIDENT_ROWS.e2eDen; resSubTab = 'active'; });
         });
 
+        await check('MMR file name "MMR - MM_DD_YYYY - REVE" with Copy; New Resident › Transfer marks the old Active row Transfer to the new unit', async () => {
+            const name = await p.evaluate(() => { const d = document.getElementById('mmrDate'), old = d.value; d.value = '2026-12-20'; d.dispatchEvent(new Event('change')); const n = document.getElementById('mmrFileName').textContent; d.value = old; d.dispatchEvent(new Event('change')); return n; });
+            assert.equal(name, 'MMR - 12_20_2026 - REVE');
+            await p.evaluate(() => { RESIDENT_ROWS.e2eOld = { unit: '1204', first: 'Pat', last: 'Mover', moveInDate: '2026-06-01', leaseTerm: '12', movedIn: true }; switchTab('residents'); resSubTab = 'active'; renderResidents(); });
+            await p.click('#residentAddBtn');
+            const cb = await p.$('.ac-transfer-cb');
+            if (cb) { await cb.check(); await p.click('.ac-ok'); } else { await p.evaluate(() => { const id = residentAddRow({ agent: 'TRANSFER' }, 'unit'); RES_TRANSFER_PENDING.add(id); }); }
+            const nid = await p.evaluate(() => [...RES_TRANSFER_PENDING][0]);
+            assert.equal(await p.evaluate(id => RESIDENT_ROWS[id].agent, nid), 'TRANSFER');
+            const row = `#residentsBody tr[data-row="${nid}"]`;
+            await p.fill(row + ' [data-field="unit"]', '1310'); await p.fill(row + ' [data-field="first"]', 'pat'); await p.fill(row + ' [data-field="last"]', 'Mover');
+            await p.waitForFunction(() => RESIDENT_ROWS.e2eOld.specialStatus === 'TRANSFER', null, { timeout: 5000 });
+            assert.equal(await p.evaluate(() => RESIDENT_ROWS.e2eOld.statusDetail), '1310');
+            assert.match(await p.textContent('.res-transfer-toast'), /Transfer to 1310/);
+            await p.evaluate(id => { delete RESIDENT_ROWS.e2eOld; delete RESIDENT_ROWS[id]; renderResidents(); }, nid);
+        });
+
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4, 5, 6, 7]).map(c => c.length).join('+')), '3+2+2');
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4]).map(c => c.length).join('+')), '2+2');
