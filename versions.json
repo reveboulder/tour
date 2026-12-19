@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.244",
+  "date": "2026-12-19",
+  "title": "MMR: Effective Rent and concessions carry over",
+  "notes": [
+   "MMR: Effective Rent and concession amounts written as \"$2,179\" (e.g. added from Residents) now reach the downloaded file; \"--\" counts as no concession.",
+   "New leases added from Residents are filled in as plain numbers."
+  ]
+ },
+ {
   "v": "1.243",
   "date": "2026-12-19",
   "title": "Promo only for 12-month leases",
