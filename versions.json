@@ -1,5 +1,13 @@
 [
  {
+  "v": "1.243",
+  "date": "2026-12-19",
+  "title": "Promo only for 12-month leases",
+  "notes": [
+   "Residents: with a Term of 11 months or less, Promo fills in as \"--\" and no promo is suggested (promos need a 12-month minimum lease)."
+  ]
+ },
+ {
   "v": "1.242",
   "date": "2026-12-19",
   "title": "MMR file name and Copy; New Resident transfers",
