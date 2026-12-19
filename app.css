@@ -2193,6 +2193,7 @@
     .res-search-row { margin: 0 0 8px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     /* Sub-tabs keep their shape and scroll sideways if they don't fit. */
     .res-subtab-row { gap: 14px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+    @media (min-width: 701px) { .res-subtab-row { flex-wrap: wrap; row-gap: 8px; overflow-x: visible; } }
     .res-subtab-row::-webkit-scrollbar { display: none; }
     .res-subtab-row .wl-subtab { flex: none; white-space: nowrap; }
     input.res-search-inline {
@@ -3420,6 +3421,7 @@
     /* Three-tier status coloring on the control itself */
     select.mmr-lease-field.res-tier-pending { background: #ffe0d6; border-color: #de5426; }
     select.mmr-lease-field.res-tier-partial { background: #dcf3e3; border-color: #3d9e5a; }
+    select.mmr-lease-field.res-tier-denied { background: #e9e6e2; border-color: #8a837c; color: #5a534d; }
     select.mmr-lease-field.res-tier-complete { background: #dbe9fb; border-color: #3a72c4; }
     .res-table input[type="checkbox"].res-check.res-tier-pending { accent-color: #de5426; }
     .res-table input[type="checkbox"].res-check.res-tier-complete { accent-color: #3a72c4; }
@@ -4139,6 +4141,7 @@
     body.dark-mode .res-cell-incomplete { background: #5c1f1f !important; }
     body.dark-mode select.mmr-lease-field.res-tier-pending { background: #4a2c1e; border-color: #de5426; color: var(--ink); }
     body.dark-mode select.mmr-lease-field.res-tier-partial { background: #1e3a26; border-color: #3d9e5a; color: var(--ink); }
+    body.dark-mode select.mmr-lease-field.res-tier-denied { background: #2b2927; border-color: #6d6760; color: #b5ada5; }
     body.dark-mode select.mmr-lease-field.res-tier-complete { background: #1c2c44; border-color: #5a8fd6; color: var(--ink); }
     body.dark-mode .res-cell-notice-due { background: #362a52 !important; }
     body.dark-mode .wl-table td.wl-row-label,
@@ -4733,3 +4736,12 @@ body.dark-mode .ev-cal-bar { background: var(--dm-bg, #111); }
 .he-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--ink-soft); margin-top: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
 body.dark-mode .home-events { background: var(--dm-card, #1f1e1c); }
 body.dark-mode .he-item:hover, body.dark-mode .he-date { background: rgba(222,84,38,.18); }
+
+/* Top-bar search: the found item is ringed in orange for a few seconds */
+.gs-spot { outline: 3px solid var(--reve-orange, #de5426); outline-offset: 3px; box-shadow: 0 0 0 8px rgba(222, 84, 38, .16); animation: gsSpot 4.2s ease-out forwards; position: relative; z-index: 2; }
+@keyframes gsSpot { 0%, 78% { outline-color: var(--reve-orange, #de5426); box-shadow: 0 0 0 8px rgba(222, 84, 38, .16); } 100% { outline-color: transparent; box-shadow: 0 0 0 8px rgba(222, 84, 38, 0); } }
+tr.gs-spot { outline: none; box-shadow: none; animation: none; }
+tr.gs-spot > td { background: rgba(222, 84, 38, .10) !important; box-shadow: inset 0 3px 0 var(--reve-orange, #de5426), inset 0 -3px 0 var(--reve-orange, #de5426); animation: gsSpotRow 4.2s ease-out forwards; }
+tr.gs-spot > td:first-child { box-shadow: inset 3px 3px 0 var(--reve-orange, #de5426), inset 0 -3px 0 var(--reve-orange, #de5426); }
+tr.gs-spot > td:last-child { box-shadow: inset -3px 3px 0 var(--reve-orange, #de5426), inset 0 -3px 0 var(--reve-orange, #de5426); }
+@keyframes gsSpotRow { 0%, 78% { opacity: 1; } 100% { box-shadow: none; } }
