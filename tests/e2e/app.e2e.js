@@ -515,6 +515,18 @@ async function check(name, fn) {
             await p.evaluate(id => { delete RESIDENT_ROWS.e2eOld; delete RESIDENT_ROWS[id]; renderResidents(); }, nid);
         });
 
+        await check('Residents: a Term of 11 months or less fills Promo with "--" (promos need 12+ months)', async () => {
+            const r = await p.evaluate(async () => {
+                RESIDENT_ROWS.e2eShort = { unit: '1204', first: 'Short', last: 'Term', moveInDate: '2027-01-10', leaseTerm: '6', promo: '' };
+                RESIDENT_ROWS.e2eKeep = { unit: '1206', first: 'Keep', last: 'Promo', moveInDate: '2027-01-10', leaseTerm: '3', promo: '$500.00' };
+                switchTab('residents'); resSubTab = 'active'; renderResidents(); await new Promise(x => setTimeout(x, 500));
+                const out = [RESIDENT_ROWS.e2eShort.promo, RESIDENT_ROWS.e2eKeep.promo];
+                delete RESIDENT_ROWS.e2eShort; delete RESIDENT_ROWS.e2eKeep; renderResidents();
+                return out;
+            });
+            assert.deepEqual(r, ['--', '$500.00']);
+        });
+
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4, 5, 6, 7]).map(c => c.length).join('+')), '3+2+2');
             assert.equal(await p.evaluate(() => flyerChunks([1, 2, 3, 4]).map(c => c.length).join('+')), '2+2');
