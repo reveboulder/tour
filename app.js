@@ -9134,7 +9134,7 @@ document.addEventListener('click', e => {
         const r = RESIDENT_ROWS[key.slice(3)];
         if (!r) return;
         const u = byUnit[String(r.unit).trim()] || {};
-        mmrNewLeaseController.addRowWithData({ unit: String(r.unit).trim(), dateLeased: r.dateApplied || '', moveIn: r.moveInDate || '', leaseTerm: r.leaseTerm || '', marketRent: u.marketRent || '', effectiveRent: r.rate || '', concession: r.promo || '' });
+        mmrNewLeaseController.addRowWithData({ unit: String(r.unit).trim(), dateLeased: r.dateApplied || '', moveIn: r.moveInDate || '', leaseTerm: r.leaseTerm || '', marketRent: u.marketRent || '', effectiveRent: mmrMoney(r.rate) ? String(mmrMoney(r.rate)) : '', concession: mmrMoney(r.promo) ? String(mmrMoney(r.promo)) : (String(r.promo || '').trim() ? '--' : '') });
     }
     renderMmrSuggested();
 });
@@ -9884,14 +9884,17 @@ function buildWeeklyStatsSheet() {
 // Net Effective Rent = Effective Rent - (Concession / Lease Term), same
 // formula as the source template's K column; Difference % columns match
 // its L/M columns (Market vs. Net, and Market vs. straight Effective).
+// Money typed or filled in any style ("$2,179", "2537.00", "2,179") as a
+// number; "--" (no concession) and blanks are 0.
+function mmrMoney(v) { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '').replace(/^-+$/, '')); return isFinite(n) ? n : 0; }
 function computeUnitLeasingDataRows() {
     const rows = mmrNewLeaseController.getRows();
     return Object.keys(rows).filter(id => !rows[id].deleted).map(id => {
         const r = rows[id];
-        const term = parseFloat(r.leaseTerm) || 0;
-        const market = parseFloat(r.marketRent) || 0;
-        const eff = parseFloat(r.effectiveRent) || 0;
-        const conc = parseFloat(r.concession) || 0;
+        const term = mmrMoney(r.leaseTerm);
+        const market = mmrMoney(r.marketRent);
+        const eff = mmrMoney(r.effectiveRent);
+        const conc = mmrMoney(r.concession);
         const net = term ? (eff - (conc / term)) : eff;
         const diffWithConc = net ? (market / net - 1) : null;
         const diffWithoutConc = eff ? (market / eff - 1) : null;
@@ -9967,9 +9970,9 @@ function computeUnitRenewalDataRows() {
     const rows = mmrRenewalController.getRows();
     return Object.keys(rows).filter(id => !rows[id].deleted).map(id => {
         const r = rows[id];
-        const term = parseFloat(r.leaseTerm) || 0;
-        const prevEff = parseFloat(r.prevEffRent) || 0;
-        const newEff = parseFloat(r.newEffRent) || 0;
+        const term = mmrMoney(r.leaseTerm);
+        const prevEff = mmrMoney(r.prevEffRent);
+        const newEff = mmrMoney(r.newEffRent);
         const conc = 0;
         const net = term ? (newEff - (conc / term)) : newEff;
         const increasePct = net ? (1 - (prevEff / net)) : null;
@@ -20091,7 +20094,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.243';
+const APP_VERSION = '1.244';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }

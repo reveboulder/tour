@@ -501,6 +501,15 @@ async function check(name, fn) {
         await check('MMR file name "MMR - MM_DD_YYYY - REVE" with Copy; New Resident › Transfer marks the old Active row Transfer to the new unit', async () => {
             const name = await p.evaluate(() => { const d = document.getElementById('mmrDate'), old = d.value; d.value = '2026-12-20'; d.dispatchEvent(new Event('change')); const n = document.getElementById('mmrFileName').textContent; d.value = old; d.dispatchEvent(new Event('change')); return n; });
             assert.equal(name, 'MMR - 12_20_2026 - REVE');
+            // Money in any style ("$2,179", "2537.00") reaches the file as numbers; "--" is no concession.
+            const rows = await p.evaluate(() => {
+                const ids = [mmrNewLeaseController.addRowWithData({ unit: '1339', leaseTerm: '15', marketRent: '2607', effectiveRent: '$2,179', concession: '$4,358' }),
+                    mmrNewLeaseController.addRowWithData({ unit: '4246', leaseTerm: '15', marketRent: '3775', effectiveRent: '$3,299', concession: '--' })];
+                const out = computeUnitLeasingDataRows().filter(x => x[0] === '1339' || x[0] === '4246').map(x => [x[0], x[8], x[9]]);
+                const R = mmrNewLeaseController.getRows(); Object.keys(R).forEach(k => { if (['1339', '4246'].includes(R[k].unit)) delete R[k]; });
+                return out;
+            });
+            assert.deepEqual(rows, [['1339', 2179, 4358], ['4246', 3299, '']]);
             await p.evaluate(() => { RESIDENT_ROWS.e2eOld = { unit: '1204', first: 'Pat', last: 'Mover', moveInDate: '2026-06-01', leaseTerm: '12', movedIn: true }; switchTab('residents'); resSubTab = 'active'; renderResidents(); });
             await p.click('#residentAddBtn');
             const cb = await p.$('.ac-transfer-cb');
