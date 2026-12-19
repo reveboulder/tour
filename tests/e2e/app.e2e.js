@@ -454,7 +454,12 @@ async function check(name, fn) {
             // Events: a new event with a tagged vendor, a photo and a shopping list (printed as a PDF).
             await p.evaluate(() => { INFO_LISTS.events.rows = []; switchTab('events'); });
             await p.click('.ev-add');
-            await p.fill('[data-evf-f="title"]', 'E2E Cookie Swap'); await p.selectOption('.ev-vend-add', 'zp');
+            // Event vendors are their own list: "+ Add New Vendor" comes first, then vendors used on earlier events.
+            assert.deepEqual(await p.$$eval('.ev-vend-add option:not([hidden])', e => e.map(o => o.textContent)), ['+ Add New Vendor']);
+            await p.fill('[data-evf-f="title"]', 'E2E Cookie Swap');
+            await p.evaluate(() => { window.__prompt = window.prompt; window.prompt = () => 'Zed Paint'; });
+            await p.selectOption('.ev-vend-add', '__new');
+            await p.evaluate(() => { window.prompt = window.__prompt; });
             const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(10, 10, 100, 100); return c.toDataURL('image/png').split(',')[1]; });
             await p.setInputFiles('.ev-img-up input', { name: 'pic.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await p.waitForTimeout(300);
             await p.click('[data-evf="additem"]'); await p.fill('.ev-shop-row:last-child [data-ev-s="item"]', 'Cookies');
@@ -465,7 +470,32 @@ async function check(name, fn) {
             assert.deepEqual(ev, { title: 'E2E Cookie Swap', vendors: ['Zed Paint'], imgs: 1, inline: false, shop: ['Cookies'] });
             assert.equal(await p.locator('.ev-chip:has-text("E2E Cookie Swap")').count(), 1, 'on the calendar');
             assert.match(await p.textContent('.ev-side'), /This Quarter[\s\S]*E2E Cookie Swap/);
+            // A vendor used before is offered again in the next event's dropdown.
+            await p.click('.ev-add');
+            assert.deepEqual(await p.$$eval('.ev-vend-add option:not([hidden])', e => e.map(o => o.textContent)), ['+ Add New Vendor', 'Zed Paint']);
+            await p.click('[data-evf="x"]');
             await p.evaluate(() => { INFO_LISTS.events.rows = []; INFO_LISTS.services.rows = []; });
+        });
+
+        await check('Dec 19 suggestions: Screen = Denied moves an applicant to the Denied tab; search rings the found document, guide and resident', async () => {
+            const r = await p.evaluate(() => {
+                const iso = d => d.toISOString().slice(0, 10), mi = iso(new Date(Date.now() + 3 * 864e5));
+                RESIDENT_ROWS.e2eDen = { unit: '1308', first: 'Dena', last: 'Denied', moveInDate: mi, screen: 'Denied' };
+                switchTab('residents'); resSubTab = 'active'; renderResidents();
+                const inActive = !!document.querySelector('#residentsBody tr[data-row="e2eDen"]');
+                document.querySelector('[data-res-subtab="denied"]').click();
+                return { inActive, inDenied: !!document.querySelector('#residentsBody tr[data-row="e2eDen"]'), checkIn: resCheckInRows().some(x => x.id === 'e2eDen'), count: document.getElementById('resDeniedCount').textContent };
+            });
+            assert.deepEqual(r, { inActive: false, inDenied: true, checkIn: false, count: '(1)' });
+            for (const [q, group, sel] of [['Trash Policies', 'Documents', '.docs-card.gs-spot, .fp-row.gs-spot'], ['Print Documents', 'How-To guides', '.howto-tile.gs-spot'], ['Dena Denied', 'Residents', 'tr.gs-spot[data-row="e2eDen"], .res-card.gs-spot']]) {
+                await p.evaluate(() => switchTab('home'));
+                await p.click('#gsBtn'); await p.fill('#gsInput', q); await p.waitForTimeout(200);
+                const i = await p.evaluate(g => { const h = [...document.querySelectorAll('.gs-group')].find(x => x.textContent === g); return h && h.nextElementSibling.getAttribute('data-gs'); }, group);
+                assert.ok(i != null, 'result for ' + q);
+                await p.click(`[data-gs="${i}"] .gs-main`);
+                await p.waitForSelector(sel, { timeout: 5000 });
+            }
+            await p.evaluate(() => { delete RESIDENT_ROWS.e2eDen; resSubTab = 'active'; });
         });
 
         await check('Tour: pages spread evenly (7 = 3+2+2) and Each downloads one file per unit', async () => {

@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.241",
+  "date": "2026-12-19",
+  "title": "Denied applicants; search finds the exact spot; event vendors",
+  "notes": [
+   "Residents: Screen can be set to Denied; denied applicants move to a new Denied tab next to Move-Outs and drop out of move-in lists.",
+   "Top-bar search: opening a document, resident, guide, turn or waitlist result scrolls to it and rings it in orange.",
+   "Events: vendors are their own list; the Vendors dropdown starts with + Add New Vendor, then vendors used on earlier events.",
+   "Prospect site: floor buttons and legend now sit inside the map, so Center keeps them in view; the Video Tour button shows which apartment the video is of."
+  ]
+ },
+ {
   "v": "1.240",
   "date": "2026-12-17",
   "title": "Print in every Documents sub-tab",

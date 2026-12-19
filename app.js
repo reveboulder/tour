@@ -11779,7 +11779,7 @@ const RESIDENT_FIELDS = [
     { key: 'leaseTerm', label: 'Term', type: 'number', w: 52 },
     { key: 'rate', label: 'Rate', type: 'text', currency: true },
     { key: 'promo', label: 'Promo', type: 'text', currency: true },
-    { key: 'screen', label: 'Screen', type: 'select', options: ['', 'Screening', 'Approved', '\u2191'], optionLabels: { '': 'Applied', 'Screening': 'Screening', 'Approved': 'Approved', '\u2191': '\u2191 Uploaded' }, w: 112 },
+    { key: 'screen', label: 'Screen', type: 'select', options: ['', 'Screening', 'Approved', '\u2191', 'Denied'], optionLabels: { '': 'Applied', 'Screening': 'Screening', 'Approved': 'Approved', '\u2191': '\u2191 Uploaded', 'Denied': 'Denied' }, w: 112 },
     { key: 'idCheck', label: 'ID', type: 'checkbox' },
     { key: 'welcomeLetter', label: 'WL', type: 'checkbox' },
     { key: 'lease', label: 'Lease', type: 'select', options: ['', '\u2192', '\u2191'], optionLabels: { '': '-' }, w: 58 },
@@ -11836,6 +11836,7 @@ function residentStatusTier(key, val) {
         return null;
     }
     if (key === 'screen') {
+        if (val === 'Denied') return 'denied';
         if (val === '\u2191') return 'complete';
         if (val === 'Approved') return 'partial';
         return 'pending';
@@ -11847,6 +11848,9 @@ function residentStatusTier(key, val) {
     }
     return null;
 }
+// Screen = Denied: the applicant won't move in. They leave Active, Pending,
+// Notice Req. and Move-Outs (and every move-in list) for the Denied tab.
+function resDenied(r) { return !!r && r.screen === 'Denied'; }
 function residentStatusClass(key, val) {
     const tier = residentStatusTier(key, val);
     return tier ? ` res-tier-${tier}` : '';
@@ -12591,6 +12595,10 @@ function renderResidentsBody() {
         return { id, row, derived: computeResidentDerived(row) };
     });
 
+    const deniedIds = list.filter(x => resDenied(x.row)).map(x => x.id);
+    document.getElementById('resDeniedCount').textContent = `(${deniedIds.length})`;
+    if (resSubTab === 'denied') list = list.filter(x => resDenied(x.row));
+    else list = list.filter(x => !resDenied(x.row));
     const activeIds = list.filter(x => !x.derived.movedOut).map(x => x.id);
     const moveoutIds = list.filter(x => x.derived.movedOut).map(x => x.id);
     const pendingIds = list.filter(x => !x.derived.movedOut && !x.row.movedIn).map(x => x.id);
@@ -12599,9 +12607,11 @@ function renderResidentsBody() {
     document.getElementById('resMoveoutCount').textContent = `(${moveoutIds.length})`;
     document.getElementById('resPendingCount').textContent = `(${pendingIds.length})`;
     document.getElementById('resNoticeReqCount').textContent = `(${noticeReqIds.length})`;
-    renderResidentTrackers(list);
+    if (resSubTab === 'denied') { document.getElementById('resActiveCount').textContent = `(${Object.keys(RESIDENT_ROWS).filter(id => !RESIDENT_ROWS[id].deleted && !resDenied(RESIDENT_ROWS[id]) && !computeResidentDerived(RESIDENT_ROWS[id]).movedOut).length})`; }
+    else renderResidentTrackers(list);
 
     list = list.filter(x => {
+        if (resSubTab === 'denied') return true;
         if (resSubTab === 'moveouts') return x.derived.movedOut;
         if (resSubTab === 'pending') return !x.derived.movedOut && !x.row.movedIn;
         if (resSubTab === 'noticereq') return resNoticeReqTest(x);
@@ -12739,6 +12749,7 @@ function residentOpenLink(id) {
 const resIsPhone = () => window.matchMedia('(max-width: 700px)').matches;
 let resCardOpen = '';
 function resCardStatus(row, d) {
+    if (resDenied(row)) return ['Denied', 'out'];
     if (d.movedOut) return ['Moved out', 'out'];
     if (row.specialStatus) return [row.specialStatus, 'notice'];
     if (row.movedIn) return ['Moved in', 'in'];
@@ -12752,7 +12763,7 @@ function resCardHtml(id, row, d) {
     const done = RESIDENT_CHECKLIST_KEYS.filter(k => row[k]).length;
     const dots = RESIDENT_CHECKLIST_KEYS.map(k => { const f = RESIDENT_FIELDS.find(x => x.key === k); return `<span class="rc-dot${row[k] ? ' on' : ''}${!row[k] && residentStepIncomplete(row, k) ? ' due' : ''}" title="${escapeAttr(f ? f.label : k)}"></span>`; }).join('');
     // The steps still to do, as tags under the status (overdue ones in red).
-    const missing = d.movedOut ? '' : (() => {
+    const missing = d.movedOut || resDenied(row) ? '' : (() => {
         const todo = RESIDENT_CHECKLIST_KEYS.filter(k => !row[k]);
         return todo.length ? `<span class="rc-miss">${todo.map(k => `<span class="rc-tag${residentStepIncomplete(row, k) ? ' due' : ''}">${escapeHtml(RES_STEP_NAMES[k] || k)}</span>`).join('')}</span>` : '';
     })();
@@ -13101,7 +13112,7 @@ function resIsoDay(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).pa
 function resCheckInRows() {
     const t = new Date(), from = resIsoDay(t), to = resIsoDay(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 14));
     return Object.keys(RESIDENT_ROWS).map(id => ({ id, r: RESIDENT_ROWS[id] }))
-        .filter(({ r }) => !r.deleted && !r.movedIn && r.moveInDate && r.moveInDate >= from && r.moveInDate <= to)
+        .filter(({ r }) => !r.deleted && !resDenied(r) && !r.movedIn && r.moveInDate && r.moveInDate >= from && r.moveInDate <= to)
         .sort((a, b) => a.r.moveInDate.localeCompare(b.r.moveInDate) || String(a.r.unit || '').localeCompare(String(b.r.unit || '')));
 }
 let resCheckInDay = '';
@@ -13219,7 +13230,7 @@ function renderResidentCalendar() {
     const byDay = {};
     Object.keys(RESIDENT_ROWS).forEach(id => {
         const r = RESIDENT_ROWS[id];
-        if (r.deleted || !r.moveInDate || !r.moveInDate.startsWith(prefix)) return;
+        if (r.deleted || resDenied(r) || !r.moveInDate || !r.moveInDate.startsWith(prefix)) return;
         const day = parseInt(r.moveInDate.slice(8, 10), 10);
         (byDay[day] = byDay[day] || []).push({ id, r });
     });
@@ -13244,6 +13255,15 @@ function renderResidentCalendar() {
 }
 // Scrolls the table to a resident's row (showing it first if the
 // current sub-tab, search or filters would hide it) and flashes it.
+// Search spotlight: scrolls a found item to the middle of the screen and
+// rings it in orange for a few seconds (top-bar search results).
+function gsSpot(el) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.querySelectorAll('.gs-spot').forEach(x => { if (x !== el) x.classList.remove('gs-spot'); });
+    el.classList.remove('gs-spot'); void el.offsetWidth; el.classList.add('gs-spot');
+    clearTimeout(el._gsSpotT); el._gsSpotT = setTimeout(() => el.classList.remove('gs-spot'), 4200);
+}
 function residentJumpToRow(id) {
     let tr = document.querySelector(`#residentsBody tr[data-row="${id}"]`);
     if (!tr) {
@@ -13253,13 +13273,16 @@ function residentJumpToRow(id) {
         [...document.querySelectorAll('#residentsHeaderRow [data-filter]')].forEach(el => { el.value = ''; });
         if (typeof updateResidentsFilterCaptionStates === 'function') updateResidentsFilterCaptionStates();
         document.getElementById('residentSearchBar').value = '';
-        resSubTab = computeResidentDerived(row).movedOut ? 'moveouts' : 'active';
+        resSubTab = resDenied(row) ? 'denied' : computeResidentDerived(row).movedOut ? 'moveouts' : 'active';
         [...document.querySelectorAll('[data-res-subtab]')].forEach(b => b.classList.toggle('active', b.getAttribute('data-res-subtab') === resSubTab));
         renderResidentsBody();
         tr = document.querySelector(`#residentsBody tr[data-row="${id}"]`);
-        if (!tr) return;
     }
-    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Phones show cards instead of the table.
+    const card = document.querySelector(`[data-res-card="${id}"]`);
+    if (card && card.offsetParent) { gsSpot(card); return; }
+    if (!tr) return;
+    gsSpot(tr);
     tr.classList.remove('res-row-moved');
     void tr.offsetWidth; // restart the flash animation
     tr.classList.add('res-row-moved');
@@ -13823,7 +13846,7 @@ function turnStatusFor(unit) {
         .filter(i => !(i.id === 'other' && !i.done && !i.dates.length && (!i.vendor || i.vendor === '-')));
     const open = items.filter(i => !i.done);
     const moveIns = [turnDates(row.moveIn)[0]].concat(typeof RESIDENT_ROWS !== 'undefined'
-        ? Object.values(RESIDENT_ROWS).filter(r => r && !r.deleted && !r.movedIn && String(r.unit || '').trim() === unit && r.moveInDate).map(r => r.moveInDate) : [])
+        ? Object.values(RESIDENT_ROWS).filter(r => r && !r.deleted && !resDenied(r) && !r.movedIn && String(r.unit || '').trim() === unit && r.moveInDate).map(r => r.moveInDate) : [])
         .filter(d => d && d >= today).sort();
     const moveIn = moveIns[0] || '';
     if (!open.length) return { state: 'ready', label: 'Ready', title: `Apt ${unit}: every turn item is done.`, moveIn };
@@ -14087,7 +14110,7 @@ function turnJumpToRow(id) {
         tr = document.querySelector(`#turnsBody tr[data-id="${id}"]`);
         if (!tr) return;
     }
-    tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    gsSpot(tr);
     tr.classList.remove('tn-flash'); void tr.offsetWidth; tr.classList.add('tn-flash');
 }
 function turnCalShow(view, date) {
@@ -16318,7 +16341,7 @@ function renderCommSuggested() {
     ]);
     const candidates = Object.keys(RESIDENT_ROWS).filter(id => {
         const r = RESIDENT_ROWS[id];
-        if (r.deleted || !r.moveInDate || existingUnits.has(r.unit)) return false;
+        if (r.deleted || resDenied(r) || !r.moveInDate || existingUnits.has(r.unit)) return false;
         const mi = new Date(r.moveInDate + 'T00:00:00');
         return mi >= start && mi <= end;
     });
@@ -17829,14 +17852,16 @@ function evEdit(L, api, id, date) {
     const c = JSON.parse(JSON.stringify(r ? r.c : { date: date || evIso(new Date()) }));
     c.vendors = c.vendors || []; c.images = c.images || []; c.shop = c.shop || [];
     const removedImgs = [];
-    let vendorsAll = [];
-    try { vendorsAll = INFO_LISTS.services.rows.filter(x => !x.del && x.c && svcKind(x.c) === 'vendor' && x.c.business).map(x => ({ id: x.id, name: x.c.business, type: svcVtypeText(x.c) })).sort((a, b) => a.name.localeCompare(b.name)); } catch (e) {}
+    // Event vendors are their own list (not Services › Vendors): every
+    // vendor named on an event, offered again in this dropdown only.
+    const evVendorsUsed = () => { const seen = {}; api.live().forEach(x => evVendorNames(x.c || {}).forEach(n => { n = String(n).trim(); if (n && !seen[n.toLowerCase()]) seen[n.toLowerCase()] = n; })); return Object.values(seen).sort((a, b) => a.localeCompare(b)); };
+    const vendorOpts = () => `<option value="" selected hidden>Choose a vendor\u2026</option><option value="__new">+ Add New Vendor</option>${evVendorsUsed().map(n => `<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('')}`;
     const m = svcModal('event', `<div class="ev-form-h"><div class="vault-modal-h">${r ? 'Edit event' : 'New event'}</div><button type="button" class="svc-x" data-evf="x" aria-label="Close">&times;</button></div>
         <label>Title<input type="text" data-evf-f="title" value="${escapeAttr(c.title || '')}" placeholder="e.g. Holiday Cookie Swap" autocomplete="off"></label>
         <div class="ev-form-row"><label>Date<input type="date" data-evf-f="date" value="${escapeAttr(c.date || '')}"></label><label title="Optional: for an event over several days">End date<input type="date" data-evf-f="end" value="${escapeAttr(c.end || '')}"></label><label>Time<input type="text" data-evf-f="time" value="${escapeAttr(c.time || '')}" placeholder="e.g. 5–7 PM" autocomplete="off"></label></div>
         <label>Notes<textarea rows="3" data-evf-f="notes" placeholder="Where, who's running it, what to set up…">${escapeHtml(c.notes || '')}</textarea></label>
         <div class="ev-sec"><div class="svc-sec-h">Vendors</div><div class="ev-vend-tags"></div>
-            ${vendorsAll.length ? `<select class="ev-vend-add" aria-label="Tag a vendor"><option value="">+ Tag a vendor…</option>${vendorsAll.map(v => `<option value="${escapeAttr(v.id)}">${escapeHtml(v.name)}${v.type ? ' (' + escapeHtml(v.type) + ')' : ''}</option>`).join('')}</select>` : '<div class="svc-muted" style="font-size:12px;">Add vendors in Property › Services to tag them here.</div>'}</div>
+            <select class="ev-vend-add" aria-label="Add an event vendor">${vendorOpts()}</select></div>
         <div class="ev-sec"><div class="svc-sec-h">Photos</div><div class="ev-imgs"></div><label class="btn small ev-img-up">+ Add photos<input type="file" accept="image/*" multiple hidden></label></div>
         <div class="ev-sec"><div class="svc-sec-h ev-shop-h">Shopping list <button type="button" class="btn small" data-evf="pdf">Print list (PDF)</button></div><div class="ev-shop"></div><button type="button" class="btn small" data-evf="additem">+ Add item</button></div>
         <div class="vault-modal-foot">${r ? '<button type="button" class="btn small" data-evf="del" style="margin-right:auto;color:#c0392b;">Delete</button>' : ''}<button type="button" class="btn small" data-evf="x">Cancel</button><button type="button" class="btn small primary" data-evf="save">Save</button></div>`);
@@ -17852,7 +17877,14 @@ function evEdit(L, api, id, date) {
     };
     drawVendors(); drawImgs(); drawShop();
     const sel = $('.ev-vend-add');
-    if (sel) sel.addEventListener('change', () => { const v = vendorsAll.find(x => x.id === sel.value); if (v && !c.vendors.some(x => x.id === v.id)) c.vendors.push({ id: v.id, name: v.name }); sel.value = ''; drawVendors(); });
+    if (sel) sel.addEventListener('change', () => {
+        let name = sel.value;
+        if (name === '__new') name = (prompt('New event vendor (name):') || '').trim();
+        sel.value = '';
+        if (!name) return;
+        if (!evVendorNames(c).some(n => String(n).toLowerCase() === name.toLowerCase())) c.vendors.push({ name });
+        drawVendors();
+    });
     $('.ev-shop').addEventListener('input', e => { const row = e.target.closest('[data-ev-si]'); if (!row) return; const it = c.shop[+row.dataset.evSi], k = e.target.dataset.evS; it[k] = k === 'done' ? e.target.checked : e.target.value; });
     $('.ev-shop').addEventListener('change', e => { const row = e.target.closest('[data-ev-si]'); if (row && e.target.dataset.evS === 'done') c.shop[+row.dataset.evSi].done = e.target.checked; });
     $('.ev-img-up input').addEventListener('change', async e => {
@@ -19971,7 +20003,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.240';
+const APP_VERSION = '1.241';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21189,6 +21221,7 @@ const HOWTO_BUILTIN_GUIDES = {
     }
 ,
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Click a section to see its pages in the second row (it opens the page you used last there).", "Turns: the unit turn tracker.", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist (prospects and the storage locker waitlist) and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data), Renewals (renewal decisions & offers) and Lockers (rented storage lockers).", "Property: Sitemap (site map, video tours and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup, Email Templates and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO tables, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for agents, the shared backend, Backend Health and the property profile) and Settings (Light/Dark, Refresh, Live/Test mode, Offline Use, Face ID Unlock, Market Rent Schedule). Signing in is the only password.", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 10},
+    "builtin-global-search": {"title": "Search Everything (top bar)", "icon": "🔍", "category": "General", "rev": 1, "steps": ["Click Search in the top bar (or press its magnifier on a phone) and type: a unit (1204), a floor plan (B5), a resident or prospect name, a document, a guide, or a page like \"Renewals\".", "Results are grouped: Units, Residents, Waitlist, Pages, Documents and How-To guides. Use ↑ ↓ and Enter, or click one.", "Opening a result takes you to the exact spot: a document opens its Documents sub-tab and scrolls to the file (Preview cards or Details list), a resident opens the right Residents tab (Active, Move-Outs or Denied) and their row or card, a guide scrolls to its tile in Help › How-To, and turns and waitlist entries scroll to their row.", "The item you searched for is ringed in orange for a few seconds so it's easy to spot."]},
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title. The Owner also sets each agent's Quantum Fiber referral ID (QF referral); the Welcome Letter email attaches the Quantum Fiber flyer with the signed-in agent's ID.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 7},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospect-site": {"title": "Publish Today's Pricing to the Prospect Site", "icon": "🌐", "category": "Leasing", "rev": 1, "steps": ["Upload today's pricing sheet as usual (Tour › Daily pricing sheet › Upload CSV). REVE Office then publishes the available units, move-in dates and rents to the prospect site (reveboulder.github.io/prospect) and confirms \"Prospect site published with pricing as of …\". It shows there in a minute or two.", "Prospects can only view it. Prices show for 48 hours after the sheet was uploaded; after that the site shows availability only, with a note to contact the office, until the next upload.", "A quote on the site (an apartment's prices) is valid for 48 hours from the hour it's viewed, rounded up: viewed at 9:27 AM, valid until 10:00 AM two days later.", "If it says the prospect site isn't set up, or the publish key was refused, the Owner adds a new key in Admin › Settings › Prospect Site (steps in the prospect repo's README). \"Publish now\" there publishes the current sheet again; it doesn't extend the 48 hours."]},
@@ -21215,7 +21248,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both ask you to confirm first.", "Uploads, order and replacements are shared with the whole team."], "rev": 2},
     "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open Residents › Residents and click \"+ New Resident\".", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Screening → Approved → ↑ (uploaded).", "Work through the checklist: ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In and Latch. Pet and Parking take N/A, ONE or TWO; once Moved In is checked, any blank Pet or Parking is set to N/A.", "Once Screen is Approved or uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when the 8 key boxes are done: ID, WL, Ins., M/I Pmt, M/I Folder, Walk-Thru, Moved In and Latch.", "Status: Notice, Renewed, MTM (month-to-month), Transfer, Early Term or Eviction; Status Details holds a short note. MTM residents have no move-out date until they give notice.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 3},
     "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor (or maintenance, by its Entry Date) is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; Measurements Needed lists floorplans (type + sq ft) that still need a measurements file, with their vacant and upcoming units.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 5},
-    "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 2, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents.", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
+    "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 3, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents. Denied: applicants whose Screen is set to Denied (they leave every other tab, the calendar, Check In and the move-in lists).", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
     "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "rev": 3, "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and asks you to confirm twice. Export a backup first.", "An add-only file (one marked \"mode\": \"add\") only adds residents who aren't already listed (same unit and name) and never changes or removes anyone; uploading it twice adds nothing the second time."]},
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "The draft attaches the Move-in Docs, with only your Quantum Fiber flyer: the copy carrying your referral ID (set by the Owner in Admin › Agents). An ID with no copy in Move-in Docs gets one made with that ID; with no ID, the Owner's copy is attached.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."], "rev": 1},
     "builtin-lease-questions": {"title": "Ask Questions About the Sample Lease", "icon": "\u2753", "category": "Lease", "steps": ["Open the Lease tab and click \"Upload sample lease\" to load the current lease PDF (only needed when a new version comes out).", "The lease text is shared with the team, so everyone can ask questions after one upload; the PDF itself stays in the browser that uploaded it.", "Type a question in the bar (e.g. \"What is the late fee?\", \"How long can guests stay?\") and press Enter, or click an example.", "The answer quotes the matching sentences with the section and page. \"Read the whole section\" shows the full paragraph, and \"Open page\" opens the PDF there.", "\"Also see\" lists other sections that mention the same thing \u2014 click one to see its answer."]},
@@ -21236,7 +21269,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 4},
     "builtin-info-tables": {"title": "Use the Admin Tables", "icon": "🗂️", "category": "Admin", "rev": 5, "steps": ["Open Admin and pick a sub-tab: Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail (A–Z, in two rows), with Birthdays, Garden Beds and Storage Lockers on the right (below a line on phones). Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought.", "Storage Lockers: the rented storage lockers; its Waitlist button opens the locker waitlist (Leasing › Waitlist › Storage).", "Services (web services and vendors) and Reports (MMR, Commissions, PCard, Deposit Accounting) are their own pages under Property."]},
     "builtin-services": {"title": "Use Services (Web Services and Vendors)", "icon": "🧰", "category": "Property", "rev": 3, "steps": ["Open Property › Services. Web services are on the left and Vendors on the right (below a divider on phones); + Add Service and + Add Vendor add a card to each. Vendors sit in one even grid (four per row on a computer), ordered by their main Vendor type — Paint, Flooring, Clean, Other, then any without a type — and A–Z within each.", "Click a card for its website, the login saved in Admin › Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support (phone, email, notes), other contacts and How-to buttons.", "Edit changes the details: Type (Web service or Vendor), and for a vendor its Vendor Type (Paint, Flooring, Clean, Other — tick each that applies, and drag them or use ▲ ▼ so the main one is first; it decides where the vendor sits), a logo (drag the frame over it and resize it from the corner, then Use this crop), the Passwords entry name when it differs, and the How-to guides to show (guides whose title names the service show on their own).", "A vendor's Vendor Type puts it in the vendor lists on Turns: Paint vendors under Paint, Flooring under Carpet, Clean under Clean and Other under Other.", "+ Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later."]},
-    "builtin-events": {"title": "Plan Events (Property › Events)", "icon": "🎉", "category": "Property", "rev": 3, "steps": ["Open Property › Events. The calendar scrolls from month to month like Availability: the bar at the top stays in view and names the month you're on, and ‹ › and Today jump between months. Beside it are Next Month, This Quarter and Next Quarter.", "The Upcoming Events card at the top right of the Home page (above Updates) shows the next three events, today's included: click one to open it, or + Add Event.", "Click a day (or + Add Event) to add an event on it, or click an event to open it. Everything is shared with all agents.", "An event has a title, date (and an end date for one over several days), time and notes.", "Vendors: tag the vendors taking part, picked from Property › Services.", "Photos: + Add photos (they're resized and saved with the event); click one to see it full size, × removes it.", "Shopping list: + Add item for each item, its quantity and where to get it; tick items once bought. Print list (PDF) downloads a clean printable list with tick boxes.", "Save keeps the changes; Delete removes the event."]},
+    "builtin-events": {"title": "Plan Events (Property › Events)", "icon": "🎉", "category": "Property", "rev": 4, "steps": ["Open Property › Events. The calendar scrolls from month to month like Availability: the bar at the top stays in view and names the month you're on, and ‹ › and Today jump between months. Beside it are Next Month, This Quarter and Next Quarter.", "The Upcoming Events card at the top right of the Home page (above Updates) shows the next three events, today's included: click one to open it, or + Add Event.", "Click a day (or + Add Event) to add an event on it, or click an event to open it. Everything is shared with all agents.", "An event has a title, date (and an end date for one over several days), time and notes.", "Vendors: pick a vendor from the Vendors dropdown, or choose + Add New Vendor (first in the list) and type its name. Event vendors are their own list, separate from Property › Services: every vendor added to an event is offered again in that dropdown.", "Photos: + Add photos (they're resized and saved with the event); click one to see it full size, × removes it.", "Shopping list: + Add item for each item, its quantity and where to get it; tick items once bought. Print list (PDF) downloads a clean printable list with tick boxes.", "Save keeps the changes; Delete removes the event."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
     "builtin-backend-health": {"title": "Check Backend Health, Clean Up and Back Up", "icon": "🩺", "category": "Admin", "rev": 3, "steps": ["Go to Admin › ⚙ Admin Settings › Backend Health (needs the v8 backend script update, once).", "The bar shows how much of Google Sheets' 10 million cell limit the shared backend uses; it turns amber at 70% and red at 85%. Below it are the items using the most space.", "Clean up removes leftovers only — copies of replaced or removed documents and old pieces of large saves — after making a backup. Current data isn't touched.", "Back up now saves a copy of all shared data to Google Drive › REVE Office › Backups. It also runs automatically when the last backup is a week old; the newest 8 are kept."]},
     "builtin-market-rents": {"title": "Upload and Export the Market Rent Schedule", "icon": "🏷️", "category": "Settings", "steps": ["Export the Market Rent Schedule report (.xlsx) from Yardi.", "Go to Admin › Settings › Market Rent Schedule and click \"Upload Market Rent Schedule\". It's shared with the team.", "The table lists each unit type with its code, unit count, Market Rent, Sq Ft and Occupied units. Click a type to see its unit numbers.", "A red count means Unit Info has a different number of units for that type — fix the unit's Yardi type in Property › Info.", "Market Rent can be edited (edited cells turn yellow); \"Undo Rent Edits\" puts back the uploaded values.", "\"Download Market Rent Schedule\" gives back the same file and formatting, with your edited rents and the totals updated."], "rev": 4},
@@ -21615,7 +21648,11 @@ const SUGG_BUILT = [
     'smxrrz8ccrzhz',   // v1.234 Help › Questions: commissions by agent and dates
     'smxrrge6ntew9',   // v1.234 Turns: Maintenance cells red when overdue
     'smxrrd9ovkrzg',   // v1.234 Services: vendors in an even 4-per-row grid
-    'smxqn1b3bdt0f'    // v1.234 Property › Events
+    'smxqn1b3bdt0f',   // v1.234 Property › Events
+    'smxs24jfguay1',   // v1.241 Events: own vendor list (+ Add New Vendor)
+    'smxup17n5wlwg',   // v1.241 Residents: Screen = Denied + Denied tab
+    'smxupxl12xksv',   // v1.241 Top-bar search scrolls to and rings the result
+    'smxur0gao8d5p'    // v1.241 Prospect site: floor buttons + legend inside the map
 ];
 const SUGG_SEEDS = [
     { id: 'sfuture-res-prefill', created: '2026-12-10T22:00:00.000Z',
@@ -25487,11 +25524,11 @@ try {
         // Documents
         const docs = [];
         (typeof DOC_SECTIONS !== 'undefined' ? DOC_SECTIONS : []).forEach(sec => { try { docsForSection(sec.id, false).forEach(d => { if (hit(norm(`${d.title || ''} ${d.filename || ''} ${sec.label || ''}`))) docs.push({ sec, d }); }); } catch (e) {} });
-        if (docs.length) groups.push(['Documents', docs.slice(0, 6).map(x => item(() => goDocs(x.sec.id), escapeHtml(x.d.title || x.d.filename || 'Document'), escapeHtml(x.sec.label || x.sec.id) + (x.d.filename && x.d.title ? ' · ' + escapeHtml(x.d.filename) : ''))).join('')]);
+        if (docs.length) groups.push(['Documents', docs.slice(0, 6).map(x => item(() => goDocs(x.sec.id, x.d.key), escapeHtml(x.d.title || x.d.filename || 'Document'), escapeHtml(x.sec.label || x.sec.id) + (x.d.filename && x.d.title ? ' · ' + escapeHtml(x.d.filename) : ''))).join('')]);
         // How-To guides
-        const guides = Object.values(typeof HOWTO_GUIDES !== 'undefined' ? HOWTO_GUIDES : {}).filter(g => g && !g.deleted && g.title && hit(norm(g.title + ' ' + (g.category || '') + ' ' + (Array.isArray(g.steps) ? g.steps.join(' ') : ''))))
+        const guides = Object.entries(typeof HOWTO_GUIDES !== 'undefined' ? HOWTO_GUIDES : {}).map(([gid, g]) => g && Object.assign({ _id: gid }, g)).filter(g => g && !g.deleted && g.title && hit(norm(g.title + ' ' + (g.category || '') + ' ' + (Array.isArray(g.steps) ? g.steps.join(' ') : ''))))
             .sort((a, b2) => (hit(norm(b2.title)) ? 1 : 0) - (hit(norm(a.title)) ? 1 : 0)).slice(0, 5);   // title matches first
-        if (guides.length) groups.push(['How-To guides', guides.map(g => item(() => goGuide(g.title), escapeHtml(g.title), escapeHtml(g.category || 'Guide') + (Array.isArray(g.steps) && g.steps[0] ? ' · ' + escapeHtml(String(g.steps[0]).slice(0, 90)) + '…' : ''))).join('')]);
+        if (guides.length) groups.push(['How-To guides', guides.map(g => item(() => goGuide(g.title, g._id), escapeHtml(g.title), escapeHtml(g.category || 'Guide') + (Array.isArray(g.steps) && g.steps[0] ? ' · ' + escapeHtml(String(g.steps[0]).slice(0, 90)) + '…' : ''))).join('')]);
         // Pages and tools
         const pages = GS_PAGES.filter(([t, d, , k]) => hit(norm(t + ' ' + d + ' ' + k))).slice(0, 5);
         if (pages.length) groups.push(['Pages', pages.map(([t, d, go]) => item(() => { close(); go(); window.scrollTo({ top: 0 }); }, escapeHtml(t), escapeHtml(d))).join('')]);
@@ -25500,9 +25537,33 @@ try {
         groups.sort((a, b2) => order.indexOf(a[0]) - order.indexOf(b2[0]));
         out.innerHTML = groups.length ? groups.map(([g, html]) => `<div class="gs-group">${g}</div>${html}`).join('') : '<div class="empty-note">Nothing matches. Try a unit number, a name, or a page like “Renewals”.</div>';
     }
-    function goWaitlist(id) { close(); waitlistSubTab = 'all'; switchTab('waitlist'); renderWaitlist(); setTimeout(() => { const c = document.querySelector(`.waitlist-card[data-row="${id}"]`); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.remove('tn-flash'); void c.offsetWidth; c.classList.add('tn-flash'); } }, 120); }
-    function goDocs(secId) { close(); switchTab('documents'); setTimeout(() => { const bt = document.querySelector(`[data-docs-section="${secId}"]`); if (bt) bt.click(); }, 120); }
-    function goGuide(title) { close(); switchTab('howto'); helpSubTab = 'howto'; renderHelpSubTab(); setTimeout(() => { const i = document.getElementById('howtoSearchBar'); if (i) { i.value = title; i.dispatchEvent(new Event('input', { bubbles: true })); } }, 80); }
+    function goWaitlist(id) { close(); waitlistSubTab = 'all'; switchTab('waitlist'); renderWaitlist(); setTimeout(() => { const c = document.querySelector(`.waitlist-card[data-row="${id}"]`); if (c) { gsSpot(c); c.classList.remove('tn-flash'); void c.offsetWidth; c.classList.add('tn-flash'); } }, 120); }
+    // Opens the document's sub-tab, then scrolls to the file and rings it (Preview cards or Details rows).
+    function goDocs(secId, key) {
+        close(); switchTab('documents');
+        setTimeout(() => {
+            const bt = document.querySelector(`[data-docs-section="${secId}"]`); if (bt) bt.click();
+            if (!key) return;
+            setTimeout(() => {
+                const sel = `#docsGrid [data-docs-key="${CSS.escape(key)}"], #otherList [data-other-key="${CSS.escape(key)}"]`;
+                const el = [...document.querySelectorAll(sel)].find(x => x.offsetParent);
+                gsSpot(el);
+            }, 150);
+        }, 120);
+    }
+    // Opens Help › How-To with the full list, scrolls to the guide's tile and rings it.
+    function goGuide(title, id) {
+        close(); switchTab('howto'); helpSubTab = 'howto'; renderHelpSubTab();
+        setTimeout(() => {
+            const i = document.getElementById('howtoSearchBar');
+            if (i) { i.value = ''; }
+            howtoActiveCategory = null;
+            if (typeof renderHowTo === 'function') renderHowTo();
+            const tile = id && document.querySelector(`.howto-tile[data-id="${CSS.escape(id)}"]`);
+            if (tile) gsSpot(tile);
+            else if (i) { i.value = title; i.dispatchEvent(new Event('input', { bubbles: true })); }
+        }, 80);
+    }
     function highlight(n) {
         const items = [...out.querySelectorAll('[data-gs]')];
         if (!items.length) return;
@@ -25645,7 +25706,7 @@ function homeUpdates() {
     });
     add(() => {
         const end = today.getTime() + 7 * 86400000;
-        const rows = Object.values(RESIDENT_ROWS || {}).filter(r => r && !r.deleted && !r.movedIn && r.moveInDate).filter(r => { const t = new Date(r.moveInDate + 'T00:00:00').getTime(); return t >= today.getTime() && t <= end; });
+        const rows = Object.values(RESIDENT_ROWS || {}).filter(r => r && !r.deleted && !resDenied(r) && !r.movedIn && r.moveInDate).filter(r => { const t = new Date(r.moveInDate + 'T00:00:00').getTime(); return t >= today.getTime() && t <= end; });
         if (!rows.length) return { icon: 'userplus', title: 'No move-ins in the next 7 days', text: '', go: () => switchTab('residents') };
         return { icon: 'userplus', action: true, title: `${rows.length} move-in${rows.length === 1 ? '' : 's'} in the next 7 days`, text: rows.map(r => r.unit).filter(Boolean).slice(0, 8).join(', '), go: () => switchTab('residents') };
     });
