@@ -415,8 +415,10 @@ async function check(name, fn) {
             await p.evaluate(() => { switchTab('tour'); TOURS.list.push({ id: 'e2einq', name: 'Inq Person' }); toursSave(); renderTourBar(); tourEnter('e2einq'); });
             await p.click('#ttInqBtn');
             await p.fill('#ttInqText', 'Email: inq@example.com; looking for a 1 bed under $2,800, move in Feb 1, 12 months'); await p.waitForTimeout(800);
-            const a = await p.evaluate(() => ({ type: activeTypeFilter.slice(), max: document.getElementById('priceMax').value, units: selectedUnits.length, chips: document.querySelectorAll('#ttInqOut [data-ttinq-rm]').length }));
-            assert.deepEqual(a.type, ['1-Bed']); assert.equal(a.max, '2800'); assert.ok(a.units >= 2 && a.chips === a.units, JSON.stringify(a));
+            const a = await p.evaluate(() => ({ type: activeTypeFilter.slice(), max: document.getElementById('priceMax').value, units: selectedUnits.length, chips: document.querySelectorAll('#ttInqOut [data-ttinq-rm]').length,
+                fit: selectedUnits.every(u => prBeds(byUnit[u]) === 1), why: document.querySelectorAll('#ttInqOut .tt-inq-why div').length }));
+            // Only units meeting the beds and budget are suggested, each with its reason.
+            assert.deepEqual(a.type, ['1-Bed']); assert.equal(a.max, '2800'); assert.ok(a.units >= 1 && a.chips === a.units && a.fit && a.why >= a.units, JSON.stringify(a));
             await p.click('#ttInqProceed'); await p.waitForTimeout(300);
             let steps = 0;
             while (await p.evaluate(() => !!TOUR_SETUP) && steps < 6) { steps++; await p.locator('[data-ts-go]').first().click(); await p.waitForTimeout(200); }
@@ -522,6 +524,21 @@ async function check(name, fn) {
             assert.equal(await p.evaluate(() => RESIDENT_ROWS.e2eOld.statusDetail), '1310');
             assert.match(await p.textContent('.res-transfer-toast'), /Transfer to 1310/);
             await p.evaluate(id => { delete RESIDENT_ROWS.e2eOld; delete RESIDENT_ROWS[id]; renderResidents(); }, nid);
+        });
+
+        await check('Prospects: "Any layout, top floor preferred 1-Bed" suggests only top-floor 1-Beds, each with its reason', async () => {
+            const r = await p.evaluate(() => {
+                const keep = PRICING_SUMMARY; PRICING_SUMMARY = {};
+                UNITS.forEach((u, i) => { if (i % 2) return; const n = Math.round(1500 + (+u.sqft) * 1.4); PRICING_SUMMARY[u.unit] = { available: 'Now', bestPrice: '$' + n, bestTerm: '15 Months', allTerms: { 15: n }, availableSortKey: Date.now() }; });
+                const f = prospectParse('Any layout, top floor preferred 1-Bed'), m = prospectMatches(f);
+                const out = { floors: f.floorsList, picks: m.picks.map(u => [byUnit[u].floor, prBeds(byUnit[u])]), why: m.ranked[0].why, others: m.others.length > 0, mtn: prospectParse('2 bed with mountain views').viewDirs, notGround: prospectParse('not on the ground floor').floorsList };
+                PRICING_SUMMARY = keep; return out;
+            });
+            assert.deepEqual(r.floors, [4]);
+            assert.ok(r.picks.length && r.picks.every(([fl, b]) => fl === '4' && b === 1), JSON.stringify(r.picks));
+            assert.deepEqual(r.why, ['1-Bed', 'top floor (4th)']);
+            assert.ok(r.others);
+            assert.deepEqual(r.mtn, ['west']); assert.deepEqual(r.notGround, [2, 3, 4]);
         });
 
         await check('Residents: a Term of 11 months or less fills Promo with "--" (promos need 12+ months)', async () => {

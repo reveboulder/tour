@@ -2773,7 +2773,11 @@ function ttInqApply(text) {
     document.getElementById('moveInDateFilterInput').value = f.moveInDate ? isoDate(f.moveInDate) : '';
     tourRebuildChips(); updateFilterCaptionStates(); runSearch(); resultsBox.classList.remove('open');
     // Suggested units replace the ones an earlier paste suggested; units added by hand stay.
-    const picks = Object.keys(PRICING_SUMMARY || {}).length ? prospectMatches(f).picks : [];
+    const res = Object.keys(PRICING_SUMMARY || {}).length ? prospectMatches(f) : null;
+    const picks = res ? res.picks : [];
+    // Why each suggested unit was picked (shown under the units).
+    t.inqWhy = {}; picks.forEach(u => { const x = res.ranked.find(y => y.u.unit === u); if (x && x.why && x.why.length) t.inqWhy[u] = x.why; });
+    t.inqRelaxed = res && res.relaxed ? res.relaxed : null;
     const prev = t.inqUnits || [];
     const keep = selectedUnits.filter(u => !prev.includes(u));
     selectedUnits = keep.concat(picks.filter(u => !keep.includes(u)));
@@ -2796,6 +2800,7 @@ function ttInqRender() {
         <div class="tt-inq-units">${noSheet ? '<span class="conc-bad">Upload today’s pricing sheet to suggest units.</span>'
             : units.length ? units.map(u => `<button type="button" class="pr-chip" data-ttinq-rm="${escapeAttr(u)}" title="Remove Apt ${escapeAttr(u)} from this tour">Apt ${escapeHtml(u)} &times;</button>`).join('')
             : '<span class="muted-line">No available unit matches — change the filters or use + Add a unit.</span>'}</div>
+        ${units.some(u => t.inqWhy && t.inqWhy[u]) || t.inqRelaxed ? `<div class="tt-inq-why">${t.inqRelaxed ? `<div class="conc-bad">No available unit matches all of it; not matched: ${escapeHtml(t.inqRelaxed.join(', '))}</div>` : ''}${units.filter(u => t.inqWhy && t.inqWhy[u]).map(u => `<div>\u2713 Apt ${escapeHtml(u)} selected because: ${escapeHtml(t.inqWhy[u].join(' \u00b7 '))}</div>`).join('')}</div>` : ''}
         ${units.length ? `<div class="tt-inq-terms"><span class="muted-line">${inq.termNum ? `Default terms: ${inq.termNum} months and the nearest, beside the best price.` : 'Default terms: each unit’s best rates.'}</span>
             <div class="tt-inq-btns"><button type="button" class="btn primary" id="ttInqDefault">Continue with default</button><button type="button" class="btn" id="ttInqProceed" title="Pick lease terms for each unit, one at a time">Edit Lease Terms &rarr;</button></div></div>` : ''}`;
 }
@@ -20094,7 +20099,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.244';
+const APP_VERSION = '1.245';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21316,7 +21321,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title. The Owner also sets each agent's Quantum Fiber referral ID (QF referral); the Welcome Letter email attaches the Quantum Fiber flyer with the signed-in agent's ID.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 7},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
     "builtin-prospect-site": {"title": "Publish Today's Pricing to the Prospect Site", "icon": "🌐", "category": "Leasing", "rev": 1, "steps": ["Upload today's pricing sheet as usual (Tour › Daily pricing sheet › Upload CSV). REVE Office then publishes the available units, move-in dates and rents to the prospect site (reveboulder.github.io/prospect) and confirms \"Prospect site published with pricing as of …\". It shows there in a minute or two.", "Prospects can only view it. Prices show for 48 hours after the sheet was uploaded; after that the site shows availability only, with a note to contact the office, until the next upload.", "A quote on the site (an apartment's prices) is valid for 48 hours from the hour it's viewed, rounded up: viewed at 9:27 AM, valid until 10:00 AM two days later.", "If it says the prospect site isn't set up, or the publish key was refused, the Owner adds a new key in Admin › Settings › Prospect Site (steps in the prospect repo's README). \"Publish now\" there publishes the current sheet again; it doesn't extend the 48 hours."]},
-    "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS, and website forms that put each label (Name, Email, Phone…) on its own line. Apartments asked for by number (e.g. \"Unit 1332\") are ticked first when available. The name and email are filled in when present (you can type over them).", "Suggested pamphlets lists available units on today's pricing sheet that match the beds, budget and move-in date. The best 2–3 (different floorplans where possible) are ticked; \"Create email draft\" and \"Save to Waitlist\" are at the top of that card. Every other available unit is listed below the matches in the same scrolling box, and the Find a unit box narrows it (e.g. 1204, A3, 2-Bed, Bldg 4); tick any of them, up to 5. The ticked units are shown above the list; click one to untick it. Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Lease terms (under the units): Continue with default uses the lead’s lease term and its nearest terms on every pamphlet (or each unit’s best rates); Proceed steps through the ticked units one at a time to pick each pamphlet’s own terms (the best price always stays).", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Every lead you create an email draft for is saved to the Prospects list at the bottom of the page (shared with the other agents), with the units sent and the date. \"Save to Waitlist\" also adds them (tagged Waitlist), and a tour completed in Today's Tours adds them tagged Toured, with the tour date in the notes. Sending the same person more pamphlets adds to their units. Entries with the same email, phone or name are flagged \"Possible duplicate\" (hover to see which).", "In the list, type notes and a Last contacted note (e.g. \"12/12 called, left VM\"). \"Edit\" lets you change the name, phone, email and date sent, remove a unit (click its ×) or add one (type the unit number and click Add); click Done when finished. \"Add to Waitlist\" moves them to the Waitlist, \"Applied\" starts a new Residents row (name, agent, Date Applied today and their move-in), and \"Cancel\" deletes them from the list.", "Prospect link (under the two buttons, Link on each saved prospect, and Link next to PDF / Printable / Each on the Tour page, using the units added there and the Tour filters) makes a link to the Available Apartments page (reveboulder.github.io/prospect) with their apartments starred and highlighted and the filters set to what they asked for. Tick \"Greet them by first name\" for \"Hello, NAME\". The email draft includes the link when \"Include an Available Apartments link\" is ticked; Today's Tours › Complete Tour offers the same two options.", "Clear empties the top of the page; the saved list stays."], "rev": 9},
+    "builtin-prospects": {"title": "Reply to a New Lead (Prospects)", "icon": "📨", "category": "Leasing", "steps": ["Open Leasing › Prospects (or Home › Leasing › Reply to a lead).", "Paste the whole lead email, or just type what they asked for in plain words (e.g. \"one bedroom and one bath January\", \"2 bed under $3k, 6 months, has a dog\"). Bedrooms, baths, move-in month or date, budget, lease length, pets and amenities are picked up either way, as are lead-email fields like MOVE-IN, BUDGET and BEDS, and website forms that put each label (Name, Email, Phone…) on its own line. Apartments asked for by number (e.g. \"Unit 1332\") are ticked first when available. The name and email are filled in when present (you can type over them).", "Preferences are filters: beds, budget, floor level (\"top floor\", \"2nd or 3rd floor\", \"not ground floor\", \"upper floor\"), view (\"mountain view\" = west-facing, \"south facing\", \"sunrise\" = east), size (\"at least 900 sq ft\"), floor plan (\"B5\"; \"any layout\" sets none), a den, and building (\"Bldg 4\" or its street). Only units that meet all of them are Matches; when none does, the fewest, least important are dropped and \"not matched\" says which.", "Suggested pamphlets lists those matches (best timing and price first). The best 2–3 (different floorplans where possible) are ticked, and each match says why (e.g. \"✓ Selected because: 1-Bed · top floor (4th)\"); other units say what they don't match. Today's Tours › Inquiry Information shows the same reasons. \"Create email draft\" and \"Save to Waitlist\" are at the top of that card. Every other available unit is listed below the matches in the same scrolling box, and the Find a unit box narrows it (e.g. 1204, A3, 2-Bed, Bldg 4); tick any of them, up to 5. The ticked units are shown above the list; click one to untick it. Rents shown are for the lead's lease term when they gave one.", "\"Save to Waitlist\" adds the lead to the Waitlist (name, contact, beds, budget, move-in and a summary), after you confirm the agent.", "Lease terms (under the units): Continue with default uses the lead’s lease term and its nearest terms on every pamphlet (or each unit’s best rates); Proceed steps through the ticked units one at a time to pick each pamphlet’s own terms (the best price always stays).", "Click \"Create email draft\": a draft with the subject \"REVE Boulder Inquiry\", the standard reply, the ticked pamphlets (set to the lead's lease term and its nearest terms) and the REVE fee sheet from Documents is downloaded — open it to review and send.", "The reply wording is the \"Inquiry reply (Prospects)\" email template in Property › Documents › Email Templates.", "Every lead you create an email draft for is saved to the Prospects list at the bottom of the page (shared with the other agents), with the units sent and the date. \"Save to Waitlist\" also adds them (tagged Waitlist), and a tour completed in Today's Tours adds them tagged Toured, with the tour date in the notes. Sending the same person more pamphlets adds to their units. Entries with the same email, phone or name are flagged \"Possible duplicate\" (hover to see which).", "In the list, type notes and a Last contacted note (e.g. \"12/12 called, left VM\"). \"Edit\" lets you change the name, phone, email and date sent, remove a unit (click its ×) or add one (type the unit number and click Add); click Done when finished. \"Add to Waitlist\" moves them to the Waitlist, \"Applied\" starts a new Residents row (name, agent, Date Applied today and their move-in), and \"Cancel\" deletes them from the list.", "Prospect link (under the two buttons, Link on each saved prospect, and Link next to PDF / Printable / Each on the Tour page, using the units added there and the Tour filters) makes a link to the Available Apartments page (reveboulder.github.io/prospect) with their apartments starred and highlighted and the filters set to what they asked for. Tick \"Greet them by first name\" for \"Hello, NAME\". The email draft includes the link when \"Include an Available Apartments link\" is ticked; Today's Tours › Complete Tour offers the same two options.", "Clear empties the top of the page; the saved list stays."], "rev": 10},
     "builtin-search-filters": {"title": "Use the Search Filters (Tour, Availability, Expiring)", "icon": "🔎", "category": "Tour", "steps": ["The round filter icons sit in Tour's left menu (they narrow the search bar above the pamphlet), above the calendar on Availability, and above the list on Expiring.", "Click an icon to open its options, then click as many options as you like — the list updates as you pick. Click outside (or the icon again) to close it.", "Move-In: \"Move-in before\" shows units available on or before that date; add an optional \"Move-in after\" date for a range (e.g. after Dec 1, before Jan 15). On Expiring it filters by lease end date.", "Search by Lease Term (Availability, top of the left menu): pick a term (3–15 months) to switch the calendar to a list of every available unit with its rent for that term, the four nearest terms in smaller type, specs, availability, turn status, best price, $/sq ft and the concession's effective rent. The filters below still narrow the list, and Price filters on that term's rent. Open in Tour opens the unit with that term and its three nearest in the lease-term slots. \"Back to calendar\" returns.", "Beds: Studio, 1-Bed, 2-Bed, 3-Bed, Townhome or Live/Work (A7 and A9 count as 1-Bed with Den). Floorplan: specific plans (e.g. B5). Floor and Building narrow by location.", "Price and Sq Ft (Tour and Availability): enter a Min, a Max, or both.", "Amenity: Mountain View, Corner Unit or Balcony. Status (Expiring only): Notice, Current or Renewed.", "On Tour, once filters are set, matching units from the Expiring report also show — grayed — below the available ones, as possible upcoming options.", "An active filter shows your choice under its icon. Filters combine — a unit has to match all of them. Click \"Clear filters\" to reset everything, including the move-in dates.", "Tip: on Tour, typing an exact unit number always puts that unit at the top of the results, even if it is filtered out or not in today's pricing sheet."], "rev": 6},
     "builtin-pricing-concession": {"title": "Set the Current Concession", "icon": "🏷️", "category": "Tour", "steps": ["On the Tour tab, find \"Current Concession\" at the top of the left panel and click Update Concession.", "Concession Terms: the plain-language special shown on the Tour tab and flyers (e.g. \"6 weeks free on vacant one-bed units or 4 weeks free on all else\"). It's read into rules for you — shown under the box, with \"Fill rules from terms\" to copy them into the rule boxes; while the rule boxes are empty, the terms are used as the rules. Additional Notes are for agents only.", "Up to 3 rules, checked in order. For each, pick Weeks or $ Off and enter the amount: a single digit is read as weeks, a bigger number as dollars (a $ is added). Click the other tile to switch, e.g. for 10 weeks.", "Qualifying Units, in plain words: unit numbers (1204, 1338), floorplans (A9), types (studio, one-bed, 1 bed, 1BR, 2 bedrooms, townhome, live/work, LW, PH), availability (vacant, immediate, available now, move-in ready), floor (4th floor), building (building 3), or amenity (mountain view, corner, balcony). Words in one entry combine — \"vacant one-bed units\" means 1-beds available now; commas or \"or\" list alternatives. \"All else\", \"everything else\" or \"the rest\" covers every unit not in an earlier rule — put that one last.", "The line under each rule shows what it means and which units it covers, and flags any number that isn't a unit.", "Click \"Save Updated Concession\" — it's shared with the team and applies automatically when a matching unit is opened on Tour.", "Concession History, at the bottom of the page, keeps every concession that was replaced, with the dates it applied (added to replaced). Residents uses it to suggest the Promo for the Date Applied.", "On each flyer, \"Show concession calculator on flyer\" and \"Concession (weeks free, or $ amount off)\" control what that flyer shows; type 4 for weeks or $1500 for dollars.", "The calculator uses the unit's 3 cheapest 12–15 month rates: weeks free take that many weeks of rent off, a $ amount is taken off the whole lease, and both are shown as the effective monthly payment."], "rev": 4},
     "builtin-compare-units": {"title": "Put Several Units on One Flyer", "icon": "🗂️", "category": "Tour", "rev": 5, "steps": ["Open the first unit on the Tour tab as usual.", "Click \"+ Add unit\" next to the search bar (or \"+ Add a unit\" in the left menu): the full unit list opens, narrowed by the filters on the left. Pick the next unit, then Continue on its setup page.", "Each pamphlet has a header bar (on screen only, never printed): click Apt to edit that unit, toggle Concession, Lease terms (reopens the setup page with every 3–15 month rate), or download just that unit's PDF / Printable.", "Drag a pamphlet's bar (☰) onto another to change the order, or use ◀ ▶. The order is used in the downloads.", "The PDF and Printable icons at the bottom of the left menu (next to Reset) download every unit in one file, in that order: up to 3 per page, spread evenly (7 units = 3 + 2 + 2). To send each unit as its own file instead, click Each and choose \"Download each as a PDF\" or \"Download each as Printable\". Remove a unit under \"Units in this pamphlet\"."]},
@@ -25901,7 +25906,7 @@ const PR_LABELS = [
     ['commute', 'COMMUTE'], ['source', 'LEAD SOURCE|SOURCE'], ['property', 'PROPERTY NAME|PROPERTY'], ['phone', 'PHONE'], ['email', 'EMAIL'],
     ['name', 'FULL NAME|NAME'], ['occupants', 'OCCUPANTS'], ['income', 'INCOME|MONTHLY INCOME'], ['credit', 'CREDIT SCORE|CREDIT'], ['parking', 'PARKING'], ['message', 'MESSAGE|COMMENTS']
 ];
-const PR_FIELD_NAMES = { unitsAsked: 'Asked about', moveIn: 'Move-in', budget: 'Budget', beds: 'Beds', baths: 'Baths', pets: 'Pets', amenities: 'Amenities', location: 'Location', term: 'Lease term', urgency: 'Urgency', commute: 'Commute', source: 'Lead source', phone: 'Phone', occupants: 'Occupants', income: 'Income', credit: 'Credit', parking: 'Parking', message: 'Message' };
+const PR_FIELD_NAMES = { unitsAsked: 'Asked about', moveIn: 'Move-in', budget: 'Budget', beds: 'Beds', baths: 'Baths', floorPref: 'Floor', viewPref: 'View', sqftPref: 'Size', bldgPref: 'Building', fpPref: 'Floor plan', denPref: 'Den', pets: 'Pets', amenities: 'Amenities', location: 'Location', term: 'Lease term', urgency: 'Urgency', commute: 'Commute', source: 'Lead source', phone: 'Phone', occupants: 'Occupants', income: 'Income', credit: 'Credit', parking: 'Parking', message: 'Message' };
 const PR_NUMS = { zero: 0, a: 1, an: 1, one: 1, single: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15 };
 const PR_NUM_RE = Object.keys(PR_NUMS).filter(k => k !== 'a' && k !== 'an').join('|');
 function prNum(x) { const v = String(x || '').toLowerCase(); return PR_NUMS[v] !== undefined ? PR_NUMS[v] : parseFloat(v); }
@@ -26027,7 +26032,60 @@ function prospectParse(text) {
         if (am.length) f.amenities = am.join(', ');
     }
     if (!f.name) { const nm2 = /\b(?:my name is|this is|i am|i'm)\s+([A-Z][a-z'.-]+(?:\s+[A-Z][a-z'.-]+)?)/.exec(one); if (nm2) f.name = nm2[1]; }
+    Object.assign(f, prPrefsFrom(one));
     return f;
+}
+// Unit preferences beyond beds / baths / budget: floor level, view,
+// size, building, floor plan and a den. Each becomes a filter in
+// prospectMatches().
+const PR_ORD = { first: 1, '1st': 1, ground: 1, second: 2, '2nd': 2, third: 3, '3rd': 3, fourth: 4, '4th': 4, top: 4 };
+const PR_DIRS = ['north', 'south', 'east', 'west'];
+function prPrefsFrom(one) {
+    const x = String(one || '').toLowerCase(), p = {};
+    // Floor level ("top floor", "2nd or 3rd floor", "upper floor", "not ground floor")
+    let floors = null;
+    const notLow = /\b(?:no|not(?: on)?(?: the)?|avoid(?: the)?|above the)\s+(?:ground|first|1st|bottom|lowest)[- ](?:floor|level)\b/.test(x);
+    if (notLow) floors = [2, 3, 4];
+    else if (/\b(?:top|highest|penthouse)[- ](?:floor|level)s?\b|\bpenthouse\b|\bon top\b/.test(x)) floors = [4];
+    else if (/\b(?:high|higher|upper|upstairs)[- ](?:floor|level)s?\b|\bhigh up\b/.test(x)) floors = [3, 4];
+    else if (/\b(?:low|lower|bottom|lowest)[- ](?:floor|level)s?\b/.test(x)) floors = [1, 2];
+    else {
+        const fl = [];
+        x.replace(/\b(ground|first|1st|second|2nd|third|3rd|fourth|4th)(?:\s*(?:or|and|\/|,)\s*(first|1st|second|2nd|third|3rd|fourth|4th))?[- ](?:floor|level)\b/g, (m0, a, b) => { [a, b].filter(Boolean).forEach(w => { if (!fl.includes(PR_ORD[w])) fl.push(PR_ORD[w]); }); return m0; });
+        x.replace(/\bfloor\s*(?:#|no\.?)?\s*([1-4])\b/g, (m0, n) => { if (!fl.includes(+n)) fl.push(+n); return m0; });
+        if (fl.length) floors = fl.sort();
+    }
+    if (floors) { p.floorsList = floors; p.floorPref = floors.length === 1 && floors[0] === 4 ? 'Top floor (4th)' : floors.map(n => ['', '1st', '2nd', '3rd', '4th'][n]).join(' or ') + ' floor'; }
+    // View / direction ("mountain view", "south facing", "east view", "sunrise")
+    const dirs = [];
+    if (/\bmountains?(?:[- ]view)?s?\b|\bflatirons?\b|\bviews? of the mountains\b|\bsunsets?\b/.test(x) && !/\bno mountain/.test(x)) dirs.push('west');
+    if (/\bsunrises?\b|\bmorning (?:sun|light)\b/.test(x)) dirs.push('east');
+    x.replace(/\b(north|south|east|west)(?:ern)?[- ]?(?:facing|view|views|exposure|side)\b|\bfacing (?:the )?(north|south|east|west)\b/g, (m0, a, b) => { const d = a || b; if (!dirs.includes(d)) dirs.push(d); return m0; });
+    if (dirs.length) { p.viewDirs = dirs; p.viewPref = dirs.map(d => d === 'west' && /mountain|flatiron|sunset/.test(x) ? 'West (mountain view)' : d[0].toUpperCase() + d.slice(1) + ' view').join(' or '); }
+    // Size ("at least 800 sq ft", "900+ sqft", "under 700 square feet")
+    const sq = /\b(at least|minimum(?: of)?|min\.?|over|more than|above|bigger than|larger than|under|less than|below|max(?:imum)?(?: of)?|around|about)?\s*(\d{3,4})\s*(\+)?\s*(?:sq\.?\s?f(?:ee)?t|sqft|square[- ]f(?:ee|oo)t|sf)\b/.exec(x);
+    if (sq) {
+        const n = +sq[2], w = sq[1] || '';
+        if (/under|less|below|max/.test(w)) { p.sqftMax = n; p.sqftPref = 'Up to ' + n + ' sq ft'; }
+        else if (/around|about/.test(w)) { p.sqftMin = Math.round(n * 0.9); p.sqftMax = Math.round(n * 1.1); p.sqftPref = 'About ' + n + ' sq ft'; }
+        else { p.sqftMin = n; p.sqftPref = n + '+ sq ft'; }
+    }
+    // Building ("Bldg 3", "building 4", or its street)
+    const bl = [];
+    x.replace(/\b(?:bldg\.?|building)\s*#?\s*([134])\b/g, (m0, n) => { if (!bl.includes('Bldg ' + n)) bl.push('Bldg ' + n); return m0; });
+    if (/\bpearl (?:pkwy|parkway)\b/.test(x) && !bl.includes('Bldg 1')) bl.push('Bldg 1');
+    if (/\b30th (?:st|street)\b/.test(x) && !bl.includes('Bldg 3')) bl.push('Bldg 3');
+    if (/\bjunction (?:pl|place)\b/.test(x) && !bl.includes('Bldg 4')) bl.push('Bldg 4');
+    if (bl.length) { p.bldgsList = bl; p.bldgPref = bl.join(' or '); }
+    // Floor plan codes they name ("the B5", "A3 layout"); "any layout" adds none.
+    if (typeof UNITS !== 'undefined' && !/\bany (?:layout|floor ?plan|unit type)\b/.test(x)) {
+        const codes = new Set(UNITS.map(u => String(u.floorplan || '').toUpperCase()));
+        const fp = [];
+        String(one).replace(/\b([A-Z]{1,3}\d{1,2})\b/g, (m0, c) => { if (codes.has(c) && !fp.includes(c)) fp.push(c); return m0; });
+        if (fp.length) { p.fpList = fp; p.fpPref = fp.join(' or ') + ' floor plan'; }
+    }
+    if (/\b(?:with|plus|\+|and)\s+(?:a\s+)?den\b|\bden\b/.test(x)) { p.den = true; p.denPref = 'With a den'; }
+    return p;
 }
 function prBeds(u) { if (/^S/i.test(u.floorplan || '')) return 0; const n = parseFloat(String(u.bedBath || '').split('/')[0]); return isNaN(n) ? 0 : Math.floor(n); }
 // Ranked available units for the lead: beds first, then budget, then timing.
@@ -26046,10 +26104,38 @@ function prospectMatches(f) {
         const bathMiss = f.bathsNum && !isNaN(baths) ? Math.abs(baths - f.bathsNum) * 0.6 : 0;
         return over * 8 + timing + bathMiss + (f.budgetNum ? r / f.budgetNum * 0.15 : r / 10000);
     };
-    let pool = f.bedsList ? avail.filter(u => f.bedsList.includes(prBeds(u))) : avail;
-    const relaxed = !!(f.bedsList && !pool.length);
-    if (relaxed) pool = avail;
-    const ranked = pool.map(u => ({ u, rate: rate(u), score: score(u) })).sort((a, b) => a.score - b.score);
+    // Filters, most important first. A unit must pass every one to count as
+    // a match; when none does, the least important are dropped one at a
+    // time (and the reason is shown).
+    const money = n => '$' + Math.round(n).toLocaleString('en-US');
+    const ord = n => ['', '1st', '2nd', '3rd', '4th'][n] || n;
+    const crit = [];
+    if (f.bedsList) crit.push({ label: f.bedsList.map(b => b === 0 ? 'Studio' : b + '-Bed').join(' or '), ok: u => f.bedsList.includes(prBeds(u)), why: u => prBeds(u) === 0 ? 'Studio' : prBeds(u) + '-Bed' });
+    if (f.floorsList) crit.push({ label: f.floorPref, ok: u => f.floorsList.includes(+u.floor), why: u => (+u.floor === 4 && f.floorsList.length === 1 ? 'top floor (4th)' : ord(+u.floor) + ' floor') });
+    if (f.budgetNum) crit.push({ label: 'up to ' + money(f.budgetNum), ok: u => (rate(u) || 0) <= f.budgetNum * 1.03, why: u => money(rate(u) || 0) + (f.termNum ? ' at ' + f.termNum + ' mo' : '') + ' (budget ' + money(f.budgetNum) + ')' });
+    if (f.viewDirs) crit.push({ label: f.viewPref, ok: u => f.viewDirs.some(d => String(u.view || '').toLowerCase().includes(d)), why: u => u.view + '-facing' + (f.viewDirs.includes('west') && /west/i.test(u.view) && /mountain/i.test(f.viewPref) ? ' (mountain side)' : '') });
+    if (f.sqftMin || f.sqftMax) crit.push({ label: f.sqftPref, ok: u => { const n = parseFloat(u.sqft) || 0; return (!f.sqftMin || n >= f.sqftMin) && (!f.sqftMax || n <= f.sqftMax); }, why: u => u.sqft + ' sq ft' });
+    if (f.fpList) crit.push({ label: f.fpPref, ok: u => f.fpList.includes(String(u.floorplan || '').toUpperCase()), why: u => u.floorplan + ' floor plan' });
+    if (f.den) crit.push({ label: 'with a den', ok: u => /\.5/.test(String(u.bedBath || '').split('/')[0]), why: () => 'has a den' });
+    if (f.bldgsList) crit.push({ label: f.bldgPref, ok: u => f.bldgsList.includes(u.bldg), why: u => u.bldg });
+    // Drop as few filters as possible, least important first: every set of
+    // 1 filter, then of 2, ... ordered so later (less important) ones go first.
+    let use = crit.slice(), pool = avail.filter(u => use.every(c => c.ok(u)));
+    let dropped = [];
+    if (!pool.length && crit.length) {
+        const n = crit.length, sets = [];
+        for (let m = 1; m < (1 << n); m++) { const idx = []; for (let i = 0; i < n; i++) if (m & (1 << i)) idx.push(i); sets.push(idx); }
+        const weight = idx => idx.reduce((t, i) => t + Math.pow(2, n - 1 - i), 0);   // dropping an important filter costs more
+        sets.sort((a, b) => a.length - b.length || weight(a) - weight(b));
+        for (const idx of sets) {
+            const keep = crit.filter((c, i) => !idx.includes(i)), pl = avail.filter(u => keep.every(c => c.ok(u)));
+            if (pl.length) { use = keep; pool = pl; dropped = idx.map(i => crit[i].label); break; }
+        }
+        if (!pool.length) { use = []; pool = avail; dropped = crit.map(c => c.label); }
+    }
+    const relaxed = dropped.length ? dropped : false;
+    const reasons = u => use.map(c => c.why(u));
+    const ranked = pool.map(u => ({ u, rate: rate(u), score: score(u), why: reasons(u) })).sort((a, b) => a.score - b.score);
     // Units they asked for by number come first (when available), then the
     // best matches, preferring different floorplans.
     const picks = [], seen = new Set();
@@ -26058,8 +26144,8 @@ function prospectMatches(f) {
     ranked.forEach(x => { if (picks.length < want && !picks.includes(x.u.unit) && !seen.has(x.u.floorplan)) { picks.push(x.u.unit); seen.add(x.u.floorplan); } });
     ranked.forEach(x => { if (picks.length < Math.min(want, picks.length + ranked.length) && !picks.includes(x.u.unit)) picks.push(x.u.unit); });
     // Every other available unit too, so any unit can be picked by hand.
-    const others = relaxed ? [] : avail.filter(u => !pool.includes(u)).map(u => ({ u, rate: rate(u), score: score(u) })).sort((a, b) => a.score - b.score);
-    return { ranked, others, picks, relaxed };
+    const others = avail.filter(u => !pool.includes(u)).map(u => ({ u, rate: rate(u), score: score(u), miss: crit.filter(c => !c.ok(u)).map(c => c.label) })).sort((a, b) => a.score - b.score);
+    return { ranked, others, picks, relaxed, filtered: crit.length > 0 };
 }
 let PR = { f: {}, ranked: [], sel: [], relaxed: false, terms: {} };   // terms: { unit: [term picks] } chosen with Proceed
 function prRender() {
@@ -26076,7 +26162,7 @@ function prRender() {
     if (!Object.keys(PRICING_SUMMARY || {}).length) { box.innerHTML = '<div class="empty-note">Upload today&rsquo;s pricing sheet (Tour › Daily pricing sheet) to match units.</div>'; PR.ranked = []; PR.others = []; PR.sel = []; document.getElementById('prUnitFind').hidden = true; prDraftInfo(); return; }
     const res = prospectMatches(f);
     const sameLead = PR.lastText && PR.lastText === text;
-    PR.ranked = res.ranked; PR.others = res.others; PR.relaxed = res.relaxed;
+    PR.ranked = res.ranked; PR.others = res.others; PR.relaxed = res.relaxed; PR.filtered = res.filtered;
     if (!sameLead) { PR.sel = res.picks.slice(); PR.terms = {}; }
     PR.lastText = text;
     prRenderUnits();
@@ -26088,7 +26174,7 @@ function prUnitRow(x) {
     const f = PR.f || {}, u = x.u, p = PRICING_SUMMARY[u.unit], on = PR.sel.includes(u.unit);
     const over = f.budgetNum && x.rate > f.budgetNum;
     return `<label class="pr-unit${on ? ' on' : ''}"><input type="checkbox" data-pr-unit="${escapeAttr(u.unit)}"${on ? ' checked' : ''}>
-        <span class="pr-u-main"><b>Apt ${escapeHtml(u.unit)}</b> <span class="pr-u-fp">${escapeHtml(u.floorplan)}</span><span class="pr-u-sub">${escapeHtml(bedBathSqftLine(u))} · ${escapeHtml(u.bldg || '')}</span></span>
+        <span class="pr-u-main"><b>Apt ${escapeHtml(u.unit)}</b> <span class="pr-u-fp">${escapeHtml(u.floorplan)}</span><span class="pr-u-sub">${escapeHtml(bedBathSqftLine(u))} · ${escapeHtml(u.bldg || '')} · ${escapeHtml((['', '1st', '2nd', '3rd', '4th'][+u.floor] || u.floor) + ' floor')}${u.view ? ' · ' + escapeHtml(u.view) + ' view' : ''}</span>${x.why && x.why.length ? `<span class="pr-u-why" title="Why this unit matches the lead">\u2713 ${on ? 'Selected because: ' : 'Matches: '}${escapeHtml(x.why.join(' \u00b7 '))}</span>` : x.miss && x.miss.length ? `<span class="pr-u-miss">Doesn\u2019t match: ${escapeHtml(x.miss.join(', '))}</span>` : ''}</span>
         <span class="pr-u-side"><b class="${over ? 'pr-over' : ''}">${x.rate ? '$' + Math.round(x.rate).toLocaleString('en-US') : '\u2014'}</b><span>${f.termNum && p.allTerms && p.allTerms[f.termNum] !== undefined ? f.termNum + ' mo' : 'best rate'} · ${escapeHtml(p.available || '')}</span></span></label>`;
 }
 function prRenderUnits() {
@@ -26100,15 +26186,16 @@ function prRenderUnits() {
     const a = ranked.filter(show), b = others.filter(show);
     const want = prWantText(f);
     const chosen = PR.sel.length ? `<div class="pr-chosen">Selected (${PR.sel.length} of 5): ${PR.sel.map(u => `<button type="button" class="pr-chip" data-pr-unsel="${escapeAttr(u)}" title="Remove Apt ${escapeAttr(u)}">Apt ${escapeHtml(u)} &times;</button>`).join('')}</div>` : '<div class="pr-chosen muted-line">No units selected.</div>';
-    box.innerHTML = (want ? `<div class="pr-want">Looking for: <b>${escapeHtml(want)}</b>${PR.relaxed ? ' <span class="conc-bad">\u2014 no available unit has that many beds; showing all available units</span>' : ''}</div>` : '')
+    box.innerHTML = (want ? `<div class="pr-want">Looking for: <b>${escapeHtml(want)}</b>${PR.relaxed ? ` <span class="conc-bad">\u2014 no available unit matches all of that; not matched: ${escapeHtml(PR.relaxed.join(', '))}</span>` : ''}</div>` : '')
+        + (PR.sel.length && PR.filtered && ranked.length ? '<div class="pr-why-note">Auto-selected units match what the lead asked for \u2014 each one\u2019s reasons are listed under it. Check them before sending.</div>' : '')
         + (ranked.length + others.length ? chosen + `<div class="pr-unit-scroll">`
-            + (a.length ? `<div class="pr-unit-h">${f.bedsList && !PR.relaxed ? 'Matches' : 'Available units'} (${a.length})</div>` + a.map(prUnitRow).join('') : '')
+            + (a.length ? `<div class="pr-unit-h">${PR.filtered ? 'Matches' : 'Available units'} (${a.length})</div>` + a.map(prUnitRow).join('') : '')
             + (b.length ? `<div class="pr-unit-h">Other available units (${b.length})</div>` + b.map(prUnitRow).join('') : '')
             + (!a.length && !b.length ? '<div class="empty-note">No units match that search.</div>' : '') + '</div>'
           : '<div class="empty-note">No available units on today&rsquo;s sheet.</div>');
 }
 function prWantText(f) {
-    return [f.bedsList ? f.bedsList.map(b => b === 0 ? 'Studio' : b + '-Bed').join(' or ') : '', f.bathsNum ? f.bathsNum + '-Bath' : '', f.budgetNum ? 'up to $' + f.budgetNum.toLocaleString('en-US') : '', f.moveInDate ? 'move-in ' + f.moveInDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '', f.termNum ? f.termNum + '-month' : '', f.pets ? 'pet: ' + f.pets : ''].filter(Boolean).join(' \u00b7 ');
+    return [f.bedsList ? f.bedsList.map(b => b === 0 ? 'Studio' : b + '-Bed').join(' or ') : '', f.bathsNum ? f.bathsNum + '-Bath' : '', f.floorPref || '', f.viewPref || '', f.sqftPref || '', f.fpPref || '', f.denPref || '', f.bldgPref || '', f.budgetNum ? 'up to $' + f.budgetNum.toLocaleString('en-US') : '', f.moveInDate ? 'move-in ' + f.moveInDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '', f.termNum ? f.termNum + '-month' : '', f.pets ? 'pet: ' + f.pets : ''].filter(Boolean).join(' \u00b7 ');
 }
 function prDraftInfo() {
     const fees = tourFeesDoc();

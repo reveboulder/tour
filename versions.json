@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.245",
+  "date": "2026-12-22",
+  "title": "Prospects: sharper unit matches, with reasons",
+  "notes": [
+   "Prospects: leads are matched on floor level (e.g. top floor), view (mountain view = west-facing), size, floor plan, den and building as well as beds and budget; only units meeting all of them are suggested.",
+   "Each suggested unit says why it matches, other units say what they miss, and Today's Tours › Inquiry Information shows the same reasons."
+  ]
+ },
+ {
   "v": "1.244",
   "date": "2026-12-19",
   "title": "MMR: Effective Rent and concessions carry over",
