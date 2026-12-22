@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.246",
+  "date": "2026-12-22",
+  "title": "DOOR Updates tracker (temporary)",
+  "notes": [
+   "Admin › DOOR Accounts: upload the DOOR Access Devices CSV to list the active devices that need a firmware update, and tick them off as they're done.",
+   "Turns: a DOOR Updates card replaces Measurements Needed, listing unit locks to update by Vacant now, Upcoming and Not available yet. Measurements still needed stay in Admin › Blueprints."
+  ]
+ },
+ {
   "v": "1.245",
   "date": "2026-12-22",
   "title": "Prospects: sharper unit matches, with reasons",
