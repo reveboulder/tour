@@ -541,6 +541,28 @@ async function check(name, fn) {
             assert.deepEqual(r.mtn, ['west']); assert.deepEqual(r.notGround, [2, 3, 4]);
         });
 
+        await check('DOOR Updates: the Access Devices CSV lists active devices needing firmware; unit locks show on Turns by availability', async () => {
+            const r = await p.evaluate(() => {
+                const csv = 'Door Name,Product Type,Firmware Version,Firmware Upgrade Needed,Device Update Needed,Device Update Reason,Estimated Battery Percentage,Days Since Last Battery Reading,Connection Status,Connection Configuration\n'
+                    + '1-348,C1,C 2.4.1,YES,YES,"GUEST ADDED, KEYCARD ACTIVATED",81,2,Offline,None\n4-424,C1,C 2.4.1,YES,NO,,24,1,Offline,None\n3-208,C1,C 2.3.1,NO,NO,,85,3,Offline,None\n'
+                    + 'B1 Mailroom,R2,R2 5.1.8,YES,YES,GUEST ADDED,HARDWIRED,N/A,Offline,None\nzzz - OLD Package Room,R2,R2 3.0.1,YES,YES,,HARDWIRED,N/A,Offline,None\n';
+                const keep = DOOR_UPD;
+                DOOR_UPD = doorUpdParse(csv, 'test.csv');
+                const out = { active: DOOR_UPD.active, devices: DOOR_UPD.devices.map(d => d.name + '>' + (d.unit || 'common')) };
+                const kp = PRICING_SUMMARY['1348']; PRICING_SUMMARY['1348'] = { available: 'Now', bestPrice: '$2,000', allTerms: {}, availableSortKey: Date.now() - 864e5 };
+                switchTab('turns'); renderDoorUpdates();
+                out.now = [...document.querySelectorAll('#dupList .vtn-unit.now')].map(x => x.textContent);
+                out.common = (document.querySelector('[data-dup-common]') || {}).textContent;
+                if (kp) PRICING_SUMMARY['1348'] = kp; else delete PRICING_SUMMARY['1348'];
+                DOOR_UPD = keep; renderDoorUpdates();
+                return out;
+            });
+            assert.equal(r.active, 4);
+            assert.deepEqual(r.devices, ['1-348>1348', '4-424>4424', 'B1 Mailroom>common']);
+            assert.deepEqual(r.now, ['1348']);
+            assert.match(r.common, /1 common-area device/);
+        });
+
         await check('Residents: a Term of 11 months or less fills Promo with "--" (promos need 12+ months)', async () => {
             const r = await p.evaluate(async () => {
                 RESIDENT_ROWS.e2eShort = { unit: '1204', first: 'Short', last: 'Term', moveInDate: '2027-01-10', leaseTerm: '6', promo: '' };
