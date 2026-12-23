@@ -20185,7 +20185,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.248';
+const APP_VERSION = '1.249';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21403,7 +21403,7 @@ const HOWTO_BUILTIN_GUIDES = {
         "rev": 1
     }
 ,
-    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Click a section to see its pages in the second row (it opens the page you used last there).", "Turns: the unit turn tracker.", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist (prospects and the storage locker waitlist) and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data), Renewals (renewal decisions & offers) and Lockers (rented storage lockers).", "Property: Sitemap (site map, video tours and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup, Email Templates and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO tables, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for agents, the shared backend, Backend Health and the property profile) and Settings (Light/Dark, Refresh, Live/Test mode, Offline Use, Face ID Unlock, Market Rent Schedule). Signing in is the only password.", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update."], "rev": 10},
+    "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Click a section to see its pages in the second row (it opens the page you used last there).", "Turns: the unit turn tracker.", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist (prospects and the storage locker waitlist) and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data), Renewals (renewal decisions & offers) and Lockers (rented storage lockers).", "Property: Sitemap (site map, video tours and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup, Email Templates and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO tables, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for agents, the shared backend, Backend Health and the property profile) and Settings (Light/Dark, Refresh, Live/Test mode, Offline Use, Face ID Unlock, Market Rent Schedule). Signing in is the only password.", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update.", "Long notes in a small text box scroll themselves slowly: on a computer, rest the mouse over the box; on a phone, tap it once (a second tap lets you type). Scrolling it yourself, clicking in, or moving away stops it."], "rev": 11},
     "builtin-door-updates": {"title": "Track DOOR Lock Firmware Updates (temporary)", "icon": "🔑", "category": "Admin", "rev": 1, "steps": ["In DOOR, export Access Devices as a CSV.", "Open Admin › DOOR Accounts and click \"Upload Access Devices CSV\" (above the locked accounts; no passphrase needed). It keeps the active devices that need a firmware update — names starting \"zzz\" or marked inactive/defective are skipped — and shares the list with the team.", "Filter the list: To update, Unit locks, Common areas (doors, gates, elevators) or Updated; Find narrows it. Batteries under 30% are red. Hover a row to see its pending sync reasons.", "Tick Updated once a device's firmware is done; it drops off the lists. A new upload keeps the ticks for devices still listed.", "Turns › DOOR Updates shows the unit locks still to do: Vacant now (bold), Upcoming (with the date) and Not available yet, so they can be done during turns. Click a unit to jump to its device in Admin › DOOR Accounts."]},
     "builtin-global-search": {"title": "Search Everything (top bar)", "icon": "🔍", "category": "General", "rev": 1, "steps": ["Click Search in the top bar (or press its magnifier on a phone) and type: a unit (1204), a floor plan (B5), a resident or prospect name, a document, a guide, or a page like \"Renewals\".", "Results are grouped: Units, Residents, Waitlist, Pages, Documents and How-To guides. Use ↑ ↓ and Enter, or click one.", "Opening a result takes you to the exact spot: a document opens its Documents sub-tab and scrolls to the file (Preview cards or Details list), a resident opens the right Residents tab (Active, Move-Outs or Denied) and their row or card, a guide scrolls to its tile in Help › How-To, and turns and waitlist entries scroll to their row.", "The item you searched for is ringed in orange for a few seconds so it's easy to spot."]},
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title. The Owner also sets each agent's Quantum Fiber referral ID (QF referral); the Welcome Letter email attaches the Quantum Fiber flyer with the signed-in agent's ID.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 7},
@@ -26773,7 +26773,7 @@ function prListRender() {
     // then the actions.
     const bedTxt = b => String(b).replace(/\s*bed(room)?s?$/i, '').split(/\s*(?:\bor\b|,|\/)\s*/i).filter(Boolean).map(x => /^\d+(\.\d)?$/.test(x) ? x + '-Bed' : x).join(' or ');
     const wants = r => [r.beds ? bedTxt(r.beds) : '', r.floorplan || '', r.moveIn ? 'Move-in ' + r.moveIn : '', r.rent ? 'up to ' + r.rent : ''].filter(Boolean).join(' \u00b7 ');
-    const copyBtn = email => `<button type="button" class="prl-copy" data-prl-copy="${escapeAttr(email)}" title="Copy the email address" aria-label="Copy ${escapeAttr(email)}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button>`;
+    const copyBtn = email => `<button type="button" class="prl-copy" data-prl-copy="${escapeAttr(email)}" title="Copy the email address" aria-label="Copy ${escapeAttr(email)}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg></button>`;
     box.innerHTML = `<div class="prl-cards">${rows.map(id => {
         const r = PROSPECT_ROWS[id];
         const dupNames = dups[id] ? [...dups[id]].map(o => PROSPECT_ROWS[o].name || PROSPECT_ROWS[o].email || 'another entry') : [];
@@ -26872,8 +26872,8 @@ document.getElementById('prListBox').addEventListener('click', async e => {
     e.preventDefault();
     const v = b.getAttribute('data-prl-copy'); let ok = false;
     try { await navigator.clipboard.writeText(v); ok = true; } catch (x) { try { const t = document.createElement('textarea'); t.value = v; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (y) {} }
-    b.classList.toggle('copied', ok); b.querySelector('span').textContent = ok ? 'Copied' : 'Copy';
-    setTimeout(() => { b.classList.remove('copied'); b.querySelector('span').textContent = 'Copy'; }, 1500);
+    b.classList.toggle('copied', ok); b.title = ok ? 'Copied' : 'Copy the email address';
+    setTimeout(() => { b.classList.remove('copied'); b.title = 'Copy the email address'; }, 1500);
 });
 function prListAddUnit(id, tr) {
     const inp = tr.querySelector('[data-prl-unit-add]'), msg = tr.querySelector('.prl-msg');
@@ -27806,3 +27806,70 @@ function agentLogRender() {
     const obs = new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; label(); }); });
     document.querySelectorAll(sel).forEach(t => obs.observe(t, { childList: true, subtree: true }));
 })();
+
+/* ---- Slow auto-scroll for text boxes (app-wide) ----
+   A text box with more text than fits scrolls itself slowly, line by
+   line: on a computer while the mouse rests over it; on a phone or tablet
+   after one tap (that tap doesn't open the keyboard; tap again to type).
+   It pauses at the end, then starts over from the top. It stops as soon
+   as you type, click in to edit, scroll it yourself, or move away. */
+(function textAutoScroll() {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let cur = null, raf = 0, last = 0, hold = 0, startT = 0, lastPointer = 'mouse', armedTouch = null;
+    const overflow = el => el && el.scrollHeight > el.clientHeight + 4;
+    const lineH = el => parseFloat(getComputedStyle(el).lineHeight) || 18;
+    function stop() { if (cur) cur.classList.remove('as-scrolling'); cur = null; cancelAnimationFrame(raf); raf = 0; }
+    function step(t) {
+        if (!cur || !document.contains(cur) || document.activeElement === cur) { stop(); return; }
+        if (t < startT) { last = t; raf = requestAnimationFrame(step); return; }   // short delay before moving
+        const dt = Math.min(64, t - (last || t)); last = t;
+        const max = cur.scrollHeight - cur.clientHeight;
+        if (hold) { if (t >= hold) { hold = 0; cur.scrollTop = 0; startT = t + 900; } raf = requestAnimationFrame(step); return; }
+        cur._asPos = (cur._asPos == null ? cur.scrollTop : cur._asPos) + lineH(cur) * 0.9 * dt / 1000;   // about one line a second
+        cur.scrollTop = cur._asPos;
+        if (cur.scrollTop >= max - 1) { cur._asPos = null; hold = t + 1800; }
+        raf = requestAnimationFrame(step);
+    }
+    function start(el, delay) {
+        if (reduce || !overflow(el) || document.activeElement === el) return;
+        if (cur === el) return;
+        stop(); cur = el; el._asPos = null; el.classList.add('as-scrolling');
+        last = 0; hold = 0; startT = performance.now() + delay;
+        raf = requestAnimationFrame(step);
+    }
+    document.addEventListener('pointerdown', e => { lastPointer = e.pointerType || 'mouse'; }, true);
+    // Computer: hover.
+    document.addEventListener('mouseover', e => {
+        if (lastPointer === 'touch') return;
+        const ta = e.target.closest && e.target.closest('textarea');
+        if (ta && ta !== cur) start(ta, 600);
+    });
+    document.addEventListener('mouseout', e => {
+        if (!cur || lastPointer === 'touch') return;
+        const to = e.relatedTarget;
+        if (e.target.closest && e.target.closest('textarea') === cur && !(to && cur.contains(to))) stop();
+    });
+    // Taking over: wheel, typing, clicking in, or touching the text to scroll it.
+    document.addEventListener('wheel', e => { if (cur && cur.contains(e.target)) stop(); }, { passive: true });
+    document.addEventListener('focusin', e => { if (cur && e.target === cur) stop(); });
+    document.addEventListener('keydown', () => { if (cur) stop(); });
+    // Phone / tablet: the first tap on a long, unfocused text box starts the
+    // scroll instead of opening the keyboard; the next tap edits as usual.
+    let tStart = null;
+    document.addEventListener('touchstart', e => {
+        const ta = e.target.closest && e.target.closest('textarea');
+        tStart = ta ? { ta, x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+        if (cur && ta === cur) stop();   // touching it again: you take over
+    }, { passive: true });
+    document.addEventListener('touchend', e => {
+        if (!tStart) return;
+        const ta = tStart.ta, p = e.changedTouches[0], moved = Math.abs(p.clientX - tStart.x) + Math.abs(p.clientY - tStart.y) > 10;
+        tStart = null;
+        if (moved || document.activeElement === ta || !overflow(ta) || reduce) return;
+        if (armedTouch === ta) { armedTouch = null; return; }   // second tap: edit
+        e.preventDefault();                                     // first tap: scroll, no keyboard
+        armedTouch = ta; start(ta, 150);
+    }, { passive: false });
+    document.addEventListener('touchstart', e => { if (armedTouch && !(e.target.closest && e.target.closest('textarea') === armedTouch)) armedTouch = null; }, { passive: true, capture: true });
+})();
+
