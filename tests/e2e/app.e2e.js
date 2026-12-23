@@ -189,15 +189,15 @@ async function check(name, fn) {
             assert.ok(await p.evaluate(o => !PR.sel.includes(o), other), 'chip removes it');
             await p.fill('#prUnitFind', '');
             await p.evaluate(() => prListSave(prLeadFromScreen(), PR.sel, false));
-            const row = '#prListBox tr:has-text("Ana Lead")';
+            const row = '#prListBox .prl-card:has-text("Ana Lead")';
             assert.equal(await p.locator(row).count(), 1, 'saved to the list');
             // Sending the same person more units adds to theirs and sets the date sent.
             await p.evaluate(() => { prListSave({ name: 'Ana Lead', email: 'ANA@example.com' }, ['1204'], true); });
             assert.equal(await p.locator(row).count(), 1, 'same person, one row');
             assert.ok(await p.locator(row + ' .prl-unit', { hasText: '1204' }).count() === 1, 'units sent');
-            assert.match(await p.textContent(row + ' td[data-l="Date sent"]'), /\d+\/\d+\/\d{4}/);
+            assert.match(await p.textContent(row + ' .prl-date'), /\d+\/\d+\/\d{4}/);
             // Edit: change the email, remove a unit, add one (a made-up unit is refused).
-            const er = `#prListBox tr[data-row="${await p.evaluate(() => Object.keys(PROSPECT_ROWS).find(k => PROSPECT_ROWS[k].name === 'Ana Lead' && !PROSPECT_ROWS[k].deleted))}"]`;
+            const er = `#prListBox .prl-card[data-row="${await p.evaluate(() => Object.keys(PROSPECT_ROWS).find(k => PROSPECT_ROWS[k].name === 'Ana Lead' && !PROSPECT_ROWS[k].deleted))}"]`;
             await p.click(er + ' [data-prl-act="edit"]');
             await p.fill(er + ' [data-prl="email"]', 'ana.lead@example.com');
             await p.click(er + ' [data-prl-unit-rm="1204"]');
@@ -215,18 +215,18 @@ async function check(name, fn) {
             assert.ok(w && /1435/.test(w.details) && w.followUp === 'Last contacted: 12/12 called', JSON.stringify(w));
             assert.equal(await p.locator(row).count(), 0, 'moved off the list');
             await p.evaluate(() => { prListSave({ name: 'Bo Applied', email: 'bo@example.com', moveIn: '3/15/2027' }, ['1435'], true); prListSave({ name: 'Cy Cancel', email: 'cy@example.com' }, [], false); });
-            await p.click('#prListBox tr:has-text("Bo Applied") [data-prl-act="applied"]'); await p.waitForTimeout(200);
+            await p.click('#prListBox .prl-card:has-text("Bo Applied") [data-prl-act="applied"]'); await p.waitForTimeout(200);
             await p.click('.agent-confirm .ac-ok'); await p.waitForTimeout(400);
             const res = await p.evaluate(() => { const r = Object.values(RESIDENT_ROWS).find(x => x.first === 'Bo' && x.last === 'Applied'); return r && [r.moveInDate, !!r.dateApplied, document.getElementById('tab-residents').classList.contains('active')]; });
             assert.deepEqual(res, ['2027-03-15', true, true], 'new Residents row');
             await p.evaluate(() => switchTab('prospects')); await p.waitForTimeout(200);
-            assert.equal(await p.locator('#prListBox tr:has-text("Bo Applied")').count(), 0);
-            await p.click('#prListBox tr:has-text("Cy Cancel") [data-prl-act="cancel"]');
+            assert.equal(await p.locator('#prListBox .prl-card:has-text("Bo Applied")').count(), 0);
+            await p.click('#prListBox .prl-card:has-text("Cy Cancel") [data-prl-act="cancel"]');
             await p.click('.vault-modal-foot button[type="submit"]'); await p.waitForTimeout(200);
-            assert.equal(await p.locator('#prListBox tr:has-text("Cy Cancel")').count(), 0, 'deleted');
+            assert.equal(await p.locator('#prListBox .prl-card:has-text("Cy Cancel")').count(), 0, 'deleted');
             assert.equal(await p.evaluate(() => Object.values(PROSPECT_ROWS).filter(r => !r.deleted && /Ana|Bo |Cy /.test(r.name)).length), 0);
             // Riley (Save to Waitlist in the check above) is on the list too, tagged Waitlist.
-            assert.ok(await p.locator('#prListBox tr:has-text("Riley Stone") .prl-tag.wl').count() === 1, 'Save to Waitlist also saves to the list');
+            assert.ok(await p.locator('#prListBox .prl-card:has-text("Riley Stone") .prl-tag.wl').count() === 1, 'Save to Waitlist also saves to the list');
             await p.click('#prClearAll');
         });
         await check('Prospects: a completed tour is saved as Toured; possible duplicates are flagged', async () => {
@@ -241,9 +241,9 @@ async function check(name, fn) {
             assert.equal(t.length, 1, 'saved once');
             assert.ok(t[0].toured && /Toured \d+\/\d+\/\d{4}/.test(t[0].notes) && t[0].units.includes('1435'), JSON.stringify(t[0]));
             assert.equal(await p.locator('#prListBox .prl-tag.toured').count(), 1);
-            assert.equal(await p.locator('#prListBox tr:has-text("Toni Tour") .prl-tag.dup').count(), 2, 'same name flagged');
-            assert.equal(await p.locator('#prListBox tr:has-text("Other") .prl-tag.dup').count(), 2, 'same phone flagged');
-            assert.ok(await p.locator('#prListBox tr:has-text("Toni Tour") .prl-email').count() >= 1, 'email under the name');
+            assert.equal(await p.locator('#prListBox .prl-card:has-text("Toni Tour") .prl-tag.dup').count(), 2, 'same name flagged');
+            assert.equal(await p.locator('#prListBox .prl-card:has-text("Other") .prl-tag.dup').count(), 2, 'same phone flagged');
+            assert.ok(await p.locator('#prListBox .prl-card:has-text("Toni Tour") .prl-email').count() >= 1, 'email under the name');
             if (process.env.PRSHOT) await p.screenshot({ path: process.env.PRSHOT, fullPage: true });
             await p.evaluate(() => { Object.keys(PROSPECT_ROWS).forEach(k => { if (/Toni|Sam/.test(PROSPECT_ROWS[k].name)) delete PROSPECT_ROWS[k]; }); TOURS.list = TOURS.list.filter(x => x.id !== 'e2etoured'); toursSave(); prListRender(); });
         });
@@ -561,6 +561,28 @@ async function check(name, fn) {
             assert.deepEqual(r.devices, ['1-348>1348', '4-424>4424', 'B1 Mailroom>common']);
             assert.deepEqual(r.now, ['1348']);
             assert.match(r.common, /1 common-area device/);
+        });
+
+        await check('Prospects: Upload list adds new prospects as cards and merges people already listed; email has a Copy button', async () => {
+            const r = await p.evaluate(() => {
+                const keep = PROSPECT_ROWS; PROSPECT_ROWS = { e2eKeep: { name: 'Jo Example', email: 'jo@example.com', phone: '303-555-0101', notes: 'Called', units: ['1204'], sent: '2026-12-01', created: '2026-12-01' } };
+                const rows = [{ 'Prospect Name': 'Jo Example', '# of Beds': '2', Floorplan: 'B5', Timeline: 'Jan-27', Notes: 'Mountain views. [Report: 12/20/26 over 30 days]' },
+                    { 'Prospect Name': 'New Person', '# of Beds': '1 or Studio', Floorplan: '', Timeline: 'Feb-27', Notes: 'Top floor. [Report: 12/13/26 over 30 days]' },
+                    { 'Prospect Name': '', '# of Beds': '1', Floorplan: '', Timeline: '', Notes: '' }];
+                const a = prImportRows(rows), b = prImportRows(rows);
+                switchTab('prospects'); prListRender();
+                const jo = PROSPECT_ROWS.e2eKeep, np = Object.values(PROSPECT_ROWS).find(x => x.name === 'New Person');
+                const out = { a, b, jo: [jo.email, jo.phone, jo.beds, jo.floorplan, jo.notes, jo.units.join()], np: [np.beds, np.moveIn, np.created],
+                    cards: document.querySelectorAll('#prListBox .prl-card').length, table: document.querySelectorAll('#prListBox table').length, copy: document.querySelectorAll('#prListBox [data-prl-copy]').length,
+                    order: [...document.querySelectorAll('#prListBox .prl-card .prl-info')].map(x => x.textContent).join('|').search(/Units sent[\s\S]*Date sent/) >= 0 };
+                PROSPECT_ROWS = keep; prListRender();
+                return out;
+            });
+            assert.deepEqual([r.a.added, r.a.merged, r.a.skipped], [1, 1, 1]);
+            assert.deepEqual([r.b.added, r.b.merged, r.b.same], [0, 0, 2], 'the same file again changes nothing');
+            assert.deepEqual(r.jo, ['jo@example.com', '303-555-0101', '2', 'B5', 'Called \u00b7 Mountain views. [Report: 12/20/26 over 30 days]', '1204']);
+            assert.deepEqual(r.np, ['1 or Studio', 'Feb-27', '2026-12-13']);
+            assert.ok(r.cards === 2 && r.table === 0 && r.copy === 1 && r.order, JSON.stringify(r));
         });
 
         await check('Residents: a Term of 11 months or less fills Promo with "--" (promos need 12+ months)', async () => {

@@ -1,5 +1,15 @@
 [
  {
+  "v": "1.247",
+  "date": "2026-12-23",
+  "title": "Prospects: upload a list; compact cards",
+  "notes": [
+   "Prospects: Upload list (.csv or Excel) adds a card for each prospect in the sheet; people already listed are merged (missing details filled in, new notes added), never repeated.",
+   "The list is now compact cards with labels inside each card: contact info, then Units sent and Date sent, with Notes and Last contacted beside them; the email has a Copy button.",
+   "Prospect cards use clean line icons on their buttons, and button labels always fit inside the button."
+  ]
+ },
+ {
   "v": "1.246",
   "date": "2026-12-22",
   "title": "DOOR Updates tracker (temporary)",

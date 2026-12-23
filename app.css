@@ -4786,3 +4786,56 @@ body.dark-mode .tt-inq-why { color: #7fd19b; }
 .dup-low { color: #c0392b; font-weight: 700; }
 .dup-common { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--reve-orange, #de5426); cursor: pointer; }
 body.dark-mode .dup-table th { background: rgba(255,255,255,.06); }
+
+/* Prospects list as compact cards (v1.247): labels inside each card */
+.pr-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.pr-import { cursor: pointer; flex: none; width: auto; }
+.prl-cards { display: flex; flex-direction: column; gap: 6px; }
+.prl-card { display: grid; grid-template-columns: minmax(210px, 1.15fr) minmax(180px, 1.35fr) minmax(150px, 1fr) auto; gap: 4px 12px; align-items: start; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: linear-gradient(180deg, #f8f7f4 0%, #efede8 100%); font-size: 13px; }
+.prl-card.prl-editing { background: rgba(232,119,46,.06); }
+.prl-info { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.prl-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; line-height: 1.25; }
+.prl-name .prl-tags { margin: 0; }
+.prl-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; line-height: 1.3; min-width: 0; }
+.prl-card .prl-sub { display: inline; font-size: 11.5px; color: var(--muted, #6b6762); margin: 0; }
+.prl-line.prl-sub { display: flex; }
+.prl-agent { font-weight: 600; font-size: 11px; border-radius: 4px; padding: 0 5px; }
+.prl-email { font-size: 12px; overflow-wrap: anywhere; }
+.prl-copy { display: inline-flex; align-items: center; gap: 3px; border: 0; background: #fff; border-radius: 999px; padding: 1px 7px; font: inherit; font-size: 10.5px; font-weight: 700; color: var(--ink); cursor: pointer; line-height: 1.5; }
+.prl-copy svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2; }
+.prl-copy:hover { color: var(--reve-orange, #de5426); }
+.prl-copy.copied { background: #dcf3e3; color: #2e7d4f; }
+.prl-h { font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--muted, #6b6762); white-space: nowrap; }
+.prl-sent { margin-top: 2px; }
+.prl-sent .prl-h + .prl-unit, .prl-sent .prl-h + .prl-sub, .prl-sent .prl-h + .prl-date { margin-left: -2px; }
+.prl-sent .prl-h:not(:first-child) { margin-left: 4px; }
+.prl-card .prl-unit { margin: 0; padding: 0 5px; font-size: 11.5px; }
+.prl-date { font-size: 12px; white-space: nowrap; }
+.prl-box { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.prl-card textarea, .prl-card input { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; font-size: 12.5px; background: #fff; }
+.prl-card textarea { resize: vertical; min-height: 40px; padding: 4px 6px; line-height: 1.3; }
+.prl-card .prl-acts { width: auto; display: grid; grid-template-columns: repeat(3, auto); gap: 3px; }
+.prl-card .prl-acts .btn { margin: 0; padding: 3px 8px; font-size: 11.5px; width: 100%; }
+.prl-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 3px 0; }
+.prl-units { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.prl-inline { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.prl-inline input { max-width: 150px; }
+@media (max-width: 860px) {
+  .prl-card { grid-template-columns: 1fr 1fr; }
+  .prl-card .prl-info, .prl-card .prl-acts { grid-column: 1 / -1; }
+  .prl-card .prl-acts { display: flex; flex-wrap: wrap; }
+  .prl-card .prl-acts .btn { width: auto; }
+}
+@media (max-width: 520px) { .prl-card { gap: 3px 8px; padding: 6px 8px; } .prl-card .prl-acts { gap: 3px; flex-wrap: nowrap; } .prl-card .prl-acts .btn { padding: 3px 2px; font-size: 11px; flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: clip; } }
+body.dark-mode .prl-card { background: linear-gradient(180deg, var(--dm-card-alt, #2a2723) 0%, var(--dm-card, #221f1c) 100%); }
+body.dark-mode .prl-card textarea, body.dark-mode .prl-card input { background: var(--dm-card, #221f1c); }
+body.dark-mode .prl-copy { background: rgba(255,255,255,.08); }
+
+/* Prospects cards: line icons, and labels that always stay inside their buttons */
+.prl-ic { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.prl-card .prl-acts .btn, .pr-import { display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; overflow: hidden; min-width: 0; }
+.prl-card .prl-acts .btn > span, .pr-import > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.prl-tag.dup { display: inline-flex; align-items: center; gap: 3px; }
+.prl-tag .prl-ic { width: 10px; height: 10px; }
+@media (max-width: 520px) { .prl-card .prl-acts .prl-ic { display: none; } }
+@media (max-width: 380px) { .prl-card .prl-acts { flex-wrap: wrap !important; } .prl-card .prl-acts .btn { flex: 1 1 30%; } }

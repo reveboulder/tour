@@ -267,7 +267,7 @@ const cellV = (ws, ref) => ws && ws[ref] ? ws[ref].v : undefined;
             await A.evaluate(id => { prListRemove(id); return prListPush(); }, idB); await A.waitForTimeout(300);
             await B.evaluate(() => pullProspectsFromBackend()); await B.waitForTimeout(300);
             assert.equal(await B.evaluate(id => !!PROSPECT_ROWS[id].deleted, idB), true, 'cancel reaches the other device');
-            assert.equal(await B.locator('#prListBox tr:has-text("Pat Example")').count(), 0);
+            assert.equal(await B.locator('#prListBox .prl-card:has-text("Pat Example")').count(), 0);
         });
     } finally {
         await browser.close();
