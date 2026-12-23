@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.249",
+  "date": "2026-12-23",
+  "title": "Text boxes scroll themselves; icon-only copy",
+  "notes": [
+   "Long text in a small box (e.g. Prospects Notes) scrolls slowly by itself: hover over it on a computer, or tap it once on a phone (tap again to type).",
+   "Prospects: the email Copy button is just the icon."
+  ]
+ },
+ {
   "v": "1.248",
   "date": "2026-12-23",
   "title": "Prospects: filter and sort",
