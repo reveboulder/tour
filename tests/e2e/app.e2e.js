@@ -585,6 +585,26 @@ async function check(name, fn) {
             assert.ok(r.cards === 2 && r.table === 0 && r.copy === 1 && r.order, JSON.stringify(r));
         });
 
+        await check('Prospects: filter by beds, timeline and search; sort by move-in', async () => {
+            const r = await p.evaluate(() => {
+                const keep = PROSPECT_ROWS, kf = Object.assign({}, PRL_F);
+                PROSPECT_ROWS = { a: { name: 'Al One', beds: '1', moveIn: 'Jan-27', notes: 'likes A3', created: '2026-12-01' }, b: { name: 'Bo Two', beds: '2 or 3', moveIn: 'Immediate', created: '2026-12-02' },
+                    c: { name: 'Cy Both', beds: '1 or 2', moveIn: 'End of October or early November 2026', created: '2026-12-03' }, d: { name: 'Di Studio', beds: 'Studio', moveIn: 'Flexible', created: '2026-12-04' } };
+                Object.assign(PRL_F, { q: '', beds: [1], when: '', agent: '', status: '', sort: 'movein' });
+                switchTab('prospects'); prListRender();
+                const names = () => [...document.querySelectorAll('#prListBox .prl-name b')].map(x => x.textContent);
+                const out = { oneBedByMoveIn: names(), whens: ['a', 'b', 'c', 'd'].map(k => prlWhen(PROSPECT_ROWS[k]).key) };
+                PRL_F.when = '2027-01'; prListRender(); out.jan = names(); out.shown = document.querySelector('#prListTools .prl-shown').textContent;
+                Object.assign(PRL_F, { beds: [], when: '', q: 'a3' }); prListRender(); out.search = names();
+                PROSPECT_ROWS = keep; Object.assign(PRL_F, kf); prListRender();
+                return out;
+            });
+            assert.deepEqual(r.oneBedByMoveIn, ['Cy Both', 'Al One']);
+            assert.deepEqual(r.whens, ['2027-01', 'now', '2026-10', 'flex']);
+            assert.deepEqual(r.jan, ['Al One']); assert.equal(r.shown, 'Showing 1 of 4');
+            assert.deepEqual(r.search, ['Al One']);
+        });
+
         await check('Residents: a Term of 11 months or less fills Promo with "--" (promos need 12+ months)', async () => {
             const r = await p.evaluate(async () => {
                 RESIDENT_ROWS.e2eShort = { unit: '1204', first: 'Short', last: 'Term', moveInDate: '2027-01-10', leaseTerm: '6', promo: '' };
