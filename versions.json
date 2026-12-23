@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.248",
+  "date": "2026-12-23",
+  "title": "Prospects: filter and sort",
+  "notes": [
+   "Prospects list: search, and filter by Beds, Timeline (move-in month, Now / ASAP, Flexible, Not set), Agent and Status (Toured, Waitlist, Units sent, Contacted…).",
+   "Sort by newest, oldest, move-in soonest, name or beds; the filters are remembered on this device."
+  ]
+ },
+ {
   "v": "1.247",
   "date": "2026-12-23",
   "title": "Prospects: upload a list; compact cards",

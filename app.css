@@ -4839,3 +4839,15 @@ body.dark-mode .prl-copy { background: rgba(255,255,255,.08); }
 .prl-tag .prl-ic { width: 10px; height: 10px; }
 @media (max-width: 520px) { .prl-card .prl-acts .prl-ic { display: none; } }
 @media (max-width: 380px) { .prl-card .prl-acts { flex-wrap: wrap !important; } .prl-card .prl-acts .btn { flex: 1 1 30%; } }
+
+/* Prospects list: filter and sort bar */
+.prl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #faf8f4; position: sticky; top: 0; z-index: 5; }
+.prl-tools .prl-q { flex: 1 1 220px; min-width: 160px; margin: 0; }
+.prl-tools select { width: auto; flex: none; max-width: 190px; padding: 5px 8px; font-size: 12.5px; }
+.prl-beds { display: inline-flex; align-items: center; gap: 4px; }
+.prl-beds .chip { padding: 3px 9px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.prl-beds .chip small { font-size: 10px; opacity: .65; }
+.prl-tools .prl-clear { width: auto; padding: 4px 10px; font-size: 12px; }
+.prl-shown { font-size: 12px; color: var(--muted, #6b6762); margin-left: auto; white-space: nowrap; }
+body.dark-mode .prl-tools { background: var(--dm-card, #1f1e1c); }
+@media (max-width: 700px) { .prl-tools { position: static; } .prl-tools select { flex: 1 1 45%; max-width: none; } .prl-beds { flex: 1 1 100%; } }
