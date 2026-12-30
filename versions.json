@@ -1,5 +1,16 @@
 [
  {
+  "v": "1.250",
+  "date": "2026-12-30",
+  "title": "Property › DOOR: batteries, syncing and firmware",
+  "notes": [
+   "New Property › DOOR tab (all agents): Battery Replacement (at or below 20% plus 1% per day since the last reading) and Sync Needed (no reading for 14+ days) cards, and the device table with building, floor, firmware, battery and availability filters and sorting.",
+   "Upload the full DOOR Access Devices export (all devices) so every battery is tracked; inactive, removed and old devices are skipped.",
+   "Turns › DOOR Updates is now quick links: Update Now, Upcoming, Not Available, plus the batteries to replace.",
+   "The encrypted DOOR Accounts moved into Admin › Passwords as its own collapsible card (same passphrase)."
+  ]
+ },
+ {
   "v": "1.249",
   "date": "2026-12-23",
   "title": "Text boxes scroll themselves; icon-only copy",

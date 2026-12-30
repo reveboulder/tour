@@ -2875,7 +2875,7 @@ document.getElementById('resetBtn').addEventListener('click', () => {
 // of their own, like Concession, light up their section's parent page).
 const NAV_GROUP_OF = { home: 'home', prospects: 'leasing', tour: 'leasing', availability: 'leasing', expiring: 'leasing', waitlist: 'leasing', concession: 'leasing',
     turns: 'turns', residents: 'residents', wl: 'residents', lease: 'residents', renewals: 'residents',
-    media: 'property', documents: 'property', info: 'property', events: 'property', services: 'property', reports: 'property', games: 'property',
+    media: 'property', documents: 'property', info: 'property', door: 'property', events: 'property', services: 'property', reports: 'property', games: 'property',
     howto: 'help', admin: 'admin', settings: 'admin' };
 const NAV_PARENT_TAB = { concession: 'tour' };
 // Page headers: each section page's header shows its section icon, colour and name.
@@ -2944,6 +2944,7 @@ function switchTab(name) {
     if (name === 'renewals') requestAnimationFrame(renewalNotesFitAll);
     if (name === 'services' && typeof INFO_LISTS !== 'undefined' && INFO_LISTS.services) INFO_LISTS.services.render();
     if (name === 'events' && typeof INFO_LISTS !== 'undefined' && INFO_LISTS.events) INFO_LISTS.events.render();
+    if (name === 'door' && typeof doorRenderAll === 'function') doorRenderAll();
     if (name === 'reports' && typeof SECTION_LOCKS !== 'undefined' && SECTION_LOCKS.reports) SECTION_LOCKS.reports.show();
     // Any signed-in agent opens Admin without the Admin password.
     if (name === 'admin' && !adminUnlocked) { if (agentSignedIn()) adminShowContent(); else adminAuthLoad(); }
@@ -3389,17 +3390,27 @@ async function mrsExport() {
     setTimeout(() => { renderMarketRents(); pullMarketRentsFromBackend(); }, 0);
 })();
 
-/* ---- DOOR Updates (temporary) ----
-   Admin › DOOR Accounts › "Upload Access Devices CSV" reads the DOOR
-   Access Devices export and keeps the ACTIVE devices that need a firmware
-   update (names starting "zzz" or marked inactive/defective are skipped).
-   Unit locks ("1-348" = Apt 1348) show on Turns › DOOR Updates by when
-   the unit is free to work on: vacant now, upcoming, not available yet.
-   Shared with the team; ticking Updated drops a device from the lists. */
+/* ---- DOOR (Property › DOOR) ----
+   Reads the DOOR Access Devices export (best: the full, unfiltered
+   "all devices" CSV) and keeps every ACTIVE device: names starting
+   "zzz" / "xxx", or marked inactive, defective, removed, "N/A" or
+   ending in " old" are skipped. Shared with the team; open to all agents.
+   - Battery Replacement: battery % at or below 20 + days since its last
+     reading, when that reading is under 14 days old.
+   - Sync Needed: last reading 14 or more days ago (a sync updates the
+     battery level; the next day's export shows it). Those the battery
+     rule would also catch are marked "battery may be low".
+   - Firmware: devices with "Firmware Upgrade Needed" = YES; ticking
+     Updated drops one from the firmware lists.
+   Unit locks ("1-348" = Apt 1348) also show on Turns › DOOR Updates by
+   when the unit is free: vacant now, upcoming, not available yet. */
 const DOOR_UPD_KEY = 'reve-door-updates', DOOR_UPD_BACKEND_KEY = 'door-updates';
-let DOOR_UPD = null;   // { at, file, active, devices: [{ name, unit, type, fw, battery, days, reason }], done: { name: iso } }
+let DOOR_UPD = null;   // { at, file, active, devices: [{ name, unit, type, fw, fwNeeded, battery, days, reason }], done: { name: iso } }
 try { DOOR_UPD = JSON.parse(localStorage.getItem(DOOR_UPD_KEY) || 'null'); } catch (e) { DOOR_UPD = null; }
-let doorUpdFilter = 'all';
+const DUP_F_KEY = 'reve-door-filters', DUP_F_DEFAULT = { view: 'fw', avail: '', bldg: '', floor: '', fw: '', bat: '', sort: 'name', q: '' };
+let DUP_F = Object.assign({}, DUP_F_DEFAULT);
+try { DUP_F = Object.assign(DUP_F, JSON.parse(localStorage.getItem(DUP_F_KEY) || '{}')); } catch (e) {}
+function dupSaveF() { try { localStorage.setItem(DUP_F_KEY, JSON.stringify(DUP_F)); } catch (e) {} }
 function doorUpdSave(push) {
     try { localStorage.setItem(DOOR_UPD_KEY, JSON.stringify(DOOR_UPD)); } catch (e) {}
     if (push && typeof BACKEND_URL !== 'undefined' && BACKEND_URL && APP_MODE !== 'test') backendPush(DOOR_UPD_BACKEND_KEY, DOOR_UPD);
@@ -3410,127 +3421,205 @@ async function pullDoorUpdatesFromBackend() {
     if (!r || typeof r !== 'object' || !Array.isArray(r.devices)) return;
     if (DOOR_UPD && JSON.stringify(r) === JSON.stringify(DOOR_UPD)) return;
     if (DOOR_UPD && DOOR_UPD.at === r.at) r.done = Object.assign({}, r.done || {}, DOOR_UPD.done || {});   // keep ticks made here meanwhile
-    DOOR_UPD = r; doorUpdSave(false); renderDoorUpdates(); renderDoorUpdAdmin();
+    DOOR_UPD = r; doorUpdSave(false); doorRenderAll();
 }
 // "1-348" -> "1348" (building - floor + number), when that unit exists.
 function doorUpdUnit(name) { const m = /^\s*([134])-(\d{3})\s*$/.exec(name || ''); const u = m ? m[1] + m[2] : ''; return u && typeof byUnit !== 'undefined' && byUnit[u] ? u : ''; }
+function doorInactive(n) {
+    n = String(n || '').trim();
+    return !n || /^(zzz|xxx)/i.test(n) || /\b(inactive|defective|removed)\b/i.test(n) || /^-*\s*n\/?a\s*-*$/i.test(n) || /\sold$/i.test(n);
+}
+function doorDevBldg(d) { const m = /^\s*([1-4])-\d{3}\b/.exec(d.name) || /^\s*B\s?([1-4])/i.exec(d.name); return m ? m[1] : ''; }
+function doorDevFloor(d) {
+    const u = /^\s*[1-4]-(\d)\d{2}\b/.exec(d.name); if (u) return u[1];
+    const p = /\bP\s?([12])\b/i.exec(d.name) || /^B\dP([12])\b/i.exec(d.name); return p ? 'P' + p[1] : '';
+}
+const doorBat = d => /^\d+$/.test(String(d.battery || '').trim()) ? +d.battery : null;
+const doorDays = d => /^\d+$/.test(String(d.days || '').trim()) ? +d.days : null;
+const doorFwNeeded = d => d.fwNeeded !== false;   // older uploads only held firmware devices
+const doorOverRule = d => { const b = doorBat(d); return b !== null && b <= 20 + (doorDays(d) || 0); };
+function doorBatteryLow(d) { return doorOverRule(d) && (doorDays(d) || 0) < 14; }
+function doorSyncNeeded(d) { return doorBat(d) !== null && doorDays(d) !== null && doorDays(d) >= 14; }
+function doorMayBeLow(d) { return doorSyncNeeded(d) && doorOverRule(d); }
+// Unit locks: 'now' (vacant), 'soon' (upcoming, with key = available date) or 'later'.
+function doorAvail(d) {
+    if (!d.unit) return { k: '', key: null };
+    const ps = typeof PRICING_SUMMARY !== 'undefined' ? PRICING_SUMMARY : {}, p = ps[d.unit];
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const key = p && p.availableSortKey !== undefined && isFinite(p.availableSortKey) ? p.availableSortKey : null;
+    return { k: p ? (key === null || key <= today.getTime() ? 'now' : 'soon') : 'later', key };
+}
 function doorUpdParse(text, fileName) {
     const wb = XLSX.read(text, { type: 'string' });
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
     if (!rows.length || !('Door Name' in rows[0]) || !('Firmware Upgrade Needed' in rows[0])) throw new Error('This doesn\u2019t look like a DOOR Access Devices export (needs "Door Name" and "Firmware Upgrade Needed" columns).');
-    const active = rows.filter(r => { const n = String(r['Door Name'] || '').trim(); return n && !/^zzz/i.test(n) && !/\binactive\b|\bdefective\b/i.test(n); });
-    const devices = active.filter(r => /^yes$/i.test(String(r['Firmware Upgrade Needed']).trim())).map(r => {
+    const active = rows.filter(r => !doorInactive(r['Door Name']));
+    const devices = active.map(r => {
         const name = String(r['Door Name']).trim();
-        return { name, unit: doorUpdUnit(name), type: String(r['Product Type'] || '').trim(), fw: String(r['Firmware Version'] || '').trim(),
+        return { name, unit: doorUpdUnit(name), type: String(r['Product Type'] || '').trim(), fw: String(r['Firmware Version'] || '').trim(), fwNeeded: /^yes$/i.test(String(r['Firmware Upgrade Needed']).trim()),
             battery: String(r['Estimated Battery Percentage'] || '').trim(), days: String(r['Days Since Last Battery Reading'] || '').trim(), reason: String(r['Device Update Reason'] || '').trim() };
     }).sort((a, b) => (!!b.unit - !!a.unit) || a.name.localeCompare(b.name, undefined, { numeric: true }));
     return { at: new Date().toISOString(), file: fileName || '', active: active.length, devices, done: {} };
 }
-function doorUpdPending() { return DOOR_UPD ? DOOR_UPD.devices.filter(d => !(DOOR_UPD.done || {})[d.name]) : []; }
-// Turns › DOOR Updates: unit locks still needing the update, by availability.
+function doorUpdPending() { return DOOR_UPD ? DOOR_UPD.devices.filter(d => doorFwNeeded(d) && !(DOOR_UPD.done || {})[d.name]) : []; }
+function doorBatteryList() { return DOOR_UPD ? DOOR_UPD.devices.filter(doorBatteryLow).sort((a, b) => doorBat(a) - doorBat(b) || a.name.localeCompare(b.name, undefined, { numeric: true })) : []; }
+function doorSyncList() { return DOOR_UPD ? DOOR_UPD.devices.filter(doorSyncNeeded).sort((a, b) => doorDays(b) - doorDays(a) || a.name.localeCompare(b.name, undefined, { numeric: true })) : []; }
+const doorDaysTxt = n => n === null ? '\u2014' : n === 0 ? 'today' : n === 1 ? '1 day ago' : n + ' days ago';
+const doorWho = d => d.unit ? `Apt ${d.unit}` : d.name;
+function doorRenderAll() { renderDoorUpdates(); renderDoorCards(); renderDoorUpdAdmin(); }
+// Opens Property › DOOR with the device table filtered (and optionally rings one device).
+function doorOpen(preset, name) {
+    switchTab('door');
+    DUP_F = Object.assign({}, DUP_F_DEFAULT, preset || {}); dupSaveF();
+    renderDoorUpdAdmin();
+    setTimeout(() => {
+        const row = name && [...document.querySelectorAll('#dupAdmin [data-dup-row]')].find(r => r.getAttribute('data-dup-row') === name);
+        if (row && typeof gsSpot === 'function') gsSpot(row); else { const c = document.getElementById(preset && preset.card ? preset.card : 'dupAdmin'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+    }, 120);
+}
+// Turns › DOOR Updates: quick links into the DOOR table, and the batteries to replace.
 function renderDoorUpdates() {
     const list = document.getElementById('dupList');
     if (!list) return;
     const cnt = document.getElementById('dupCount');
-    if (!DOOR_UPD) { cnt.textContent = ''; list.innerHTML = '<div class="vtn-legend" style="padding:4px;">Upload the DOOR Access Devices CSV in Admin \u203a DOOR Accounts to list the locks needing a firmware update.</div>'; return; }
-    const ps = typeof PRICING_SUMMARY !== 'undefined' ? PRICING_SUMMARY : {};
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const pend = doorUpdPending(), units = pend.filter(d => d.unit), common = pend.filter(d => !d.unit);
-    const now = [], soon = [], other = [];
-    units.forEach(d => {
-        const p = ps[d.unit];
-        const key = p && p.availableSortKey !== undefined && isFinite(p.availableSortKey) ? p.availableSortKey : null;
-        if (p && (key === null || key <= today.getTime())) now.push({ d, key });
-        else if (p) soon.push({ d, key });
-        else other.push({ d, key });
-    });
-    now.sort((a, b) => a.d.unit.localeCompare(b.d.unit));
-    soon.sort((a, b) => a.key - b.key || a.d.unit.localeCompare(b.d.unit));
-    other.sort((a, b) => a.d.unit.localeCompare(b.d.unit));
-    const btn = (x, cls) => {
-        const dt = x.key !== null && cls === '' ? new Date(x.key) : null;
-        const tip = `Apt ${x.d.unit} \u2014 lock ${x.d.name}, firmware ${x.d.fw}${x.d.battery ? ', battery ' + x.d.battery + (/^\d+$/.test(x.d.battery) ? '%' : '') : ''}${cls === 'now' ? ' \u2014 vacant now' : dt ? ' \u2014 available ' + dt.toLocaleDateString('en-US') : ''}. Click to see it in Admin \u203a DOOR Accounts.`;
-        return `<button type="button" class="vtn-unit ${cls}" data-dup-dev="${escapeAttr(x.d.name)}" title="${escapeAttr(tip)}">${escapeHtml(x.d.unit)}${dt ? `<small>${dt.getMonth() + 1}/${dt.getDate()}</small>` : ''}</button>`;
-    };
-    const group = (title, arr, cls) => arr.length ? `<div class="vtn-group">${title} (${arr.length})</div><div class="vtn-units">${arr.map(x => btn(x, cls)).join('')}</div>` : '';
-    cnt.textContent = units.length ? `${now.length} now \u00b7 ${units.length} units` : '';
-    list.innerHTML = (units.length
-        ? group('Vacant now', now, 'now') + group('Upcoming', soon, '')
-          + (other.length ? `<details class="dup-later"><summary class="vtn-group">Not available yet (${other.length})</summary><div class="vtn-units">${other.map(x => btn(x, 'other')).join('')}</div></details>` : '')
-          + (Object.keys(ps).length ? '' : '<div class="vtn-legend" style="padding:6px 4px 0;">Upload today\u2019s pricing sheet (Tour tab) to see which of these are vacant.</div>')
-        : '<div class="vtn-legend" style="padding:4px;">Every unit lock is updated.</div>')
-        + (common.length ? `<div class="cmn-none"><button type="button" class="dup-common" data-dup-common="1">+ ${common.length} common-area device${common.length === 1 ? '' : 's'}</button> (doors, gates, elevators)</div>` : '')
-        + `<div class="vtn-legend" style="padding:6px 4px 0;">From ${escapeHtml(DOOR_UPD.file || 'the DOOR export')} \u00b7 ${new Date(DOOR_UPD.at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</div>`;
+    if (!DOOR_UPD) { cnt.textContent = ''; list.innerHTML = '<div class="vtn-legend" style="padding:4px;">Upload the DOOR Access Devices CSV in Property \u203a DOOR to see firmware updates and batteries here.</div>'; return; }
+    const units = doorUpdPending().filter(d => d.unit), n = { now: 0, soon: 0, later: 0 };
+    units.forEach(d => { n[doorAvail(d).k]++; });
+    const bat = doorBatteryList(), sync = doorSyncList();
+    cnt.textContent = `${n.now} now \u00b7 ${bat.length} batter${bat.length === 1 ? 'y' : 'ies'}`;
+    const link = (k, label, num, extra) => `<button type="button" class="dup-link${extra || ''}" data-dup-go="${k}"><span>${label}</span><b>${num}</b></button>`;
+    list.innerHTML = `<div class="dup-sec-h">Firmware</div>
+        <div class="dup-links">${link('now', 'Update Now', n.now, n.now ? ' hot' : '')}${link('soon', 'Upcoming', n.soon)}${link('later', 'Not Available', n.later)}</div>
+        <div class="dup-sec-h">DOOR Batteries</div>
+        ${bat.length ? `<div class="dup-bat-list">${bat.map(d => `<button type="button" class="dup-bat" data-dup-dev="${escapeAttr(d.name)}" title="${escapeAttr(`${d.name} \u2014 ${doorBat(d)}%, read ${doorDaysTxt(doorDays(d))}. Click to see it in Property \u203a DOOR.`)}">${escapeHtml(d.unit || d.name)} <b>${doorBat(d)}%</b></button>`).join('')}</div>` : '<div class="vtn-legend" style="padding:2px 4px;">No batteries to replace.</div>'}
+        <div class="dup-links">${link('battery', 'Battery Replacement', bat.length, bat.length ? ' hot' : '')}${link('sync', 'Sync Needed', sync.length)}</div>
+        <div class="vtn-legend" style="padding:6px 4px 0;">From ${escapeHtml(DOOR_UPD.file || 'the DOOR export')} \u00b7 ${new Date(DOOR_UPD.at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}${Object.keys(typeof PRICING_SUMMARY !== 'undefined' ? PRICING_SUMMARY : {}).length ? '' : ' \u00b7 upload today\u2019s pricing sheet to see which units are vacant'}</div>`;
 }
-function doorUpdOpenAdmin(name, filter) {
-    switchTab('admin');
-    setTimeout(() => {
-        const b = document.querySelector('[data-admin-subtab="door"]'); if (b) b.click();
-        if (filter) { doorUpdFilter = filter; renderDoorUpdAdmin(); }
-        setTimeout(() => {
-            const row = name && [...document.querySelectorAll('#dupAdmin [data-dup-row]')].find(r => r.getAttribute('data-dup-row') === name);
-            if (row && typeof gsSpot === 'function') gsSpot(row); else { const c = document.getElementById('dupAdmin'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
-        }, 120);
-    }, 60);
-}
+const DUP_GO = { now: { view: 'units', avail: 'now' }, soon: { view: 'units', avail: 'soon', sort: 'avail' }, later: { view: 'units', avail: 'later' },
+    battery: { view: 'battery', sort: 'bat' }, sync: { view: 'sync', sort: 'days' } };
 document.getElementById('dupList').addEventListener('click', e => {
     const b = e.target.closest('[data-dup-dev]');
-    if (b) { doorUpdOpenAdmin(b.getAttribute('data-dup-dev'), doorUpdFilter === 'common' ? 'all' : doorUpdFilter); return; }
-    if (e.target.closest('[data-dup-common]')) doorUpdOpenAdmin('', 'common');
+    if (b) { doorOpen({ view: 'battery', sort: 'bat' }, b.getAttribute('data-dup-dev')); return; }
+    const g = e.target.closest('[data-dup-go]');
+    if (g) doorOpen(DUP_GO[g.getAttribute('data-dup-go')]);
 });
-// Admin › DOOR Accounts: the upload card and the device list (above the vault).
+// Property › DOOR: the Battery Replacement and Sync Needed cards.
+function renderDoorCards() {
+    const box = document.getElementById('doorCards');
+    if (!box) return;
+    if (!DOOR_UPD) { box.innerHTML = ''; return; }
+    const bat = doorBatteryList(), sync = doorSyncList();
+    const row = (d, right, extra) => `<button type="button" class="dc-row${extra ? ' ' + extra : ''}" data-dc-dev="${escapeAttr(d.name)}"><span class="dc-who"><b>${escapeHtml(doorWho(d))}</b>${d.unit ? `<small>${escapeHtml(d.name)}</small>` : ''}</span><span class="dc-right">${right}</span></button>`;
+    box.innerHTML = `<section class="settings-card door-card dc-bat" id="doorBatCard">
+            <div class="dc-head"><h3>Battery Replacement <span class="dc-n">${bat.length}</span></h3><button type="button" class="btn small" data-dc-go="battery">Open in table</button></div>
+            <p class="dc-rule">Battery at or below 20% plus 1% per day since its last reading (readings under 14 days old).</p>
+            <div class="dc-list">${bat.length ? bat.map(d => row(d, `<b class="dup-low">${doorBat(d)}%</b><small>${doorDaysTxt(doorDays(d))}</small>`)).join('') : '<div class="empty-note" style="margin:4px 0;">No batteries to replace.</div>'}</div>
+        </section>
+        <section class="settings-card door-card dc-sync" id="doorSyncCard">
+            <div class="dc-head"><h3>Sync Needed <span class="dc-n">${sync.length}</span></h3><button type="button" class="btn small" data-dc-go="sync">Open in table</button></div>
+            <p class="dc-rule">No battery reading for 14 days or more. Syncing updates the battery level; the next day\u2019s export shows it.</p>
+            <div class="dc-list">${sync.length ? sync.map(d => row(d, `<b>${doorDays(d)} days</b><small>${doorBat(d)}%${doorMayBeLow(d) ? ' \u00b7 <span class="dup-low">battery may be low</span>' : ''}</small>`, doorMayBeLow(d) ? 'dc-maylow' : '')).join('') : '<div class="empty-note" style="margin:4px 0;">Every device has a recent reading.</div>'}</div>
+        </section>`;
+}
+document.getElementById('doorCards').addEventListener('click', e => {
+    const g = e.target.closest('[data-dc-go]'), r = e.target.closest('[data-dc-dev]');
+    if (g) { doorOpen(DUP_GO[g.getAttribute('data-dc-go')]); return; }
+    if (r) { const sync = r.closest('#doorSyncCard'); doorOpen(sync ? DUP_GO.sync : DUP_GO.battery, r.getAttribute('data-dc-dev')); }
+});
+// Property › DOOR: the upload and the device table with its filters.
 function renderDoorUpdAdmin() {
     const box = document.getElementById('dupAdmin');
     if (!box) return;
     const out = box.querySelector('.dup-body');
-    if (!DOOR_UPD) { out.innerHTML = '<p class="empty-note" style="margin:6px 0 0;">No export uploaded yet. In DOOR, export Access Devices as a CSV, then upload it here.</p>'; return; }
-    const done = DOOR_UPD.done || {}, all = DOOR_UPD.devices;
-    const nUnits = all.filter(d => d.unit).length, nDone = all.filter(d => done[d.name]).length;
-    const q = (box.querySelector('.dup-search').value || '').trim().toLowerCase();
-    const shown = all.filter(d => (doorUpdFilter === 'units' ? d.unit && !done[d.name] : doorUpdFilter === 'common' ? !d.unit && !done[d.name] : doorUpdFilter === 'done' ? done[d.name] : !done[d.name]))
-        .filter(d => !q || [d.name, d.unit, d.type, d.fw].join(' ').toLowerCase().includes(q));
-    const chip = (k, label, n) => `<button type="button" class="chip${doorUpdFilter === k ? ' active' : ''}" data-dup-filter="${k}">${label} (${n})</button>`;
-    const bat = b => /^\d+$/.test(b) ? `<span class="${+b < 30 ? 'dup-low' : ''}">${b}%</span>` : escapeHtml(b === 'HARDWIRED' ? 'Hardwired' : b || '\u2014');
-    out.innerHTML = `<div class="dup-sum"><b>${all.length - nDone}</b> of ${DOOR_UPD.active} active devices still need a firmware update \u00b7 from <b>${escapeHtml(DOOR_UPD.file || 'export')}</b>, uploaded ${new Date(DOOR_UPD.at).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>
-        <div class="dup-chips">${chip('all', 'To update', all.length - nDone)}${chip('units', 'Unit locks', all.filter(d => d.unit && !done[d.name]).length)}${chip('common', 'Common areas', all.filter(d => !d.unit && !done[d.name]).length)}${chip('done', 'Updated', nDone)}</div>
-        <div class="dup-table-wrap"><table class="dup-table"><thead><tr><th>Device</th><th>Unit</th><th>Type</th><th>Firmware</th><th>Battery</th><th>Last reading</th><th>Updated</th></tr></thead><tbody>
-        ${shown.map(d => `<tr data-dup-row="${escapeAttr(d.name)}"${d.reason ? ` title="Pending sync: ${escapeAttr(d.reason)}"` : ''}><td>${escapeHtml(d.name)}</td><td>${d.unit ? 'Apt ' + escapeHtml(d.unit) : '<span class="muted-line">common</span>'}</td><td>${escapeHtml(d.type)}</td><td>${escapeHtml(d.fw)}</td><td>${bat(d.battery)}</td><td>${/^\d+$/.test(d.days) ? d.days + ' day' + (d.days === '1' ? '' : 's') + ' ago' : escapeHtml(d.days || '\u2014')}</td><td><input type="checkbox" data-dup-done="${escapeAttr(d.name)}"${done[d.name] ? ' checked' : ''} aria-label="Firmware updated on ${escapeAttr(d.name)}"></td></tr>`).join('')
-            || `<tr><td colspan="7" class="muted-line">${doorUpdFilter === 'done' ? 'None marked updated yet.' : 'Nothing to show.'}</td></tr>`}
+    if (!DOOR_UPD) { out.innerHTML = '<p class="empty-note" style="margin:6px 0 0;">No export uploaded yet. In DOOR, export Access Devices (all devices, no filter) as a CSV, then upload it here.</p>'; box.querySelector('.dup-filters').hidden = true; return; }
+    box.querySelector('.dup-filters').hidden = false;
+    const done = DOOR_UPD.done || {}, all = DOOR_UPD.devices, F = DUP_F;
+    const views = {
+        fw: d => doorFwNeeded(d) && !done[d.name], units: d => doorFwNeeded(d) && d.unit && !done[d.name], common: d => doorFwNeeded(d) && !d.unit && !done[d.name],
+        battery: doorBatteryLow, sync: doorSyncNeeded, done: d => !!done[d.name], all: () => true };
+    const inView = all.filter(views[F.view] || views.fw);
+    const batOk = d => { const b = doorBat(d); if (!F.bat) return true; if (F.bat === 'hw') return b === null; if (F.bat === 'low') return doorBatteryLow(d); if (b === null) return false; const [lo, hi] = F.bat.split('-').map(Number); return b >= lo && b <= hi; };
+    const q = (F.q || '').toLowerCase();
+    const shown = inView.filter(d => (!F.avail || doorAvail(d).k === F.avail) && (!F.bldg || doorDevBldg(d) === F.bldg) && (!F.floor || (F.floor === '-' ? !doorDevFloor(d) : doorDevFloor(d) === F.floor))
+        && (!F.fw || d.fw === F.fw) && batOk(d) && (!q || [d.name, d.unit, d.type, d.fw].join(' ').toLowerCase().includes(q)));
+    const num = (v, dflt) => v === null ? dflt : v;
+    const sorters = { name: (a, b) => (!!b.unit - !!a.unit) || a.name.localeCompare(b.name, undefined, { numeric: true }), bat: (a, b) => num(doorBat(a), 999) - num(doorBat(b), 999),
+        days: (a, b) => num(doorDays(b), -1) - num(doorDays(a), -1), fw: (a, b) => a.fw.localeCompare(b.fw, undefined, { numeric: true }),
+        avail: (a, b) => num(doorAvail(a).key, 9e15) - num(doorAvail(b).key, 9e15) };
+    shown.sort((a, b) => (sorters[F.sort] || sorters.name)(a, b) || sorters.name(a, b));
+    // Filter choices from what's in the file.
+    const count = (fn, v) => inView.filter(d => fn(d) === v).length;
+    const opt = (v, label, cur) => `<option value="${escapeAttr(v)}"${cur === v ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+    const fws = [...new Set(all.map(d => d.fw).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const bldgs = [...new Set(all.map(doorDevBldg).filter(Boolean))].sort();
+    const floors = ['1', '2', '3', '4', 'P1', 'P2'].filter(f => all.some(d => doorDevFloor(d) === f));
+    const ord = f => ({ 1: '1st', 2: '2nd', 3: '3rd', 4: '4th' })[f] || f;
+    const fl = box.querySelector('.dup-filters');
+    fl.querySelector('[data-dupf="avail"]').innerHTML = [['', 'Any availability'], ['now', 'Vacant now'], ['soon', 'Upcoming'], ['later', 'Not available yet']].map(([v, l]) => opt(v, l, F.avail)).join('');
+    fl.querySelector('[data-dupf="bldg"]').innerHTML = opt('', 'Any building', F.bldg) + bldgs.map(b => opt(b, `Bldg ${b} (${count(doorDevBldg, b)})`, F.bldg)).join('');
+    fl.querySelector('[data-dupf="floor"]').innerHTML = opt('', 'Any floor', F.floor) + floors.map(f => opt(f, `${/^P/.test(f) ? f + ' garage' : ord(f) + ' floor'} (${count(doorDevFloor, f)})`, F.floor)).join('') + opt('-', 'Not on a floor', F.floor);
+    fl.querySelector('[data-dupf="fw"]').innerHTML = opt('', 'Any firmware', F.fw) + fws.map(v => opt(v, `${v} (${inView.filter(d => d.fw === v).length})`, F.fw)).join('');
+    fl.querySelector('[data-dupf="bat"]').innerHTML = [['', 'Any battery'], ['low', 'Needs a battery'], ['0-20', '20% or less'], ['21-39', '21\u201339%'], ['40-59', '40\u201359%'], ['60-79', '60\u201379%'], ['80-100', '80%+'], ['hw', 'Hardwired']].map(([v, l]) => opt(v, l, F.bat)).join('');
+    fl.querySelector('[data-dupf="sort"]').innerHTML = [['name', 'Device'], ['bat', 'Battery, lowest first'], ['days', 'Oldest reading first'], ['fw', 'Firmware version'], ['avail', 'Available soonest']].map(([v, l]) => opt(v, 'Sort: ' + l, F.sort)).join('');
+    const qi = fl.querySelector('[data-dupf="q"]'); if (document.activeElement !== qi) qi.value = F.q || '';
+    const filtered = F.avail || F.bldg || F.floor || F.fw || F.bat || F.q;
+    fl.querySelector('.dup-clear').hidden = !filtered;
+    const chip = (k, label) => `<button type="button" class="chip${F.view === k ? ' active' : ''}" data-dup-filter="${k}">${label} (${all.filter(views[k]).length})</button>`;
+    const nFw = all.filter(views.fw).length;
+    const bat = d => { const b = doorBat(d); return b !== null ? `<span class="${doorBatteryLow(d) || doorMayBeLow(d) ? 'dup-low' : ''}">${b}%</span>` : escapeHtml(String(d.battery || '').toUpperCase() === 'HARDWIRED' ? 'Hardwired' : d.battery || '\u2014'); };
+    out.innerHTML = `<div class="dup-sum"><b>${DOOR_UPD.active}</b> active devices \u00b7 <b>${nFw}</b> still need a firmware update \u00b7 from <b>${escapeHtml(DOOR_UPD.file || 'export')}</b>, uploaded ${new Date(DOOR_UPD.at).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}${filtered ? ` \u00b7 <span class="muted-line">showing ${shown.length} of ${inView.length}</span>` : ''}</div>
+        <div class="dup-chips">${chip('fw', 'To update')}${chip('units', 'Unit locks')}${chip('common', 'Common areas')}${chip('battery', 'Battery Replacement')}${chip('sync', 'Sync Needed')}${chip('done', 'Updated')}${chip('all', 'All devices')}</div>
+        <div class="dup-table-wrap"><table class="dup-table"><thead><tr><th>Device</th><th>Unit</th><th>Bldg</th><th>Floor</th><th>Type</th><th>Firmware</th><th>Battery</th><th>Last reading</th><th>Updated</th></tr></thead><tbody>
+        ${shown.map(d => { const low = doorBatteryLow(d), sync = doorSyncNeeded(d);
+            return `<tr data-dup-row="${escapeAttr(d.name)}" class="${low ? 'dup-row-low' : sync ? 'dup-row-sync' : ''}" title="${escapeAttr([low ? 'Needs a battery: ' + doorBat(d) + '% read ' + doorDaysTxt(doorDays(d)) + ' (at or below 20% + 1% a day)' : '', sync ? 'Sync needed: no reading for ' + doorDays(d) + ' days' + (doorMayBeLow(d) ? '; battery may be low' : '') : '', d.reason ? 'Pending sync: ' + d.reason : ''].filter(Boolean).join(' \u00b7 '))}">
+            <td>${escapeHtml(d.name)}</td><td>${d.unit ? 'Apt ' + escapeHtml(d.unit) : '<span class="muted-line">common</span>'}</td><td>${escapeHtml(doorDevBldg(d) || '\u2014')}</td><td>${escapeHtml(doorDevFloor(d) || '\u2014')}</td><td>${escapeHtml(d.type)}</td>
+            <td>${escapeHtml(d.fw)}${doorFwNeeded(d) && !done[d.name] ? ' <span class="dup-fwtag">update</span>' : ''}</td><td>${bat(d)}</td><td>${doorDaysTxt(doorDays(d))}${sync ? ' <span class="dup-synctag">sync</span>' : ''}</td>
+            <td>${doorFwNeeded(d) ? `<input type="checkbox" data-dup-done="${escapeAttr(d.name)}"${done[d.name] ? ' checked' : ''} aria-label="Firmware updated on ${escapeAttr(d.name)}">` : '<span class="muted-line">current</span>'}</td></tr>`; }).join('')
+            || `<tr><td colspan="9" class="muted-line">${F.view === 'done' ? 'None marked updated yet.' : 'Nothing matches these filters.'}</td></tr>`}
         </tbody></table></div>`;
-    box.querySelector('.dup-units-n').textContent = nUnits ? `${nUnits} unit locks` : '';
+    box.querySelector('.dup-units-n').textContent = `${all.filter(d => d.unit).length} unit locks \u00b7 ${all.filter(d => !d.unit).length} common-area devices`;
 }
-// Runs after start-up: the DOOR Accounts vault fills its panel first.
-setTimeout(function doorUpdInit() {
-    const P = document.getElementById('infoPanel-door');
+setTimeout(function doorInit() {
+    const P = document.getElementById('doorPage');
     if (!P) return;
     const box = document.createElement('div');
     box.className = 'settings-card dup-card'; box.id = 'dupAdmin';
-    box.innerHTML = `<div class="dup-head"><div><h3 style="margin:0;">DOOR Updates <small class="muted-line">temporary \u00b7 firmware</small> <span class="muted-line dup-units-n"></span></h3>
-            <p class="empty-note" style="margin:2px 0 0;font-size:12.5px;">Active devices from the DOOR Access Devices export that need a firmware update. Unit locks also show on Turns \u203a DOOR Updates.</p></div>
+    box.innerHTML = `<div class="dup-head"><div><h3 style="margin:0;">Devices <small class="muted-line dup-units-n"></small></h3>
+            <p class="empty-note" style="margin:2px 0 0;font-size:12.5px;">Every active device from the DOOR Access Devices export: firmware, battery and last reading. Upload the full export (all devices) so every battery is tracked.</p></div>
         <label class="btn small primary dup-up">Upload Access Devices CSV<input type="file" accept=".csv,text/csv" hidden></label></div>
-        <input type="text" class="res-search-inline dup-search" placeholder="Find a device or unit\u2026" autocomplete="off" style="margin-top:8px;">
+        <div class="dup-filters" hidden>
+            <input type="search" class="res-search-inline" data-dupf="q" placeholder="Find a device or unit\u2026" autocomplete="off" aria-label="Find a device">
+            <select class="wl-field" data-dupf="bldg" aria-label="Building"></select><select class="wl-field" data-dupf="floor" aria-label="Floor"></select>
+            <select class="wl-field" data-dupf="fw" aria-label="Firmware version"></select><select class="wl-field" data-dupf="bat" aria-label="Battery level"></select>
+            <select class="wl-field" data-dupf="avail" aria-label="Availability (unit locks)"></select><select class="wl-field" data-dupf="sort" aria-label="Sort"></select>
+            <button type="button" class="btn small dup-clear">Clear</button>
+        </div>
         <div class="dup-body"></div>`;
-    P.insertAdjacentElement('afterbegin', box);
+    P.appendChild(box);
     box.querySelector('.dup-up input').addEventListener('change', async e => {
         const f = e.target.files[0]; e.target.value = '';
         if (!f) return;
         try {
             const next = doorUpdParse(await f.text(), f.name);
-            // Same devices still listed keep their Updated ticks.
-            if (DOOR_UPD && DOOR_UPD.done) Object.keys(DOOR_UPD.done).forEach(n => { if (next.devices.some(d => d.name === n)) next.done[n] = DOOR_UPD.done[n]; });
-            DOOR_UPD = next; doorUpdSave(true); doorUpdFilter = 'all';
-            renderDoorUpdAdmin(); renderDoorUpdates();
+            // Same devices still needing firmware keep their Updated ticks.
+            if (DOOR_UPD && DOOR_UPD.done) Object.keys(DOOR_UPD.done).forEach(n => { if (next.devices.some(d => d.name === n && d.fwNeeded)) next.done[n] = DOOR_UPD.done[n]; });
+            DOOR_UPD = next; doorUpdSave(true);
+            doorRenderAll();
         } catch (err) { alert(err.message || 'Couldn\u2019t read that file.'); }
     });
-    box.querySelector('.dup-search').addEventListener('input', renderDoorUpdAdmin);
-    box.addEventListener('click', e => { const c = e.target.closest('[data-dup-filter]'); if (c) { doorUpdFilter = c.getAttribute('data-dup-filter'); renderDoorUpdAdmin(); } });
+    box.querySelector('.dup-filters').addEventListener('input', e => { const k = e.target.getAttribute('data-dupf'); if (k === 'q') { DUP_F.q = e.target.value.trim(); dupSaveF(); renderDoorUpdAdmin(); } });
+    box.querySelector('.dup-filters').addEventListener('change', e => { const k = e.target.getAttribute('data-dupf'); if (k && k !== 'q') { DUP_F[k] = e.target.value; dupSaveF(); renderDoorUpdAdmin(); } });
+    box.addEventListener('click', e => {
+        const c = e.target.closest('[data-dup-filter]'); if (c) { DUP_F.view = c.getAttribute('data-dup-filter'); if (DUP_F.view === 'battery' && DUP_F.sort === 'name') DUP_F.sort = 'bat'; if (DUP_F.view === 'sync' && DUP_F.sort === 'name') DUP_F.sort = 'days'; dupSaveF(); renderDoorUpdAdmin(); return; }
+        if (e.target.closest('.dup-clear')) { Object.assign(DUP_F, { avail: '', bldg: '', floor: '', fw: '', bat: '', q: '' }); dupSaveF(); renderDoorUpdAdmin(); }
+    });
     box.addEventListener('change', e => {
         const c = e.target.closest('[data-dup-done]'); if (!c || !DOOR_UPD) return;
         DOOR_UPD.done = DOOR_UPD.done || {};
         if (c.checked) DOOR_UPD.done[c.getAttribute('data-dup-done')] = isoDate(new Date()); else delete DOOR_UPD.done[c.getAttribute('data-dup-done')];
-        doorUpdSave(true); renderDoorUpdAdmin(); renderDoorUpdates();
+        doorUpdSave(true); doorRenderAll();
     });
-    renderDoorUpdAdmin(); renderDoorUpdates();
+    doorRenderAll();
 }, 0);
 
 /* Video Tours Needed: units whose video tour is of a different apartment
@@ -7101,6 +7190,8 @@ const ADMIN_INFO_SUBS = ['retail', 'door', 'passwords', 'birthdays', 'garden', '
 let adminSubTab = 'birthdays';
 try { const v = localStorage.getItem('reve-admin-sub'); if (ADMIN_SUBS.includes(v)) adminSubTab = v; } catch (e) {}
 function adminSelect(sub) {
+    // DOOR Accounts now sits inside Passwords (its own collapsible card).
+    if (sub === 'door') { sub = 'passwords'; setTimeout(() => { const w = document.getElementById('doorAccWrap'); if (w && !w.open) w.open = true; }, 0); }
     if (!ADMIN_SUBS.includes(sub)) sub = 'birthdays';
     adminSubTab = sub;
     try { localStorage.setItem('reve-admin-sub', sub); } catch (e) {}
@@ -7717,7 +7808,7 @@ makeSectionLock({ id: 'reports', title: 'Reports', key: 'comm-auth', localKey: '
 // from these rows, so the logic is unchanged).
 const PAGE_LOCKS = [
     { label: 'Admin › Passwords', sub: 'Encrypted website logins', panel: '#infoPanel-passwords', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true },
-    { label: 'Admin › DOOR Accounts', sub: 'Encrypted door codes and logins', panel: '#infoPanel-door', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true }
+    { label: 'Admin › Passwords › DOOR Accounts', sub: 'Encrypted door codes and logins', panel: '#infoPanel-door', change: '.vault-changepw', lock: '.vault-lockbtn', open: '.vault-body', needOpen: true }
 ];
 function pageLockIsOpen(L) { const el = document.querySelector(L.panel + ' ' + L.open); return !!(el && el.style.display !== 'none'); }
 function renderPageLocks() {
@@ -7754,10 +7845,14 @@ document.getElementById('adminSettingsBtn').addEventListener('click', () => {
 });
 document.getElementById('adminTopSubtabs').addEventListener('click', e => { if (e.target.closest('.wl-subtab')) document.getElementById('adminSettingsBtn').classList.remove('active'); });
 
+// Opening the DOOR Accounts card (Admin › Passwords) loads / asks to unlock it.
+document.getElementById('doorAccWrap').addEventListener('toggle', e => { if (e.target.open && VAULTS.door) VAULTS.door.onShow(); });
 // Admin sub-tabs. Only the encrypted tables have their own passphrase.
 let infoSubTab = 'retail';   // the Admin sub-tab showing one of these tables (set by adminSelect)
 function infoOnShow() {
-    ['retail', 'door', 'passwords', 'birthdays', 'garden', 'maintenance', 'inventory'].forEach(n => { document.getElementById('infoPanel-' + n).style.display = n === infoSubTab ? '' : 'none'; });
+    ['retail', 'passwords', 'birthdays', 'garden', 'maintenance', 'inventory'].forEach(n => { document.getElementById('infoPanel-' + n).style.display = n === infoSubTab ? '' : 'none'; });
+    const dw = document.getElementById('doorAccWrap');
+    if (dw) { dw.style.display = infoSubTab === 'passwords' ? '' : 'none'; if (infoSubTab === 'passwords' && dw.open && VAULTS.door) VAULTS.door.onShow(); }
     if (infoSubTab === 'retail') renderRetailInfoTable();
     else if (INFO_LISTS[infoSubTab]) INFO_LISTS[infoSubTab].render();
     else if (VAULTS[infoSubTab]) VAULTS[infoSubTab].onShow();
@@ -20185,7 +20280,7 @@ function saveTrackBase(key) { return String(key).replace(/__(part|a|b)\d+$/, '')
    be saved. Built on SAVE_TRACK (every backend write) plus the time of
    the last successful read.
    ============================================================ */
-const APP_VERSION = '1.249';
+const APP_VERSION = '1.250';
 let SYNC_LAST_OK = 0, SYNC_LAST_FAIL = 0;
 try { SYNC_LAST_OK = +localStorage.getItem('reve-sync-last-ok') || 0; } catch (e) {}
 function syncNoteOk() { SYNC_LAST_OK = Date.now(); try { localStorage.setItem('reve-sync-last-ok', String(SYNC_LAST_OK)); } catch (e) {} syncStatusRenderSoon(); }
@@ -21251,7 +21346,7 @@ const HOWTO_BUILTIN_GUIDES = {
             "latch"
         ],
         "steps": [
-            "Sign in at manager.door.com with the office login (DOOR Accounts in Admin holds the property accounts).",
+            "Sign in at manager.door.com with the office login (Admin › Passwords › DOOR Accounts holds the property accounts).",
             "Find the apartment and add a resident to it: name, email and phone, with access starting on the move-in date.",
             "The resident gets an invitation to the DOOR app to unlock their apartment and the building doors.",
             "Give them the How to Use DOOR handout (Documents › Move-in Docs), and a key card if they asked for one.",
@@ -21404,7 +21499,7 @@ const HOWTO_BUILTIN_GUIDES = {
     }
 ,
     "builtin-app-tour": {"title": "Getting Around the App", "icon": "🧭", "category": "General", "steps": ["The app opens on Home (the R logo at the top left, or Return Home at the bottom of each page, brings you back). Top row: Turns, Leasing, Residents and Property on the left; Help and Admin on the right, next to the sync dot and version. Click a section to see its pages in the second row (it opens the page you used last there).", "Turns: the unit turn tracker.", "Leasing: Tour (pamphlets and Today's Tours), Availability (calendar and lease-term list), Expiring (upcoming lease ends), Waitlist (prospects and the storage locker waitlist) and Prospects (reply to a new lead with matching pamphlets).", "Residents: Residents (move-in tracking), WL (Welcome Letter), Lease (new lease data), Renewals (renewal decisions & offers) and Lockers (rented storage lockers).", "Property: Sitemap (site map, video tours and DOOR Devices), Documents (printables, floorplans, Pricing rent lookup, Email Templates and Renewal Offers) and Info (Unit Info).", "Help: How-To guides, Questions and Suggest Improvements.", "Admin: Admin (INFO tables, Reports — MMR, Commissions, PCard and Deposit Accounting — Blueprints, and ⚙ Admin Settings for agents, the shared backend, Backend Health and the property profile) and Settings (Light/Dark, Refresh, Live/Test mode, Offline Use, Face ID Unlock, Market Rent Schedule). Signing in is the only password.", "Anything marked \"shared\" syncs for the whole team when the backend is connected — changes show up for everyone within about 25 seconds.", "Not seeing a recent change? Admin › Settings › \"Refresh Site to Update\", or click the version label and Update.", "Long notes in a small text box scroll themselves slowly: on a computer, rest the mouse over the box; on a phone, tap it once (a second tap lets you type). Scrolling it yourself, clicking in, or moving away stops it."], "rev": 11},
-    "builtin-door-updates": {"title": "Track DOOR Lock Firmware Updates (temporary)", "icon": "🔑", "category": "Admin", "rev": 1, "steps": ["In DOOR, export Access Devices as a CSV.", "Open Admin › DOOR Accounts and click \"Upload Access Devices CSV\" (above the locked accounts; no passphrase needed). It keeps the active devices that need a firmware update — names starting \"zzz\" or marked inactive/defective are skipped — and shares the list with the team.", "Filter the list: To update, Unit locks, Common areas (doors, gates, elevators) or Updated; Find narrows it. Batteries under 30% are red. Hover a row to see its pending sync reasons.", "Tick Updated once a device's firmware is done; it drops off the lists. A new upload keeps the ticks for devices still listed.", "Turns › DOOR Updates shows the unit locks still to do: Vacant now (bold), Upcoming (with the date) and Not available yet, so they can be done during turns. Click a unit to jump to its device in Admin › DOOR Accounts."]},
+    "builtin-door-updates": {"title": "DOOR: Batteries, Syncing and Firmware (Property › DOOR)", "icon": "🔑", "category": "Property", "rev": 2, "steps": ["In DOOR, export Access Devices as a CSV with no filter (all devices), so every battery is tracked.", "Open Property › DOOR (any agent; no passphrase) and click \"Upload Access Devices CSV\". It keeps the active devices — names starting \"zzz\" or \"xxx\", or marked inactive, defective, removed, N/A or \"old\" are skipped — and shares the list with the team.", "Battery Replacement lists the devices to put a new battery in: battery at or below 20% plus 1% for each day since its last reading (so 28% read 9 days ago counts), for readings under 14 days old. Lowest first; Open in table shows them with flagged rows in red.", "Sync Needed lists devices with no battery reading for 14 days or more, longest first. Syncing updates the battery level, and the next day's upload shows it. Ones marked \"battery may be low\" are worth syncing first.", "The Devices table: pick a view (To update, Unit locks, Common areas, Battery Replacement, Sync Needed, Updated, All devices), then filter by building, floor, firmware version, battery level and (for unit locks) availability, and sort by device, battery, oldest reading, firmware or available date. Clear resets the filters.", "Tick Updated once a device's firmware is done; it drops off the firmware lists. A new upload keeps the ticks for devices still needing an update.", "Turns › DOOR Updates links straight to these lists: Update Now (vacant unit locks), Upcoming and Not Available, then the batteries to replace and Battery Replacement / Sync Needed.", "The encrypted DOOR Accounts logins are in Admin › Passwords › DOOR Accounts (open the card and unlock it with its own passphrase)."]},
     "builtin-global-search": {"title": "Search Everything (top bar)", "icon": "🔍", "category": "General", "rev": 1, "steps": ["Click Search in the top bar (or press its magnifier on a phone) and type: a unit (1204), a floor plan (B5), a resident or prospect name, a document, a guide, or a page like \"Renewals\".", "Results are grouped: Units, Residents, Waitlist, Pages, Documents and How-To guides. Use ↑ ↓ and Enter, or click one.", "Opening a result takes you to the exact spot: a document opens its Documents sub-tab and scrolls to the file (Preview cards or Details list), a resident opens the right Residents tab (Active, Move-Outs or Denied) and their row or card, a guide scrolls to its tile in Help › How-To, and turns and waitlist entries scroll to their row.", "The item you searched for is ringed in orange for a few seconds so it's easy to spot."]},
     "builtin-agent-login": {"title": "Agent Login and the Activity Log", "icon": "🔐", "category": "General", "steps": ["When the app opens, choose your name and enter your password. The first time, you set your own password (at least 6 characters) and type it twice; only a scrambled fingerprint is saved, never the password.", "On a phone or tablet, keep \"Use Face ID next time on this device\" checked when you sign in with your password; after that, tap \"Unlock with Face ID\" instead of typing it.", "You stay signed in on that device for 12 hours. Your initials at the top right show who is signed in; tap them to change your password or to Sign out / switch agent.", "What you do in the app is logged under your name: pages opened, buttons pressed, which fields were edited (never what was typed) and saves.", "Owner only (Admin › Admin Settings › Agents & Activity Log): add or remove agents (the list also fills the Waitlist and Residents Agent dropdowns), reset another agent's password (they set a new one at their next sign-in, and their devices ask them to sign in again), and read the log: search by keyword, filter by agent and choose Today, 7 or 30 days.", "Signing in is the only password: every signed-in agent can use all of Admin, including Reports, and every action. The Passwords and DOOR Accounts tables in Admin still use their passphrase, since it unlocks their encryption.", "The Owner sets each agent's title (Leasing Manager, Leasing Consultant, Assistant Business Manager, Business Manager or Senior Business Manager); emails use the signed-in agent's name and title. The Owner also sets each agent's Quantum Fiber referral ID (QF referral); the Welcome Letter email attaches the Quantum Fiber flyer with the signed-in agent's ID.", "Activity is kept for 30 days.", "On a new device, sign in first, then paste the team's Web App URL to connect (ask the Owner), or tap \"Not now\" to use the device on its own with nothing shared. A password made before connecting stays on that device; if the team already has one for you, connecting asks you to sign in with the team's password.", "Forgot your password? Ask the Owner to reset it."], "rev": 7},
     "builtin-home": {"title": "The Home Page", "icon": "🏠", "category": "General", "steps": ["The app opens on Home. Tap the R logo at the top left, or \"Return Home\" at the bottom of any page (or of the left menu), to come back.", "Four cards — Turns, Leasing, Residents and Property — say what each section holds. Tap a card's title to open it, a page name (e.g. Waitlist) to go straight there, or a quick button such as \"Tour a unit\", \"Add to Waitlist\" or \"New resident\".", "The Updates column on the right shows the date and time, then updates sorted by urgency: things that need attention (pricing sheet not uploaded, overdue turns, notices due) first, then today's work (tours, move-ins, units in turn), then information (availability, the concession) and the newest app update last. Tap any item to open it."], "rev": 2},
@@ -21431,7 +21526,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-rent-lookup": {"title": "Look Up a Unit's Rent (Documents › Pricing)", "icon": "💵", "category": "Documents", "steps": ["Open Documents › Pricing. The Rent lookup is on the right.", "Enter a Unit #, and optionally a Lease term (3–15 months) and a Move-in date.", "Pricing sheet: the latest sheet, or All sheets to see how the rent changed over time.", "Click Search to see the matching rents."], "rev": 2},
     "builtin-manage-docs": {"title": "Upload, Replace or Reorder Documents", "icon": "📤", "category": "Documents", "steps": ["Open the section the document belongs in, then click \"+ Upload\" and pick a PDF, JPG or PNG (up to 10 MB).", "Give it a title, then choose OK for two half-sheets per page or Cancel for a full sheet.", "To update a document, click Replace under it and pick the new file — it keeps its title, spot and print setting.", "Drag the ≡ handle at the bottom right of any card to move it to a new spot (or focus it and use the arrow keys).", "Remove deletes an uploaded document, and Revert restores a built-in one — both ask you to confirm first.", "Uploads, order and replacements are shared with the whole team."], "rev": 2},
     "builtin-new-resident": {"title": "Add a New Resident and Track Move-In Steps", "icon": "🧑‍💼", "category": "Residents", "steps": ["Open Residents › Residents and click \"+ New Resident\". Confirm the agent; tick Transfer if a current resident is moving to a new unit.", "Transfer: the Agent is set to TRANSFER. Once you type the new Unit and the First and Last name, the app finds that person's Active row in their old unit and sets its Status to TRANSFER with the new unit in Status Details, so they move to Move-Outs instead of being listed twice. A message at the bottom confirms it (e.g. \"Status updated to Transfer to 1310\").", "Fill in Agent, Unit, First and Last name, Date Applied, Move-In date, Term, Rate and Promo.", "Rate and Promo are suggested in grey once Unit, Date Applied and Term are in: Rate from the pricing saved for the Date Applied (the Move-In date's row when the sheet has it), Promo from the concession in effect that day (weeks free = weeks ÷ 4 × rate). Promos need a 12-month or longer lease: with a Term of 11 or less, Promo fills in as \"--\" and nothing is suggested. Click ✓ to use a suggestion, or type your own amount.", "Update Screen as the application moves along: Screening → Approved → ↑ (uploaded).", "Work through the checklist: ID, WL, Lease, Deposit, Pet, Parking, Ins., M/I Pmt, Inv/Cond, M/I Folder, Walk-Thru, Moved In and Latch. Pet and Parking take N/A, ONE or TWO; once Moved In is checked, any blank Pet or Parking is set to N/A.", "Once Screen is Approved or uploaded, any unfinished step is shaded pink. Ins. and M/I Pmt turn red until checked.", "The row turns green when the 8 key boxes are done: ID, WL, Ins., M/I Pmt, M/I Folder, Walk-Thru, Moved In and Latch.", "Status: Notice, Renewed, MTM (month-to-month), Transfer, Early Term or Eviction; Status Details holds a short note. MTM residents have no move-out date until they give notice.", "Move-Out and Notice Needed dates calculate automatically from the move-in date and term."], "rev": 5},
-    "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor (or maintenance, by its Entry Date) is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; DOOR Updates (temporary) lists unit door locks that need a firmware update (from the DOOR export uploaded in Admin › DOOR Accounts): Vacant now in bold, Upcoming with the date, and Not available yet; click one to see the device in Admin › DOOR Accounts. Measurements still needed are in Admin › Blueprints.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 6},
+    "builtin-turns": {"title": "Track Unit Turns", "icon": "🛠️", "category": "Turns", "steps": ["Open the Turns tab. Click \"+ Add Unit\" to add a unit being turned, with its Move Out, Move In and Lease Status.", "For Maintenance, Paint, Carpet, Clean and Other: pick dates (a single day or a start–end range), choose the vendor, and check Done when it's finished. \"Edit list…\" in a vendor dropdown changes the names offered.", "Colors: yellow = a vendor (or maintenance, by its Entry Date) is scheduled today, red = the date passed and it isn't done, gray = done; a row turns green when every item is complete.", "The mini calendar and the day panel (TODAY) show what's scheduled; click a date to see that day, or Month / Weekly for the full calendar.", "Video Tours Needed lists units without their own video tour; DOOR Updates links to Property › DOOR: Update Now (vacant unit locks needing firmware), Upcoming and Not Available, then the batteries to replace with Battery Replacement and Sync Needed. Measurements still needed are in Admin › Blueprints.", "Each unit's turn status shows elsewhere too: a colored dot on the Availability calendar, a badge on its day view, the Lease Term list and Tour's preview bar — Ready (green), In turn with what's left and the last date (amber), overdue (red). A ⚠ warns when a move-in (here or a pending Residents row) is on or before the turn's last date, or items aren't scheduled; the Move In cell here shows ⚠ too.", "Search filters the list; \"Show completed\" brings back finished turns. Everything is shared with the team."], "rev": 7},
     "builtin-residents-views": {"title": "Find Residents: Tabs, Calendar and Search", "icon": "📋", "category": "Residents", "rev": 3, "steps": ["On a phone, Residents shows a search bar at the top, the filter buttons and calendar, then one card per resident (unit, name, status, move-in, term, rate, agent and checklist dots). Tap a card to edit its fields; Done closes it.", "Active: everyone not yet moved out. Pending: not moved in yet. Notice Req.: a notice-needed date in the next 30 days. Move-Outs: past residents. Denied: applicants whose Screen is set to Denied (they leave every other tab, the calendar, Check In and the move-in lists).", "The calendar at the top shows move-ins for the month — use ‹ › to change months, and click a unit to jump to its row.", "Type in \"Search unit or resident name…\" to find someone fast.", "Use the filter on each column header to narrow the table, and \"Clear Filters\" to reset.", "Click \"Refresh to Update\" to pull the latest changes from other agents."]},
     "builtin-residents-backup": {"title": "Back Up or Restore Residents Data", "icon": "💾", "category": "Residents", "rev": 3, "steps": ["On the Residents tab, click \"Export data\" to download a backup of the whole table.", "To restore from a backup, click \"Upload data\" — this replaces the current data for everyone.", "\"Clear all data\" permanently removes every resident and asks you to confirm twice. Export a backup first.", "An add-only file (one marked \"mode\": \"add\") only adds residents who aren't already listed (same unit and name) and never changes or removes anyone; uploading it twice adds nothing the second time."]},
     "builtin-welcome-letter": {"title": "Prepare a Welcome Letter", "icon": "✉️", "category": "Welcome Letter", "steps": ["Open the WL tab and search for the resident by unit or name (they need to be on the Residents tab first).", "Unit details fill in automatically. Complete Monthly Charges, Security & Other Deposits, Fees, Fees Paid, Concessions and Utilities.", "Click \"Download WL PDF\" for the letter.", "Click \"Create Email Draft\", enter the resident's email, and a new draft opens in your mail app with the subject and the welcome checklist filled in (also copied to the clipboard, in case your mail app cuts a long message short) — add the attachments there. The message comes from Documents › Email Templates, where it can be edited.", "The draft attaches the Move-in Docs, with only your Quantum Fiber flyer: the copy carrying your referral ID (set by the Owner in Admin › Agents). An ID with no copy in Move-in Docs gets one made with that ID; with no ID, the Owner's copy is attached.", "For the move-in folder, click \"Download M/I Sticker\". \"Name on Sticker\" uses the resident's name unless you type a different one.", "Everything you enter here also fills the Lease tab."], "rev": 1},
@@ -21451,7 +21546,7 @@ const HOWTO_BUILTIN_GUIDES = {
     "builtin-face-id": {"title": "Sign In with Face ID", "icon": "🔑", "category": "General", "steps": ["On a phone or tablet, sign in with your password as usual, leaving \"Use Face ID next time on this device\" checked. Your phone asks for Face ID once to set it up.", "Next time, tap \"Unlock with Face ID\" instead of typing your password. On other devices it says \"Unlock with passkey\" and uses that device's fingerprint, face or screen lock.", "It's set up per device. If your password is changed or reset, Face ID stops working until you sign in with the new password once (with the box checked).", "Passwords and DOOR Accounts (Admin): unlock with the passphrase, then tap \"Set up Face ID\" in the table's bar (some phones ask for Face ID twice). Next time tap \"Unlock with Face ID\". This needs iOS 18 or a recent Android; if the passphrase changes, set it up again.", "See or remove what's set up on this device in Admin › Settings › Face ID Unlock.", "Face ID is only offered on phones and tablets; computers use the password."], "rev": 4},
     "builtin-unit-info": {"title": "Update Unit Info (Videos, Mailbox, Commission)", "icon": "🏢", "category": "Property", "steps": ["Open Property › Info.", "Search for a unit by number.", "Edit any field — e.g. Video Name and Video Link, Mailbox, View, Amenity, Yardi type or Commission. Changes save automatically and are shared with the team.", "Video links here power the Tour flyers and \"Watch Video\" on the Sitemap; Yardi types feed the Market Rent Schedule counts and Admin › Maintenance."], "rev": 4},
     "builtin-retail-info": {"title": "Keep Retail Tenant Contacts and Websites Up to Date", "icon": "🏬", "category": "Admin", "steps": ["Open Admin › Retail.", "Edit any cell directly, or click \"+ Add Suite\" for a new tenant.", "To load many at once, click \"Paste from Spreadsheet\", paste the rows (with the header row), and click Import.", "Add a Website for a suite and that suite becomes a clickable link on the Sitemap tab's map.", "Contacts are stored in the shared backend, not in the public site code."], "rev": 4},
-    "builtin-info-tables": {"title": "Use the Admin Tables", "icon": "🗂️", "category": "Admin", "rev": 5, "steps": ["Open Admin and pick a sub-tab: Blueprints, DOOR Accounts, Inventory, Maintenance, Passwords and Retail (A–Z, in two rows), with Birthdays, Garden Beds and Storage Lockers on the right (below a line on phones). Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap.", "DOOR Accounts and Passwords: encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought.", "Storage Lockers: the rented storage lockers; its Waitlist button opens the locker waitlist (Leasing › Waitlist › Storage).", "Services (web services and vendors) and Reports (MMR, Commissions, PCard, Deposit Accounting) are their own pages under Property."]},
+    "builtin-info-tables": {"title": "Use the Admin Tables", "icon": "🗂️", "category": "Admin", "rev": 6, "steps": ["Open Admin and pick a sub-tab: Blueprints, Inventory, Maintenance, Passwords and Retail, with Birthdays, Garden Beds and Storage Lockers on the right (below a line on phones). Everything saves automatically and is shared with the team through the backend (not the public site code).", "Retail: the Level 1 retail suites and their contacts; a suite's Website becomes its link on the Sitemap.", "Passwords, and DOOR Accounts (a collapsible card under Passwords): encrypted tables. Each has its own passphrase, which unlocks the data itself — it can't be recovered if lost. Face ID can unlock them on phones.", "Birthdays: upcoming birthdays first, with favorite cakes. Garden Beds: who has each of the 10 community garden beds.", "Maintenance: every unit with its Yardi type and bed/bath filled in; pick the filter sizes and the date they were changed.", "Inventory: guest suite items — building, location, price without tax and where they were bought.", "Storage Lockers: the rented storage lockers; its Waitlist button opens the locker waitlist (Leasing › Waitlist › Storage).", "Services (web services and vendors) and Reports (MMR, Commissions, PCard, Deposit Accounting) are their own pages under Property."]},
     "builtin-services": {"title": "Use Services (Web Services and Vendors)", "icon": "🧰", "category": "Property", "rev": 3, "steps": ["Open Property › Services. Web services are on the left and Vendors on the right (below a divider on phones); + Add Service and + Add Vendor add a card to each. Vendors sit in one even grid (four per row on a computer), ordered by their main Vendor type — Paint, Flooring, Clean, Other, then any without a type — and A–Z within each.", "Click a card for its website, the login saved in Admin › Passwords (hidden until you enter the Passwords passphrase; then Show or Copy), customer support (phone, email, notes), other contacts and How-to buttons.", "Edit changes the details: Type (Web service or Vendor), and for a vendor its Vendor Type (Paint, Flooring, Clean, Other — tick each that applies, and drag them or use ▲ ▼ so the main one is first; it decides where the vendor sits), a logo (drag the frame over it and resize it from the corner, then Use this crop), the Passwords entry name when it differs, and the How-to guides to show (guides whose title names the service show on their own).", "A vendor's Vendor Type puts it in the vendor lists on Turns: Paint vendors under Paint, Flooring under Carpet, Clean under Clean and Other under Other.", "+ Add a Quick Guide (on the page and on each card) saves a description of a guide you want for later."]},
     "builtin-events": {"title": "Plan Events (Property › Events)", "icon": "🎉", "category": "Property", "rev": 4, "steps": ["Open Property › Events. The calendar scrolls from month to month like Availability: the bar at the top stays in view and names the month you're on, and ‹ › and Today jump between months. Beside it are Next Month, This Quarter and Next Quarter.", "The Upcoming Events card at the top right of the Home page (above Updates) shows the next three events, today's included: click one to open it, or + Add Event.", "Click a day (or + Add Event) to add an event on it, or click an event to open it. Everything is shared with all agents.", "An event has a title, date (and an end date for one over several days), time and notes.", "Vendors: pick a vendor from the Vendors dropdown, or choose + Add New Vendor (first in the list) and type its name. Event vendors are their own list, separate from Property › Services: every vendor added to an event is offered again in that dropdown.", "Photos: + Add photos (they're resized and saved with the event); click one to see it full size, × removes it.", "Shopping list: + Add item for each item, its quantity and where to get it; tick items once bought. Print list (PDF) downloads a clean printable list with tick boxes.", "Save keeps the changes; Delete removes the event."]},
     "builtin-backend": {"title": "Connect the Shared Backend", "icon": "🔗", "category": "Admin", "rev": 4, "steps": ["This is a one-time setup per device, usually already done for the team.", "On a new device, sign in first: the app then asks for the team's Google Apps Script \"Web App URL\" (ask the Owner). Paste it and click Connect, or tap \"Not now\" to use the device on its own.", "To change it later: Admin › ⚙ Admin Settings › Shared Backend. Paste the URL, click Save, then \"Test Connection\" — it should say Connected.", "Once connected, Residents, Waitlist, Renewals notes, How-To guides, Documents and more are shared across agents.", "Without it, data stays in your browser only."]},
@@ -21580,9 +21675,9 @@ function renderHowTo() {
    sub-tab by its label, or scroll to a section heading. Works for guides the
    team writes as well, since it reads the text when the guide is shown. */
 const HT_PAGE = { 'Turns': 'turns', 'Tour': 'tour', 'Availability': 'availability', 'Expiring': 'expiring', 'Waitlist': 'waitlist', 'Prospects': 'prospects',
-    'Residents': 'residents', 'WL': 'wl', 'Lease': 'lease', 'Renewals': 'renewals', 'Sitemap': 'media', 'Documents': 'documents', 'Info': 'info', 'Events': 'events', 'Services': 'services', 'Reports': 'reports',
+    'Residents': 'residents', 'WL': 'wl', 'Lease': 'lease', 'Renewals': 'renewals', 'Sitemap': 'media', 'Documents': 'documents', 'Info': 'info', 'DOOR': 'door', 'Events': 'events', 'Services': 'services', 'Reports': 'reports',
     'Help': 'howto', 'Admin': 'admin', 'Settings': 'settings' };
-const HT_GROUP_PAGES = { 'Leasing': ['Tour', 'Availability', 'Expiring', 'Waitlist', 'Prospects'], 'Residents': ['Residents', 'WL', 'Lease', 'Renewals'], 'Property': ['Sitemap', 'Documents', 'Info', 'Events', 'Services', 'Reports'] };
+const HT_GROUP_PAGES = { 'Leasing': ['Tour', 'Availability', 'Expiring', 'Waitlist', 'Prospects'], 'Residents': ['Residents', 'WL', 'Lease', 'Renewals'], 'Property': ['Sitemap', 'Documents', 'Info', 'DOOR', 'Events', 'Services', 'Reports'] };
 // Sub-tab buttons whose own panel holds the next level.
 const HT_SUBPANEL = [['data-admin-subtab', 'adminPanel-'], ['data-reports-sub', 'adminPanel-'], ['data-info-subtab', 'infoPanel-'], ['data-mmr-subtab', 'mmrPanel-']];
 const HT_SUB_ALONE = { 'How-To': ['Help', 'How-To'], 'Questions': ['Help', 'Questions'], 'Suggest Improvements': ['Help', 'Suggest Improvements'], 'Storage': ['Waitlist', 'Storage'],
@@ -21590,7 +21685,7 @@ const HT_SUB_ALONE = { 'How-To': ['Help', 'How-To'], 'Questions': ['Help', 'Ques
     'PCard': ['Reports', 'PCard'], 'Deposit Accounting': ['Reports', 'Deposit Accounting'], 'Retail': ['Admin', 'Retail'], 'Storage Lockers': ['Admin', 'Storage Lockers'],
     'Floorplans': ['Documents', 'Floorplans'], 'Pricing': ['Documents', 'Pricing'], 'Email Templates': ['Documents', 'Email Templates'], 'Renewal Offers': ['Documents', 'Renewal Offers'],
     'DOOR Devices': ['Sitemap', 'DOOR Devices'], 'Weekly Traffic Detail': ['Reports', 'MMR', 'Weekly Traffic Detail'], 'Admin Settings': ['Admin Settings'],
-    'DOOR Accounts': ['Admin', 'DOOR Accounts'], 'Passwords': ['Admin', 'Passwords'], 'Birthdays': ['Admin', 'Birthdays'],
+    'DOOR Accounts': ['Admin', 'Passwords'], 'Passwords': ['Admin', 'Passwords'], 'Birthdays': ['Admin', 'Birthdays'],
     'Garden Beds': ['Admin', 'Garden Beds'], 'Maintenance': ['Admin', 'Maintenance'], 'Inventory': ['Admin', 'Inventory'] };
 // A sub-tab name on its own links when written "X tab" / "X sub-tab", or as a
 // label leading a sentence: "Birthdays: …", "DOOR Accounts and Passwords: …".
@@ -22248,7 +22343,7 @@ window.addEventListener('appinstalled', () => { const b = document.getElementByI
 const QA_GLOSSARY = [
     ['Tour tab', 'Tour builds a tour pamphlet (flyer) for any unit: search a unit number or floorplan, check the auto-filled specs, price and availability, then Download PDF (clickable links) or Download Printable PDF.', 'tour', 'flyer pamphlet brochure build'],
     ['Availability tab', 'Availability shows every unit from today’s pricing sheet on a Month or Week calendar on the date it becomes available. The Lease Term filter switches to a list of available units priced for one term (with the terms either side). Click a unit to open it in Tour.', 'availability', 'calendar vacant open date lease term months rent price'],
-    ['DOOR Updates', 'On the Turns tab, the "DOOR Updates" card (temporary) lists unit door locks that need a firmware update, from the DOOR Access Devices CSV uploaded in Admin › DOOR Accounts: Vacant now (bold), Upcoming (with the date) and Not available yet. Common-area devices are listed in Admin › DOOR Accounts. Tick Updated there once a device is done. Measurements still needed are listed in Admin › Blueprints.'],
+    ['DOOR', 'Property › DOOR (open to all agents) reads the DOOR Access Devices export (upload the full, all-devices CSV): Battery Replacement lists devices at or below 20% plus 1% per day since their last reading (readings under 14 days old); Sync Needed lists devices with no reading for 14 days or more (marked "battery may be low" when the rule would also catch them); the device table filters by building, floor, firmware, battery and availability. Turns › DOOR Updates has quick links (Update Now, Upcoming, Not Available) and the batteries to replace. The encrypted DOOR Accounts logins are in Admin › Passwords.'],
     ['Market Rent Schedule', 'Settings › Market Rent Schedule: upload the Yardi Market Rent Schedule (.xlsx) to see each unit type, its unit count and market rent (click a type for its units). Market Rent can be edited, and Download gives back the same file format with your edits.', 'settings', 'market rent schedule unit type yardi export'],
     ['Video Tours Needed', 'On the Turns tab, the "Video Tours Needed" card (right of TODAY) lists units whose Video Name doesn’t contain their own unit number. Bold + underlined = available now, plain with a date = available soon, gray = not available. Click one to open it in Tour.', 'turns', 'video film record shoot missing'],
     ['Expiring tab', 'Expiring lists upcoming lease ends (from the uploaded lease expiration report) with status Notice, Current or Renewed — future potential availability. Click a unit to make an "available soon" flyer.', 'expiring', 'lease end expiration upcoming notice'],
@@ -25660,12 +25755,13 @@ try {
         ['Sitemap', 'Live site map, videos, DOOR devices', () => switchTab('media'), 'sitemap map door video'],
         ['Documents', 'Printables, floorplans, rent lookup, email templates', () => switchTab('documents'), 'documents files floorplan email template fees'],
         ['Info', 'Unit info', () => switchTab('info'), 'info unit'],
+        ['DOOR', 'Door locks: batteries to replace, devices to sync, firmware updates', () => switchTab('door'), 'door doors lock locks battery batteries sync firmware devices access'],
         ['Events', 'Resident events calendar, photos, vendors, shopping lists', () => switchTab('events'), 'events event calendar party resident shopping list'],
         ['Services', 'Web services and vendors: logins, support, contacts', () => switchTab('services'), 'services vendors vendor login support website'],
         ['Reports', 'MMR, Commissions, PCard, Deposit Accounting', () => switchTab('reports'), 'reports mmr commissions pcard deposit accounting'],
         ['Current concession', 'Weeks free or $ off by unit, and its history', () => { renderConcessionPage(); switchTab('concession'); }, 'concession special deal weeks free promo'],
         ['Help', 'How-To guides, Questions, Suggest Improvements', () => switchTab('howto'), 'help how to guide question suggest'],
-        ['Admin', 'Blueprints, DOOR Accounts, Passwords, Retail, Birthdays, Garden Beds, Storage Lockers, Admin Settings', () => switchTab('admin'), 'admin blueprints door accounts passwords retail birthdays garden inventory maintenance lockers'],
+        ['Admin', 'Blueprints, Passwords and DOOR Accounts, Retail, Birthdays, Garden Beds, Storage Lockers, Admin Settings', () => switchTab('admin'), 'admin blueprints door accounts passwords retail birthdays garden inventory maintenance lockers'],
         ['Settings', 'Appearance, refresh, offline use, Face ID, market rents', () => switchTab('settings'), 'settings dark mode offline face id market rent']
     ];
     const tag = (t, cls) => `<span class="gs-tag gs-tag-${cls}">${t}</span>`;
@@ -25832,7 +25928,7 @@ const HOME_SECTIONS = [
         { icon: 'refresh', label: 'Renewals', go: () => switchTab('renewals') }
       ] },
     { g: 'property', title: 'Property', desc: 'The live sitemap with video tours and DOOR devices, documents and floorplans with the rent lookup, unit info, events, services and vendors, and reports.',
-      pages: [['media', 'Sitemap'], ['documents', 'Documents'], ['info', 'Info'], ['events', 'Events'], ['services', 'Services'], ['reports', 'Reports']],
+      pages: [['media', 'Sitemap'], ['documents', 'Documents'], ['info', 'Info'], ['door', 'DOOR'], ['events', 'Events'], ['services', 'Services'], ['reports', 'Reports']],
       actions: [
         { icon: 'map', label: 'Sitemap', go: () => switchTab('media') },
         { icon: 'dollar', label: 'Rent lookup', go: () => { switchTab('documents'); setTimeout(() => { const b = document.querySelector('[data-docs-section="pricing"]'); if (b) b.click(); }, 120); } },
