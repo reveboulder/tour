@@ -568,7 +568,7 @@ async function check(name, fn) {
             assert.deepEqual(r.battery, ['3-208', '4-424'], '20% today and 29% after 9 days are on the line; 21% today is fine');
             assert.deepEqual(r.sync, ['1-217*']);
             assert.deepEqual(r.bldgFloor, ['4/4', '1/']);
-            assert.deepEqual(r.links, ['UpdateNow1', 'Upcoming0', 'NotAvailable1', 'BatteryReplacement2', 'SyncNeeded1']);
+            assert.deepEqual(r.links, ['UpdateNow1', 'Upcoming0', 'NotAvailable1', 'CommonDoors1', 'BatteryReplacement2', 'SyncNeeded1']);
             assert.deepEqual(r.cards, [2, 1]);
             assert.deepEqual(r.nav.slice(2, 5), ['Info', 'DOOR', 'Events']);
             assert.deepEqual(r.acc, ['passwords', false, true, true]);

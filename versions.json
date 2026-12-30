@@ -1,5 +1,14 @@
 [
  {
+  "v": "1.251",
+  "date": "2026-12-30",
+  "title": "DOOR cards centered; Common Doors link",
+  "notes": [
+   "Property › DOOR: the Battery Replacement and Sync Needed cards are narrower, the same width and centered; on phones Battery Replacement comes first, then Sync Needed, then the device table.",
+   "Turns › DOOR Updates adds a Common Doors link (doors, gates and elevators needing firmware), after Update Now, Upcoming and Not Available."
+  ]
+ },
+ {
   "v": "1.250",
   "date": "2026-12-30",
   "title": "Property › DOOR: batteries, syncing and firmware",
