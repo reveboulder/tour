@@ -4854,3 +4854,52 @@ body.dark-mode .prl-tools { background: var(--dm-card, #1f1e1c); }
 
 /* Slow auto-scroll on a long text box: a faint fade at the bottom while it moves */
 textarea.as-scrolling { box-shadow: inset 0 -10px 8px -8px rgba(222, 84, 38, .35); }
+
+/* Property › DOOR: Battery Replacement and Sync Needed cards */
+.door-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.door-cards:empty { display: none; }
+.door-card { margin: 0; display: flex; flex-direction: column; min-width: 0; }
+.dc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dc-head h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.dc-n { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 1px 9px; background: #f4f0ea; color: var(--ink); }
+.dc-bat .dc-n { background: #fde8e6; color: #b3261e; }
+.dc-sync .dc-n { background: #fdf1dc; color: #8a5a00; }
+.dc-head .btn { width: auto; flex: none; padding: 4px 10px; font-size: 12px; }
+.dc-rule { font-size: 12px; color: var(--ink-soft); margin: 4px 0 8px; }
+.dc-list { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow-y: auto; }
+.dc-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; background: none; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; text-align: left; }
+.dc-row:hover { background: #f4f0ea; }
+.dc-row.dc-maylow { background: rgba(179, 38, 30, .05); }
+.dc-who { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.dc-who small, .dc-right small { color: var(--ink-soft); font-size: 11.5px; }
+.dc-right { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+@media (max-width: 760px) { .door-cards { grid-template-columns: 1fr; } }
+/* Device table: filters and row states */
+.dup-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.dup-filters input[type="search"] { flex: 1 1 200px; margin: 0; }
+.dup-filters select { width: auto; flex: none; max-width: 200px; padding: 5px 8px; font-size: 12.5px; }
+.dup-filters .dup-clear { width: auto; padding: 4px 10px; font-size: 12px; }
+.dup-table tr.dup-row-low td { background: rgba(179, 38, 30, .07); }
+.dup-table tr.dup-row-low td:first-child { box-shadow: inset 3px 0 0 #b3261e; }
+.dup-table tr.dup-row-sync td:first-child { box-shadow: inset 3px 0 0 #d39b2a; }
+.dup-fwtag, .dup-synctag { font-size: 10px; font-weight: 800; letter-spacing: .03em; border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+.dup-fwtag { background: #eef2f7; color: #36506b; }
+.dup-synctag { background: #fdf1dc; color: #8a5a00; }
+/* Turns › DOOR Updates: quick links */
+.dup-sec-h { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); margin: 8px 0 4px; }
+.dup-sec-h:first-child { margin-top: 2px; }
+.dup-links { display: flex; flex-wrap: wrap; gap: 5px; }
+.dup-link { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 4px 3px 10px; font: inherit; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.dup-link b { font-size: 11px; background: #f4f0ea; border-radius: 999px; padding: 0 7px; }
+.dup-link.hot b { background: var(--reve-orange, #de5426); color: #fff; }
+.dup-link:hover { border-color: var(--reve-orange, #de5426); }
+.dup-bat-list { display: flex; flex-wrap: wrap; gap: 3px 4px; margin: 2px 0 6px; }
+.dup-bat { border: 0; background: rgba(179, 38, 30, .08); color: var(--ink); border-radius: 6px; padding: 2px 6px; font: inherit; font-size: 12px; cursor: pointer; }
+.dup-bat b { color: #b3261e; }
+/* Admin › Passwords › DOOR Accounts (collapsible) */
+.door-acc-wrap { margin-top: 14px; }
+.door-acc-wrap > summary { cursor: pointer; font-weight: 700; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.door-acc-wrap[open] > summary { margin-bottom: 10px; }
+body.dark-mode .dc-row:hover, body.dark-mode .dc-n, body.dark-mode .dup-link b { background: rgba(255,255,255,.08); }
+body.dark-mode .dup-link { background: var(--dm-card, #1f1e1c); }
+.door-acc-wrap > summary .muted-line { font-weight: 400; font-size: 12px; }
