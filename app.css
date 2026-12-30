@@ -4856,7 +4856,7 @@ body.dark-mode .prl-tools { background: var(--dm-card, #1f1e1c); }
 textarea.as-scrolling { box-shadow: inset 0 -10px 8px -8px rgba(222, 84, 38, .35); }
 
 /* Property › DOOR: Battery Replacement and Sync Needed cards */
-.door-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+.door-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 430px)); justify-content: center; gap: 16px; margin-bottom: 14px; }
 .door-cards:empty { display: none; }
 .door-card { margin: 0; display: flex; flex-direction: column; min-width: 0; }
 .dc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -4873,7 +4873,7 @@ textarea.as-scrolling { box-shadow: inset 0 -10px 8px -8px rgba(222, 84, 38, .35
 .dc-who { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .dc-who small, .dc-right small { color: var(--ink-soft); font-size: 11.5px; }
 .dc-right { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-@media (max-width: 760px) { .door-cards { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .door-cards { grid-template-columns: minmax(0, 1fr); } }
 /* Device table: filters and row states */
 .dup-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
 .dup-filters input[type="search"] { flex: 1 1 200px; margin: 0; }
